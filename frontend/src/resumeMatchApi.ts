@@ -1,5 +1,7 @@
 import { extractErrorMessage } from './apiErrors'
 import { protectedFetch, UnauthorizedError } from './apiClient'
+import { isRequirementEvidence } from './matchExplanation'
+import type { RequirementEvidence } from './matchExplanation'
 
 export type ResumeMatchResult = {
   matchScorePercentage: number
@@ -12,6 +14,9 @@ export type ResumeMatchResult = {
   // Added in Batch 4; absent from older servers.
   matchingMode?: string
   notice?: string | null
+  scoringVersion?: string
+  requirements?: RequirementEvidence[]
+  semanticSimilarityPercentage?: number | null
 }
 
 export class ResumeMatchError extends Error {}
@@ -28,7 +33,12 @@ function isResumeMatchResult(value: unknown): value is ResumeMatchResult {
     Array.isArray(candidate.matchedRequiredSkills) &&
     Array.isArray(candidate.missingRequiredSkills) &&
     Array.isArray(candidate.matchedPreferredSkills) &&
-    Array.isArray(candidate.missingPreferredSkills)
+    Array.isArray(candidate.missingPreferredSkills) &&
+    (candidate.requirements === undefined ||
+      (Array.isArray(candidate.requirements) && candidate.requirements.every(isRequirementEvidence))) &&
+    (candidate.semanticSimilarityPercentage === undefined ||
+      candidate.semanticSimilarityPercentage === null ||
+      typeof candidate.semanticSimilarityPercentage === 'number')
   )
 }
 

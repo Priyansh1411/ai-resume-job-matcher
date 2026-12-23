@@ -42,6 +42,9 @@ function App() {
   const [matchStatus, setMatchStatus] = useState<MatchStatus>('idle')
   const [matchResult, setMatchResult] = useState<ResumeMatchResult | null>(null)
   const [matchErrorMessage, setMatchErrorMessage] = useState<string | null>(null)
+  // The job description the current match result was calculated for: the
+  // AI analysis uses this one, and an edit since then makes both stale.
+  const [matchedJobDescription, setMatchedJobDescription] = useState<string | null>(null)
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>('idle')
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysisResult | null>(null)
   const [analysisErrorMessage, setAnalysisErrorMessage] = useState<string | null>(null)
@@ -69,6 +72,8 @@ function App() {
   const isResumeValid = resumeFile !== null
   const isJobDescriptionValid = isValidJobDescription(jobDescription)
   const isAnalyzeEnabled = isResumeValid && isJobDescriptionValid
+  const resultsAreStale =
+    matchStatus === 'success' && matchedJobDescription !== null && jobDescription !== matchedJobDescription
   // Analyze Match stays disabled for the whole upload -> profile -> match
   // sequence, not just the upload, so it can't upload the same resume twice.
   const busyStep =
@@ -94,6 +99,7 @@ function App() {
     setMatchStatus('idle')
     setMatchResult(null)
     setMatchErrorMessage(null)
+    setMatchedJobDescription(null)
     setAnalysisStatus('idle')
     setAnalysisResult(null)
     setAnalysisErrorMessage(null)
@@ -157,6 +163,7 @@ function App() {
     setMatchStatus('idle')
     setMatchResult(null)
     setMatchErrorMessage(null)
+    setMatchedJobDescription(null)
     setAnalysisStatus('idle')
     setAnalysisResult(null)
     setAnalysisErrorMessage(null)
@@ -201,6 +208,7 @@ function App() {
           return
         }
         setMatchResult(match)
+        setMatchedJobDescription(jobDescriptionText)
         setMatchStatus('success')
       } catch (matchErr) {
         if (!isCurrent()) {
@@ -233,7 +241,13 @@ function App() {
   }
 
   async function handleGenerateAnalysisClick() {
-    if (!uploadResult || analysisStatus === 'loading' || !useExternalAi) {
+    if (
+      !uploadResult ||
+      analysisStatus === 'loading' ||
+      !useExternalAi ||
+      matchedJobDescription === null ||
+      resultsAreStale
+    ) {
       return
     }
     const token = analysisGuard.tryStart()
@@ -246,7 +260,8 @@ function App() {
     setAnalysisErrorMessage(null)
 
     try {
-      const analysis = await fetchResumeAnalysis(uploadResult.id, jobDescription, useExternalAi)
+      // The job description of the match on screen, not whatever is in the box now.
+      const analysis = await fetchResumeAnalysis(uploadResult.id, matchedJobDescription, useExternalAi)
       if (!isCurrent()) {
         return
       }
@@ -370,6 +385,7 @@ function App() {
               status={matchStatus}
               result={matchResult}
               errorMessage={matchErrorMessage}
+              stale={resultsAreStale}
             />
           </div>
         )}
@@ -379,16 +395,27 @@ function App() {
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={analysisStatus === 'loading' || busyStep !== null || !useExternalAi}
+              disabled={analysisStatus === 'loading' || busyStep !== null || !useExternalAi || resultsAreStale}
               aria-busy={analysisStatus === 'loading'}
-              aria-describedby={useExternalAi ? undefined : 'ai-analysis-consent-hint'}
+              aria-describedby={
+                !useExternalAi ? 'ai-analysis-consent-hint' : resultsAreStale ? 'ai-analysis-stale-hint' : undefined
+              }
               onClick={handleGenerateAnalysisClick}
             >
-              {analysisStatus === 'loading' ? 'Generating AI Analysis...' : 'Generate AI Analysis'}
+              {analysisStatus === 'loading'
+                ? 'Generating AI Analysis...'
+                : analysisStatus === 'error'
+                  ? 'Retry AI Analysis'
+                  : 'Generate AI Analysis'}
             </button>
             {!useExternalAi && (
               <p className="dropzone__hint" id="ai-analysis-consent-hint">
                 Tick &quot;Use external AI&quot; above to enable AI analysis.
+              </p>
+            )}
+            {useExternalAi && resultsAreStale && (
+              <p className="dropzone__hint" id="ai-analysis-stale-hint">
+                The job description has changed: run Analyze Match again before generating an AI analysis.
               </p>
             )}
           </div>
@@ -400,6 +427,7 @@ function App() {
               status={analysisStatus}
               result={analysisResult}
               errorMessage={analysisErrorMessage}
+              stale={resultsAreStale}
             />
           </div>
         )}

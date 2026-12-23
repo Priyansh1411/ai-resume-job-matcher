@@ -1,26 +1,11 @@
 import { extractErrorMessage } from './apiErrors'
 import { protectedFetch, UnauthorizedError } from './apiClient'
+import { isResumeAnalysisResult } from './analysisView'
+import type { ResumeAnalysisResult } from './analysisView'
 
-export type ResumeAnalysisResult = {
-  strengths: string[]
-  gaps: string[]
-  suggestions: string[]
-  notice?: string | null
-}
+export type { ResumeAnalysisResult } from './analysisView'
 
 export class ResumeAnalysisError extends Error {}
-
-function isResumeAnalysisResult(value: unknown): value is ResumeAnalysisResult {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-  const candidate = value as Record<string, unknown>
-  return (
-    Array.isArray(candidate.strengths) &&
-    Array.isArray(candidate.gaps) &&
-    Array.isArray(candidate.suggestions)
-  )
-}
 
 export async function fetchResumeAnalysis(
   resumeId: string,
