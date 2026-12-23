@@ -20,6 +20,10 @@ public final class AnalysisTestSupport {
 	private AnalysisTestSupport() {
 	}
 
+	public static SkillMentionFinder finder() {
+		return FINDER;
+	}
+
 	public static ConfiguredKeywordMatcher keywordMatcher(String version) {
 		return new ConfiguredKeywordMatcher(version,
 				new KeywordResumeJobMatcher(new JobDescriptionRequirementParser(new SkillKeywordMatcher(DICTIONARY))),

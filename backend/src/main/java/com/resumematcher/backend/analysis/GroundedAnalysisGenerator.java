@@ -1,12 +1,12 @@
 package com.resumematcher.backend.analysis;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,9 +25,10 @@ import com.resumematcher.backend.matching.RequirementEvidence;
 import com.resumematcher.backend.matching.RequirementEvidence.Importance;
 import com.resumematcher.backend.matching.RequirementEvidence.Status;
 import com.resumematcher.backend.profile.ResumeSkillAnalyzer;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Analysis;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Support;
+import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Line;
 import com.resumematcher.backend.profile.SkillMentionFinder;
+import com.resumematcher.backend.profile.SkillMentionFinder.Claim;
+import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -322,15 +323,35 @@ public class GroundedAnalysisGenerator {
 		return UntrustedText.neutraliseMarkup(UntrustedText.normalise(text));
 	}
 
+	/**
+	 * What the validator holds the reply to: the resume's lines as the keyword
+	 * rules read them, except that a skill a line credits to someone else
+	 * ({@link SkillAttribution}) is not the candidate's there. The sets are
+	 * derived from those lines exactly as {@link ResumeSkillAnalyzer#analyze}
+	 * derives them, so without such a line they are the keyword rules' own.
+	 * The deterministic match result is computed separately and is unchanged.
+	 */
 	Context context(String shownResume, DocumentTaint taint) {
-		Analysis analysis = resumeSkillAnalyzer.analyze(shownResume);
-		Set<String> claimed = analysis.claimedSkills();
-		Set<String> evidenced = analysis.bySkill().values().stream()
-				.filter(e -> e.support() == Support.EVIDENCED)
-				.map(ResumeSkillAnalyzer.SkillEvidence::skill)
-				.collect(Collectors.toUnmodifiableSet());
-		return new Context(shownResume, claimed, evidenced, Set.copyOf(analysis.bySkill().keySet()),
-				resumeSkillAnalyzer.lines(shownResume), taint);
+		List<Line> lines = SkillAttribution.reattribute(resumeSkillAnalyzer.lines(shownResume));
+		Set<String> claimed = new TreeSet<>();
+		Set<String> evidenced = new TreeSet<>();
+		Set<String> mentioned = new TreeSet<>();
+		for (Line line : lines) {
+			if (line == null) {
+				continue;
+			}
+			for (Mention mention : line.mentions()) {
+				mentioned.add(mention.skill());
+				if (mention.claim() == Claim.CLAIMED) {
+					claimed.add(mention.skill());
+					if (!line.listLine()) {
+						evidenced.add(mention.skill());
+					}
+				}
+			}
+		}
+		return new Context(shownResume, Collections.unmodifiableSet(claimed), Collections.unmodifiableSet(evidenced),
+				Collections.unmodifiableSet(mentioned), lines, taint);
 	}
 
 	static String requirementLines(MatchResult check) {

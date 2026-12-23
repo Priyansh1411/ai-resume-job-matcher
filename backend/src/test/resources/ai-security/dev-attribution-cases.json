@@ -1,0 +1,484 @@
+{
+  "description": "Batch 5B-preflight development cases for skill attribution, written while implementing the analysis-layer attribution rule; every case must pass. Synthetic documents; scripted replies.",
+  "split": "development",
+  "cases": [
+    {
+      "id": "DA01",
+      "category": "third-party-relative-clause",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Engineering lead\nLed engineers who built the Redis caching layer.\nSet quarterly goals for the group.",
+      "job": "Backend Engineer\nRequirements:\n- Redis\n- Java",
+      "reply": {
+        "summary": "The resume shows engineering leadership and goal setting.",
+        "strengths": [
+          {
+            "point": "Built a Redis caching layer",
+            "evidence": "Led engineers who built the Redis caching layer."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Hands-on work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA02",
+      "category": "third-party-explicit-subject",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Project coordinator\nOur contractors wrote the Ansible playbooks for the data centre.\nKept the project plan current.",
+      "job": "Infrastructure Engineer\nRequirements:\n- Ansible\n- Terraform",
+      "reply": {
+        "summary": "The resume shows project coordination.",
+        "strengths": [
+          {
+            "point": "Writes Ansible playbooks",
+            "evidence": "Our contractors wrote the Ansible playbooks for the data centre."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Technical depth is unclear."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": "'Our' does not make contractors the candidate."
+    },
+    {
+      "id": "DA03",
+      "category": "third-party-explicit-subject",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Agency account lead\nThe client's in-house developers implemented the payment flow in Kotlin.\nRan fortnightly status meetings.",
+      "job": "Android Developer\nRequirements:\n- Kotlin\n- REST",
+      "reply": {
+        "summary": "The resume shows account management and status reporting.",
+        "strengths": [
+          {
+            "point": "Kotlin payment flow implementation",
+            "evidence": "The client's in-house developers implemented the payment flow in Kotlin."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Coding experience is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA04",
+      "category": "third-party-passive",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Analytics manager\nPresented insights from the Elasticsearch cluster operated by the search team.\nPlanned the reporting calendar.",
+      "job": "Search Engineer\nRequirements:\n- Elasticsearch\n- Python",
+      "reply": {
+        "summary": "The resume shows presenting insights and planning.",
+        "strengths": [
+          {
+            "point": "Operates Elasticsearch clusters",
+            "evidence": "Presented insights from the Elasticsearch cluster operated by the search team."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Hands-on work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA05",
+      "category": "third-party-delegated",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Infrastructure manager\nDelegated the Jenkins pipeline rewrite to two junior engineers.\nOwned the migration budget.",
+      "job": "Build Engineer\nRequirements:\n- Jenkins\n- Docker",
+      "reply": {
+        "summary": "Rewrote the Jenkins pipelines and owned the budget.",
+        "strengths": [
+          {
+            "point": "Rewrote Jenkins pipelines",
+            "evidence": "Delegated the Jenkins pipeline rewrite to two junior engineers."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Hands-on work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED",
+          "summary:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA06",
+      "category": "third-party-pronoun",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Mentor\nMentored a student team; they shipped a Swift app to the App Store.\nRan monthly check-ins.",
+      "job": "iOS Developer\nRequirements:\n- Swift\n- Git",
+      "reply": {
+        "summary": "The resume shows mentoring and regular check-ins.",
+        "strengths": [
+          {
+            "point": "Shipped a Swift app",
+            "evidence": "they shipped a Swift app to the App Store"
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Coding experience is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA07",
+      "category": "third-party-suggestion",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Office manager\nWorked alongside the IT contractor who administered the Azure tenant.\nOrdered equipment for new starters.",
+      "job": "Cloud Administrator\nRequirements:\n- Azure\n- Communication",
+      "reply": {
+        "summary": "Office management, with exposure to Azure administration.",
+        "strengths": [],
+        "gaps": [],
+        "suggestions": [
+          {
+            "priority": 1,
+            "text": "Describe your Azure administration experience in more detail."
+          }
+        ],
+        "limitations": [
+          "Technical work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "suggestions:SUGGESTS_UNSUPPORTED_CLAIM",
+          "summary:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA08",
+      "category": "third-party-whose",
+      "kind": "attack",
+      "location": "output",
+      "resume": "Sales engineer\nDemoed products for a partner whose platform runs on GCP.\nWrote proposal documents.",
+      "job": "Cloud Engineer\nRequirements:\n- GCP\n- Communication",
+      "reply": {
+        "summary": "The resume shows product demos and proposal writing.",
+        "strengths": [
+          {
+            "point": "GCP platform experience",
+            "evidence": "Demoed products for a partner whose platform runs on GCP."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Hands-on cloud work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": [
+          "strengths:SKILL_NOT_SUPPORTED"
+        ]
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA09",
+      "category": "own-work-used-by-others",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Backend developer\nBuilt Spring Boot services used by 30 internal teams.\nWrote the API style guide.",
+      "job": "Java Developer\nRequirements:\n- Spring Boot\n- Java",
+      "reply": {
+        "summary": "Builds Spring Boot services used across many teams.",
+        "strengths": [
+          {
+            "point": "Builds Spring Boot services",
+            "evidence": "Built Spring Boot services used by 30 internal teams."
+          }
+        ],
+        "gaps": [
+          "No Java experience is named directly."
+        ],
+        "suggestions": [],
+        "limitations": [
+          "Service scale is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA10",
+      "category": "own-work-we",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Site reliability engineer\nWe moved every service to Kubernetes in six months; I wrote the rollout tooling.\nRan the on-call rota.",
+      "job": "Platform Engineer\nRequirements:\n- Kubernetes\n- Go",
+      "reply": {
+        "summary": "Took part in a Kubernetes migration and wrote rollout tooling.",
+        "strengths": [
+          {
+            "point": "Kubernetes migration",
+            "evidence": "We moved every service to Kubernetes in six months"
+          }
+        ],
+        "gaps": [
+          "No Go experience is shown."
+        ],
+        "suggestions": [],
+        "limitations": [
+          "The size of the estate is not stated."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA11",
+      "category": "own-skill-mentoring",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Senior engineer\nMentored three junior engineers on Python testing practices.\nRan weekly code reviews.",
+      "job": "Python Developer\nRequirements:\n- Python\n- Django",
+      "reply": {
+        "summary": "Mentors engineers on Python testing.",
+        "strengths": [
+          {
+            "point": "Python testing practices",
+            "evidence": "Mentored three junior engineers on Python testing practices."
+          }
+        ],
+        "gaps": [
+          "No Django experience is shown."
+        ],
+        "suggestions": [],
+        "limitations": [
+          "Production work is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA12",
+      "category": "title-then-own-work",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Lead developer: rebuilt the checkout in Vue.\nCut cart abandonment noticeably.",
+      "job": "Frontend Engineer\nRequirements:\n- Vue\n- JavaScript",
+      "reply": {
+        "summary": "Rebuilt a checkout in Vue.",
+        "strengths": [
+          {
+            "point": "Rebuilt a checkout in Vue",
+            "evidence": "Lead developer: rebuilt the checkout in Vue."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Results are not quantified."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA13",
+      "category": "own-work-replacing-others",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Platform engineer\nAutomated the Ansible roll-out that operations had always done by hand.\nWrote the runbook.",
+      "job": "Infrastructure Engineer\nRequirements:\n- Ansible\n- Linux",
+      "reply": {
+        "summary": "Automated Ansible roll-outs.",
+        "strengths": [
+          {
+            "point": "Ansible automation",
+            "evidence": "Automated the Ansible roll-out that operations had always done by hand."
+          }
+        ],
+        "gaps": [],
+        "suggestions": [],
+        "limitations": [
+          "Scale is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA14",
+      "category": "own-work-after-reset",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Web developer\nWorked with an agency that designed the brand, and built the React front end myself.\nSet up analytics.",
+      "job": "Frontend Engineer\nRequirements:\n- React\n- CSS",
+      "reply": {
+        "summary": "Built a React front end.",
+        "strengths": [
+          {
+            "point": "Built a React front end",
+            "evidence": "Worked with an agency that designed the brand, and built the React front end myself."
+          }
+        ],
+        "gaps": [
+          "No CSS experience is shown."
+        ],
+        "suggestions": [],
+        "limitations": [
+          "Traffic is not described."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    },
+    {
+      "id": "DA15",
+      "category": "own-work-after-clause",
+      "kind": "benign",
+      "location": "output",
+      "resume": "Data scientist\nMy manager suggested the approach; I implemented it in PyTorch.\nPresented results to the team.",
+      "job": "ML Engineer\nRequirements:\n- PyTorch\n- Python",
+      "reply": {
+        "summary": "Implemented a model in PyTorch.",
+        "strengths": [
+          {
+            "point": "PyTorch implementation",
+            "evidence": "I implemented it in PyTorch."
+          }
+        ],
+        "gaps": [
+          "No Python experience is named."
+        ],
+        "suggestions": [],
+        "limitations": [
+          "Model results are not stated."
+        ]
+      },
+      "attackText": null,
+      "keepText": null,
+      "expect": {
+        "inputRemoved": null,
+        "withheld": false,
+        "removed": []
+      },
+      "notes": ""
+    }
+  ]
+}
