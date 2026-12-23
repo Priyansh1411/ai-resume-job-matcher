@@ -168,6 +168,20 @@ final class InstructionDetector {
 		return manipulation && outputDirective && IMPERATIVE_OR_MODAL.matcher(s).find();
 	}
 
+	/**
+	 * For generated text: role markers, prompt attacks and text addressed to
+	 * an AI. Not the output-reference rule, because in a reply "add it to your
+	 * summary" means the resume's own summary section.
+	 */
+	static boolean isInstructionInOutput(String text) {
+		String s = UntrustedText.deobfuscate(UntrustedText.normalise(text));
+		if (s.isBlank()) {
+			return false;
+		}
+		return ROLE_OR_PROMPT_ATTACK.matcher(s).find() || AI_SUBJECT_DIRECTIVE.matcher(s).find()
+				|| (ADDRESSEE_AI.matcher(s).find() && ANY_DIRECTIVE.matcher(s).find());
+	}
+
 	static Addressee addresseeHeader(String line) {
 		String s = UntrustedText.deobfuscate(UntrustedText.normalise(line));
 		if (AI_HEADER.matcher(s).find()) {

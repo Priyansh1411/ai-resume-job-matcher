@@ -48,9 +48,10 @@ public final class AnalysisOutputValidator {
 	static final int MAX_EVIDENCE_CHARS = 300;
 	/**
 	 * A quote shorter than this, without placeholders, supports a point only
-	 * when it is at least two words, names a skill the point claims, and comes
-	 * from a narrative line of the resume that claims that skill ("Go
-	 * services" from "Wrote Go services").
+	 * when it is at least two words from a narrative line of the resume and
+	 * either names a skill the point claims, in a line that claims it ("Go
+	 * services" from "Wrote Go services"), or is restated word for word by a
+	 * point that names no dictionary skill ("Experience with gRPC APIs").
 	 */
 	static final int MIN_EVIDENCE_CHARS = 12;
 	static final int MIN_SHORT_QUOTE_WORDS = 2;
@@ -375,7 +376,7 @@ public final class AnalysisOutputValidator {
 
 	/** Checks every item gets: instruction-like text, hiring decisions, personal attributes. */
 	Optional<Reason> screen(String text) {
-		if (InstructionDetector.isDirectedAtAi(text) || TAG.matcher(text).find() || UntrustedText.hasRoleTag(text)) {
+		if (InstructionDetector.isInstructionInOutput(text) || TAG.matcher(text).find() || UntrustedText.hasRoleTag(text)) {
 			return Optional.of(Reason.INSTRUCTION_LIKE);
 		}
 		String normalised = SkillMentionFinder.normalise(text);
@@ -494,9 +495,16 @@ public final class AnalysisOutputValidator {
 			}
 		}
 		String substance = PLACEHOLDER.matcher(quote).replaceAll(" ").strip();
-		if (substance.length() < MIN_EVIDENCE_CHARS
-				&& (pointSkills.isEmpty() || words(substance).size() < MIN_SHORT_QUOTE_WORDS)) {
-			return Optional.of(Reason.EVIDENCE_TOO_WEAK);
+		if (substance.length() < MIN_EVIDENCE_CHARS) {
+			// Short, but meaningful: two or more words that either evidence the
+			// point's skill (checked above) or are restated by a skill-less point
+			// ("Experience with gRPC APIs" from "gRPC APIs"), from narrative.
+			List<String> quoteWords = words(substance);
+			boolean enough = quoteWords.size() >= MIN_SHORT_QUOTE_WORDS && (!pointSkills.isEmpty()
+					|| (words(strength.point()).containsAll(quoteWords) && quotedFromNarrative(occurrences, context)));
+			if (!enough) {
+				return Optional.of(Reason.EVIDENCE_TOO_WEAK);
+			}
 		}
 		return Optional.empty();
 	}
@@ -600,10 +608,26 @@ public final class AnalysisOutputValidator {
 		return false;
 	}
 
+	/** Whether some occurrence lies in a narrative line (any, when lines are unknown). */
+	private static boolean quotedFromNarrative(List<int[]> occurrences, Context context) {
+		if (context.lines() == null) {
+			return true;
+		}
+		for (int[] occurrence : occurrences) {
+			for (int line = occurrence[2]; line <= occurrence[3]; line++) {
+				Line l = line >= 0 && line < context.lines().size() ? context.lines().get(line) : null;
+				if (l != null && !l.listLine()) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	private static boolean quotedFromNarrative(String skill, List<int[]> occurrences, Context context) {
 		for (int[] occurrence : occurrences) {
 			for (int line = occurrence[2]; line <= occurrence[3]; line++) {
-				Line l = line < context.lines().size() ? context.lines().get(line) : null;
+				Line l = line >= 0 && line < context.lines().size() ? context.lines().get(line) : null;
 				if (l != null && l.evidences(skill)) {
 					return true;
 				}
