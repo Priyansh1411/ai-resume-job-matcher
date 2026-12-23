@@ -11,6 +11,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import com.resumematcher.backend.ai.ProviderCredentials;
 import com.resumematcher.backend.ai.ProviderRequestExecutor;
 import com.resumematcher.backend.ai.TokenEstimates;
 import com.resumematcher.backend.observability.OpenAiMetrics;
@@ -33,6 +34,10 @@ import org.springframework.stereotype.Component;
  * A reply that didn't finish normally (e.g. cut off at the cap), came from a
  * different model than configured, or is larger than the response limit is
  * rejected rather than partially used.
+ *
+ * <p>The key and base URL are checked before anything is built from them
+ * ({@link ProviderCredentials}): a missing or malformed key, or an invalid
+ * URL, is refused with a fixed message and nothing is sent or reserved.
  */
 @Component
 public class OpenAiChatClient {
@@ -43,6 +48,7 @@ public class OpenAiChatClient {
 
 	private final String baseUrl;
 	private final String apiKey;
+	private final ProviderCredentials.Problem keyProblem;
 	private final String model;
 	private final String outputTokenParameter;
 	private final int maxOutputTokens;
@@ -78,7 +84,18 @@ public class OpenAiChatClient {
 			throw new IllegalStateException("chat.api.max-output-tokens must be positive");
 		}
 		this.baseUrl = baseUrl;
-		this.apiKey = apiKey;
+		this.apiKey = ProviderCredentials.normalise(apiKey);
+		this.keyProblem = ProviderCredentials.check(apiKey).orElse(null);
+		if (baseUrl != null && !baseUrl.isBlank()) {
+			// Reported once, without the value; every request is then refused.
+			if (keyProblem == ProviderCredentials.Problem.MALFORMED) {
+				log.warn("chat.api.key is malformed (it must be a single token of printable ASCII characters); "
+						+ "AI analysis requests will be refused until it is fixed");
+			}
+			if (!ProviderCredentials.isValidBaseUrl(baseUrl)) {
+				log.warn("chat.api.base-url is not a valid http(s) URL; AI analysis requests will be refused");
+			}
+		}
 		this.model = model;
 		this.outputTokenParameter = outputTokenParameter;
 		this.maxOutputTokens = maxOutputTokens;
@@ -125,6 +142,16 @@ public class OpenAiChatClient {
 		if (baseUrl == null || baseUrl.isBlank()) {
 			throw new AnalysisUnavailableException("Chat completion API base URL is not configured");
 		}
+		if (!ProviderCredentials.isValidBaseUrl(baseUrl)) {
+			throw new AnalysisUnavailableException("Chat completion API base URL is not a valid URL");
+		}
+		if (keyProblem == ProviderCredentials.Problem.MISSING) {
+			throw new AnalysisUnavailableException("Chat completion API key is not configured");
+		}
+		if (keyProblem == ProviderCredentials.Problem.MALFORMED) {
+			throw new AnalysisUnavailableException(
+					"Chat completion API key is malformed: it must be a single token of printable ASCII characters");
+		}
 		String requestJson;
 		String responseFormatJson;
 		try {
@@ -167,7 +194,8 @@ public class OpenAiChatClient {
 			root = objectMapper.readTree(response.body());
 		} catch (IOException e) {
 			response.reservation().settleUnknown();
-			throw new AnalysisUnavailableException("Chat completion API returned an unparseable response", e);
+			// Not the cause: a parser's message can quote the provider's body.
+			throw new AnalysisUnavailableException("Chat completion API returned an unparseable response");
 		}
 		JsonNode usage = root.path("usage");
 		Long inputTokens = usage.path("prompt_tokens").canConvertToLong() ? usage.path("prompt_tokens").asLong() : null;
