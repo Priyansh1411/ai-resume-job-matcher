@@ -38,3 +38,4 @@ This project is currently in development. Features and structure are subject to 
 
 - [Deployment](docs/deployment.md): configuration, the trusted proxy, security headers, logout and token revocation
 - [Resume data](docs/privacy.md): what is processed, kept and deleted, and known gaps
+- [Matching](docs/matching-benchmark.md): how resumes are scored, what the scores mean, and the offline benchmark
