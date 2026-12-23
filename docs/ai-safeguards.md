@@ -267,8 +267,19 @@ goes through chat, the repository or a log.
    - that the provider-side safeguards from step 1 are in place;
    - the date the prices were checked.
 
-5. **Only then may a live run start.** The embedding evaluation is a test
-   class whose name keeps it out of every ordinary run, CI included:
+5. **Only then may a live run start.** First run the connectivity check.
+   It sends one embedding and two chat completions capped at 32 output
+   tokens (`json_object` and a tiny strict `json_schema`), through the
+   production clients and the same ledger. It stops at the first failure,
+   such as a rejected key:
+
+   ```bash
+   cd backend && ./mvnw test -Dtest=LiveConnectivityCheck -Drjm.live.config=/ABSOLUTE/HOME/.config/rjm-live/live.properties
+   ```
+
+   It writes `backend/target/matching-benchmark/live-connectivity-report.json`.
+   The embedding evaluation is a test class whose name keeps it out of every
+   ordinary run, CI included:
 
    ```bash
    cd backend && ./mvnw test -Dtest=LiveEmbeddingEvaluation -Drjm.live.config=/ABSOLUTE/HOME/.config/rjm-live/live.properties
@@ -286,8 +297,10 @@ goes through chat, the repository or a log.
    - a positive `embedding.api.dimensions`.
 
    **What it does.** It embeds only the synthetic benchmark texts (89
-   unique texts, about 6 requests at batch size 16), minimised and bounded
-   exactly as in production. It caches each vector by model, dimensions,
+   unique texts, 6 requests at batch size 16, at most 13,801 input tokens
+   by the upper bound), minimised and bounded exactly as in production.
+   Before the first call it checks this plan against what is left of the
+   embedding budget, and sends nothing if it does not fit. It caches each vector by model, dimensions,
    preprocessing version and text, so a re-run spends nothing. The key is
    read from the key file alone, never from the environment or a `.env`
    file, and never printed.
@@ -342,8 +355,26 @@ goes through chat, the repository or a log.
 
    `LiveAnalysisEvaluatorTest` checks this offline with a scripted double.
 
-**Status (2026-12-23): neither live run has been executed.** No dedicated,
-restricted key or confirmed provider-side safeguards have been supplied, so
-semantic, hybrid and generative quality are NOT EVALUATED. Every AI result in
-this repository comes from local mocks or test doubles, and none of it
-measures a real model.
+7. **The application itself (optional smoke test).** Run it in an isolated
+   stack whose backend shares the same properties file and ledger:
+   - **Key:** bind-mount the key file read-only into a Spring config tree,
+     as files named `EMBEDDING_API_KEY` and `CHAT_API_KEY`
+     (`SPRING_CONFIG_IMPORT=configtree:<dir>/`).
+   - **Properties:** mount the properties file at the same absolute path
+     (`SPRING_CONFIG_ADDITIONAL_LOCATION=file:<path>`).
+   - **Ledger:** mount the ledger directory at the same absolute path.
+   - **Environment:** replace the backend's whole environment (compose
+     `environment: !override`). An empty `EMBEDDING_API_KEY` or
+     `CHAT_API_KEY` variable would otherwise take precedence over the config
+     tree. So would an empty base-URL variable over the properties file.
+
+   Try the same overlay first against the E2E mock provider with a dummy
+   key. Run nothing else against the ledger while the stack is up: the
+   ledger's file lock may not coordinate across the Docker VM boundary.
+
+**Status (2026-12-23): all three live runs and the smoke test have been
+executed once (Batch 4B).** 21 provider attempts, all settled, estimated USD
+0.0032; the billed amount is pending reconciliation. Results:
+[live-evaluation.md](live-evaluation.md). Everything else in this repository
+that concerns AI comes from local mocks or test doubles, and measures no
+real model.

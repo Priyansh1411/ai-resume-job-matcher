@@ -2,6 +2,7 @@ package com.resumematcher.backend.matching.benchmark;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.resumematcher.backend.ai.BoundedText;
 import com.resumematcher.backend.ai.PersonalDataMinimizer;
+import com.resumematcher.backend.ai.TokenEstimates;
 import com.resumematcher.backend.matching.CosineSimilarity;
 import com.resumematcher.backend.matching.EmbeddingClient;
 import com.resumematcher.backend.matching.benchmark.BenchmarkDataset.Job;
@@ -28,6 +30,11 @@ import com.resumematcher.backend.matching.benchmark.BenchmarkDataset.Resume;
  * <p>Results are a measurement of whatever {@link EmbeddingClient} it is
  * given. The offline tests give it a deterministic test double, and the
  * report says so: those numbers measure the double, not any real model.
+ *
+ * <p>Before the first call the planned worst case (one request per batch of
+ * texts not yet cached, and the sum of their input upper bounds) is checked
+ * against what is left of the embedding budget; the run sends nothing if it
+ * does not fit. The ledger still enforces every call.
  */
 final class LiveEmbeddingEvaluator {
 
@@ -48,6 +55,16 @@ final class LiveEmbeddingEvaluator {
 	private int requests;
 	private int cacheHits;
 
+	/** What is left of the embedding budget when the run starts. */
+	record Budget(long requests, long inputTokens) {
+
+		static final Budget UNLIMITED = new Budget(Long.MAX_VALUE, Long.MAX_VALUE);
+	}
+
+	/** The texts to embed and the worst case of embedding the ones not cached yet. */
+	record Plan(int texts, int cached, int toEmbed, int requests, long inputUpperBound) {
+	}
+
 	LiveEmbeddingEvaluator(BenchmarkDataset original, BenchmarkDataset challenge, EmbeddingClient client,
 			EmbeddingCache cache, int batchSize, String providerKind) {
 		if (batchSize < 1 || batchSize > 64) {
@@ -61,7 +78,29 @@ final class LiveEmbeddingEvaluator {
 		this.providerKind = providerKind;
 	}
 
+	/** Without a budget check: for the offline test double only. */
 	ObjectNode run() {
+		return run(Budget.UNLIMITED);
+	}
+
+	Plan plan() {
+		Set<String> texts = preparedTexts();
+		List<String> missing = texts.stream().filter(t -> cache.get(t).isEmpty()).toList();
+		int batches = (missing.size() + batchSize - 1) / batchSize;
+		return new Plan(texts.size(), texts.size() - missing.size(), missing.size(), batches,
+				TokenEstimates.embeddingInputUpperBound(missing));
+	}
+
+	ObjectNode run(Budget remaining) {
+		Plan plan = plan();
+		if (plan.requests() > remaining.requests() || plan.inputUpperBound() > remaining.inputTokens()) {
+			ObjectNode refused = mapper.createObjectNode();
+			refused.put("providerKind", providerKind);
+			refused.set("plannedReservation", mapper.valueToTree(plan));
+			refused.set("remainingBudgetAtStart", mapper.valueToTree(remaining));
+			refused.put("refused", "The planned worst case does not fit the remaining budget; nothing was sent.");
+			return refused;
+		}
 		embedAll();
 		ModeComparison metrics = new ModeComparison(original, challenge);
 		ModeComparison.Tuned tuned = ModeComparison.productionDefaults();
@@ -75,6 +114,10 @@ final class LiveEmbeddingEvaluator {
 			report.put("warning", "Computed with a deterministic test double. Not a measure of any real model.");
 		}
 		report.put("preprocessing", PREPROCESSING);
+		report.set("plannedReservation", mapper.valueToTree(plan));
+		if (remaining != Budget.UNLIMITED) {
+			report.set("remainingBudgetAtStart", mapper.valueToTree(remaining));
+		}
 		report.put("texts", vectors.size());
 		report.put("embeddingRequests", requests);
 		report.put("cacheHits", cacheHits);
@@ -108,6 +151,22 @@ final class LiveEmbeddingEvaluator {
 			}
 		}
 		report.put("hybridNotWorseThanKeywordV2", hybridNotWorse);
+
+		LiveEmbeddingDiagnostics diagnostics = new LiveEmbeddingDiagnostics();
+		Map<String, BenchmarkPipeline> modes = new LinkedHashMap<>();
+		modes.put("A", a);
+		modes.put("B", b);
+		modes.put("C", c);
+		modes.put("D", d);
+		ObjectNode diagnosed = report.putObject("diagnostics");
+		diagnosed.put("note", "Descriptive slices for error analysis; small, author-tagged, and not used to choose"
+				+ " anything. Outcomes per ordered pair: correct, tied or inverted.");
+		ObjectNode originalDiagnostics = diagnosed.putObject("original");
+		for (String split : List.of("dev", "heldout")) {
+			originalDiagnostics.set(split, diagnostics.diagnose(original, ModeComparison.inSplit(split), modes, "B"));
+		}
+		diagnosed.putObject("challenge").set("challenge",
+				diagnostics.diagnose(challenge, ModeComparison.inSplit("challenge"), modes, "B"));
 		report.put("productionChange", "None. The hybrid is never enabled automatically; a decision to ship it"
 				+ " needs this report from a real model, reviewed by a person.");
 		return report;
@@ -153,14 +212,18 @@ final class LiveEmbeddingEvaluator {
 		return BoundedText.of(minimizer.minimize(text).text(), client.maxInputTokens()).text();
 	}
 
-	private void embedAll() {
+	private Set<String> preparedTexts() {
 		Set<String> texts = new LinkedHashSet<>();
 		for (BenchmarkDataset dataset : List.of(original, challenge)) {
 			dataset.jobs().forEach(j -> texts.add(prepare(j.text())));
 			dataset.resumes().forEach(r -> texts.add(prepare(r.text())));
 		}
+		return texts;
+	}
+
+	private void embedAll() {
 		List<String> missing = new ArrayList<>();
-		for (String text : texts) {
+		for (String text : preparedTexts()) {
 			cache.get(text).ifPresentOrElse(v -> {
 				vectors.put(text, v);
 				cacheHits++;

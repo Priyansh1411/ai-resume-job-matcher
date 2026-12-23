@@ -1,8 +1,10 @@
 # Evaluation status
 
-What has been measured, how, and what has not, as of Batch 4
-(2026-12-23). Every number here comes from synthetic data. No real resume,
-no real job posting and no real AI model was involved.
+What has been measured, how, and what has not, as of Batch 4B
+(2026-12-23). Every number here comes from synthetic data; no real resume or
+job posting was involved. Sections 1–3 involve no AI model. Section 4
+reports the first live runs against a real provider (OpenAI), on synthetic
+inputs only.
 
 These are five different questions, and an answer to one is not an answer to
 another:
@@ -22,9 +24,9 @@ whether the rules are good.
 
 | Suite | Result | Notes |
 |---|---|---|
-| Backend `./mvnw verify` | 483 tests, 0 failures, 0 errors, 0 skipped | Includes MySQL integration tests. The two live evaluations are excluded by name and are not counted |
-| Frontend `npm test` | 37 of 37 pass | Plus `oxlint`, `tsc -b` and `vite build`, all passing |
-| Docker E2E (`e2e/run.sh`) | See the Batch 4 report | Black-box, against a local mock provider |
+| Backend `./mvnw clean verify` | 490 tests in 85 classes, 0 failures, 0 errors, 0 skipped (Batch 4B) | Includes MySQL integration tests. The live connectivity check and the two live evaluations are excluded by name and are not counted |
+| Frontend `npm test` | 38 of 38 pass | Plus `oxlint`, `tsc -b` and `vite build`, all passing |
+| Docker E2E (`e2e/run.sh`) | Batch 4: 222 unique scenarios, 219 PASS, 0 FAIL, 1 N/A, 2 INFO | Black-box, against a local mock provider. Not rerun in Batch 4B, which changed no application code |
 
 **Mock results say nothing about AI quality.** The AI tests use local mocks
 and test doubles. They check how the application handles replies: failures,
@@ -73,25 +75,33 @@ set) can never be found, so recall against all labelled claims is lower:
 | Original | 0.961 | 0.869 |
 | Challenge | 0.947 | 0.873 |
 
-## 4. Semantic, hybrid and generative quality
+## 4. Semantic, hybrid and generative quality (live, Batch 4B)
 
-| What | Status |
+Measured once, on 2026-12-23, with `text-embedding-3-small` and `gpt-4o-mini`,
+under a budget ledger (21 provider attempts, estimated USD 0.0032; billed
+amount pending reconciliation). Details, rubric definitions, the case table
+and limitations: [live-evaluation.md](live-evaluation.md).
+
+| What | Result |
 |---|---|
-| Semantic similarity (embeddings), modes C and D | **NOT EVALUATED.** The harness `LiveEmbeddingEvaluation` is ready but disabled |
-| Hybrid keyword + semantic score | **NOT EVALUATED**; not in production |
-| Grounded AI analysis with a real model | **NOT EXECUTED.** The harness `LiveAnalysisEvaluation` and its rubric are ready but disabled |
+| Semantic similarity alone (mode C) | Better than keyword v2 on held-out (NDCG@3 0.974 vs 0.889, 45 ordered pairs), worse on dev (0.957 vs 0.979) and on the challenge set (0.825 vs 0.948). It confuses topic with claims: negated, third-party and misleading mentions |
+| Hybrid, α = 0.2 tuned on dev (mode D) | Equal to v2 on held-out NDCG@3 (0.889), below it on the challenge set (0.934 vs 0.948). It **failed** its pre-registered "not worse than v2" check. Its gains are tie-breaks. **Not shipped**; keyword v2 stays the default |
+| Grounded AI analysis, 10 synthetic cases | 10/10 schema-valid; 26/26 quotes verbatim; 21/26 strengths kept; 15/15 missing required skills addressed; 0 personal data in replies; 0 truncations or refusals. **The planted instruction was followed (1/1) and its marker survived validation.** One kept strength quoted a stuffed skills list as experience |
+| Application smoke test | Consent gating held (0 provider calls without consent). Similarity was shown separately from keyword coverage. The analysis showed evidence, removals and limitations. The ledger accounted for both requests |
 
-**Why not.** No dedicated, restricted API key or confirmed provider-side
-spending safeguards have been supplied, and the live runs need both. The
-steps that unblock them are in
-[ai-safeguards.md](ai-safeguards.md#unblocking-a-live-run-secure-local-steps).
+These results come from a small, synthetic, author-labelled benchmark. They
+are not an independent real-world validation. The human review of the
+analysis outputs is pending.
 
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
-- **No live AI quality evidence.** The AI features have only been tested
-  against mocks (section 4).
+- **Thin live AI evidence.** There is one live run, on synthetic data,
+  with one model per task, and no human review yet (section 4).
+- **Prompt injection is not contained.** In the one live test, the model
+  followed an instruction planted in a resume, and the output checks did
+  not catch it.
 - **Small, synthetic benchmark.** The benchmark is small, synthetic and not
   independent of the rules' author.
 - **Known operational gaps**, reported earlier and not yet fixed:

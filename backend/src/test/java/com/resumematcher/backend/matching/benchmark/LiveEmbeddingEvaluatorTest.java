@@ -209,6 +209,82 @@ class LiveEmbeddingEvaluatorTest {
 	}
 
 	@Test
+	void theConnectivityCheckIsNeverPickedUpByOrdinaryTestRuns() {
+		String name = LiveConnectivityCheck.class.getSimpleName();
+		assertThat(name).doesNotStartWith("Test").doesNotEndWith("Test").doesNotEndWith("Tests")
+				.doesNotEndWith("TestCase");
+	}
+
+	@Test
+	void aDamagedCacheEntryIsAMissNotAVector() throws IOException {
+		Path dir = temp.resolve("cache");
+		EmbeddingCache cache = new EmbeddingCache(dir, "model-a", 2, "p1");
+		cache.put("text", new float[] {1, 2});
+		Path file;
+		try (var files = Files.list(dir)) {
+			file = files.filter(f -> f.toString().endsWith(".json")).findFirst().orElseThrow();
+		}
+		for (String vector : List.of("[0, 0]", "[1, \"NaN\"]", "[1, \"2\"]", "[1, null]", "[1e999, 1]")) {
+			Files.writeString(file, "{\"model\":\"model-a\",\"dimensions\":2,\"preprocessing\":\"p1\",\"vector\":"
+					+ vector + "}");
+			assertThat(cache.get("text")).as(vector).isEmpty();
+		}
+		Files.writeString(file, "not json");
+		assertThat(cache.get("text")).isEmpty();
+	}
+
+	@Test
+	void refusesToStartWhenThePlanDoesNotFitAndSendsNothing() {
+		HashingEmbeddings client = new HashingEmbeddings();
+		LiveEmbeddingEvaluator.Plan plan = evaluator(client, temp.resolve("cache")).plan();
+		assertThat(plan.cached()).isZero();
+		assertThat(plan.requests()).isEqualTo((plan.toEmbed() + 15) / 16);
+
+		ObjectNode tooFewRequests = evaluator(client, temp.resolve("cache"))
+				.run(new LiveEmbeddingEvaluator.Budget(plan.requests() - 1, 50_000));
+		ObjectNode tooFewTokens = evaluator(client, temp.resolve("cache"))
+				.run(new LiveEmbeddingEvaluator.Budget(100, plan.inputUpperBound() - 1));
+		assertThat(tooFewRequests.get("refused").asText()).contains("nothing was sent");
+		assertThat(tooFewTokens.get("refused").asText()).contains("nothing was sent");
+		assertThat(client.calls).hasValue(0);
+
+		ObjectNode report = evaluator(client, temp.resolve("cache"))
+				.run(new LiveEmbeddingEvaluator.Budget(plan.requests(), plan.inputUpperBound()));
+		assertThat(report.has("refused")).isFalse();
+		assertThat(client.calls).hasValue(plan.requests());
+		assertThat(evaluator(new HashingEmbeddings(), temp.resolve("cache")).plan().requests()).isZero();
+	}
+
+	@Test
+	void theAuthorisedEmbeddingBudgetCoversTheWholePlan() {
+		LiveEmbeddingEvaluator.Plan plan = evaluator(new HashingEmbeddings(), temp.resolve("cache")).plan();
+		assertThat(plan.requests()).isLessThanOrEqualTo(100);
+		assertThat(plan.inputUpperBound()).isLessThanOrEqualTo(50_000);
+	}
+
+	@Test
+	void diagnosticsCompareEveryModeWithKeywordV2() {
+		ObjectNode report = evaluator(new HashingEmbeddings(), temp.resolve("cache")).run();
+		ObjectNode challenge = (ObjectNode) report.at("/diagnostics/challenge/challenge");
+		assertThat(challenge.at("/byTag/keyword-stuffing/orderedPairs").asInt()).isPositive();
+		assertThat(challenge.at("/byTag/synonyms/B/pairwiseAccuracy").isNumber()).isTrue();
+		assertThat(challenge.at("/pairChangesVsB").has("B")).isFalse();
+		for (String mode : List.of("A", "C", "D")) {
+			ObjectNode changes = (ObjectNode) challenge.at("/pairChangesVsB/" + mode);
+			assertThat(changes.get("improved").asInt()).isEqualTo(changes.get("improvedPairs").size());
+			assertThat(changes.get("worsened").asInt()).isEqualTo(changes.get("worsenedPairs").size());
+		}
+		assertThat(challenge.get("challengeTagCases").size()).isPositive();
+		challenge.get("challengeTagCases").forEach(row -> {
+			assertThat(row.get("tags").toString()).doesNotContain("\"strong\"", "\"partial\"", "\"unrelated\"");
+			assertThat(row.at("/modes/B/rank").asInt()).isBetween(1, row.get("candidatesInJob").asInt());
+		});
+		// The ordered pairs are the ones the ranking metric counts.
+		assertThat(report.at("/diagnostics/original/heldout/orderedPairs").asInt())
+				.isEqualTo(report.at("/results/original/heldout/B/ranking/orderedPairs").asInt());
+	}
+
+	@Test
 	void theLiveRunnerDoesNothingWithoutAnExplicitConfiguration() {
 		assertThat(System.getProperty("rjm.live.config")).isNull();
 	}

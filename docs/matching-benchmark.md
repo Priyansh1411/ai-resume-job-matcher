@@ -243,12 +243,12 @@ Two scorers are evaluated:
   both sides. The gap between the two is what extraction costs. What remains
   is the formula's own limit: no evidence check and no notion of depth.
 
-The semantic and hybrid matchers are not evaluated, because that needs a real
-embedding model. A mock embedding (like the E2E mock's token hashes) would
-measure the mock, not the matcher, so none is reported. The harness
-(`MatchingBenchmark`) takes any `(job, resume) -> score` function. A future
-live run adds an embedding scorer behind an explicit opt-in, caches the
-embeddings, and is reported against this same baseline.
+The semantic and hybrid matchers need a real embedding model. A mock
+embedding (like the E2E mock's token hashes) would measure the mock, not the
+matcher, so none is reported. The opt-in live harness
+(`LiveEmbeddingEvaluation`) adds the embedding scorers, caches the
+embeddings, and reports against this same baseline. Its one live run is
+summarised below.
 
 ### Running it
 
@@ -475,16 +475,30 @@ other rule was changed after the challenge run.
   real-looking resume can still score well, and a score is not comparable
   across jobs.
 
-### Semantic (C) and hybrid (D): NOT EVALUATED
+### Semantic (C) and hybrid (D): live run, Batch 4B
 
-No dedicated, budget-limited provider key was supplied, so no real
-embedding model was run. Mock embeddings would measure the mock, so no
-semantic or hybrid quality is claimed. `LiveEmbeddingEvaluation` is ready,
-disabled by default. It computes A–D on the same splits, tunes the hybrid
-weight α ∈ {0.1, …, 0.5} on dev only, and never changes production. See
-`docs/ai-safeguards.md`, "Unblocking a live run". Until a real run exists,
-production has no hybrid. In semantic mode the similarity is shown beside the
-v2 score, labelled uncalibrated.
+The run used `text-embedding-3-small` on 2026-12-23: 89 texts, 6 requests.
+α was tuned on dev only (grid 0.1–0.5, rule fixed in Batch 4) and frozen at
+0.2. Full tables, tag slices and the error analysis are in
+[live-evaluation.md](live-evaluation.md#2-semantic-and-hybrid-matching).
+
+| Split | NDCG@3 B / C / D | Pairwise B / C / D | Inversions B / C / D |
+|---|---|---|---|
+| Dev (D in-sample) | 0.979 / 0.957 / 0.990 | 0.962 / 0.920 / 0.976 | 3 / 10 / 3 |
+| Held-out | 0.889 / 0.974 / 0.889 | 0.867 / 0.911 / 0.900 | 4 / 3 / 4 |
+| Challenge | 0.948 / 0.825 / 0.934 | 0.934 / 0.796 / 0.934 | 2 / 15 / 3 |
+
+- **Semantic alone (C)** helps where the vocabulary differs. Its held-out
+  gain comes mostly from equivalent-experience pairs.
+- **C ranks by topic, not by claim.** Negated, third-party and misleading
+  mentions score like experience, so it is clearly worse on the challenge
+  set.
+- **The hybrid (D)** mostly breaks ties in v2. It failed the pre-registered
+  "not worse than v2 on held-out and challenge" check, because of one
+  paraphrase pair in X04.
+- **Production is unchanged.** Keyword v2 stays the default, and no hybrid
+  ships. In semantic mode the similarity is shown beside the v2 score,
+  labelled uncalibrated.
 
 ### Limitations
 

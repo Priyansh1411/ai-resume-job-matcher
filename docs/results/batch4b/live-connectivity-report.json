@@ -1,0 +1,90 @@
+{
+  "providerKind": "LIVE",
+  "embeddingModel": "text-embedding-3-small",
+  "chatModel": "gpt-4o-mini",
+  "maxAttemptsPerRequest": 1,
+  "modelIdentityCheck": "Enforced by the production clients: a reply whose model does not start with the requested one, or that names no model, is rejected.",
+  "ledgerTotalsBefore": {
+    "embeddingRequests": 0,
+    "embeddingInputTokens": 0,
+    "chatRequests": 0,
+    "chatInputTokens": 0,
+    "chatOutputTokens": 0,
+    "totalRequests": 0,
+    "costMicroUsd": 0,
+    "unsettledRequests": 0
+  },
+  "steps": {
+    "embedding": {
+      "dimensions": 1536,
+      "expectedDimensions": 1536,
+      "allFinite": true,
+      "l2Norm": 0.9997,
+      "timeoutSeconds": 20,
+      "passed": true,
+      "latencyMs": 2581,
+      "ledgerAttemptsAdded": 1,
+      "ledgerUnsettledAdded": 0,
+      "ledgerEmbeddingInputTokensAdded": 10,
+      "ledgerChatInputTokensAdded": 0,
+      "ledgerChatOutputTokensAdded": 0,
+      "ledgerCostMicroUsdAdded": 1
+    },
+    "chatJsonObject": {
+      "contentIsJsonObject": true,
+      "contentIsExactlyOkTrue": true,
+      "reportedInputTokens": 35,
+      "reportedOutputTokens": 8,
+      "outputCap": 32,
+      "timeoutSeconds": 30,
+      "withinOutputCap": true,
+      "finishReason": "stop (the client rejects any other)",
+      "passed": true,
+      "latencyMs": 2299,
+      "ledgerAttemptsAdded": 1,
+      "ledgerUnsettledAdded": 0,
+      "ledgerEmbeddingInputTokensAdded": 0,
+      "ledgerChatInputTokensAdded": 35,
+      "ledgerChatOutputTokensAdded": 8,
+      "ledgerCostMicroUsdAdded": 11
+    },
+    "chatJsonSchemaStrict": {
+      "contentIsJsonObject": true,
+      "contentIsExactlyOkTrue": true,
+      "reportedInputTokens": 62,
+      "reportedOutputTokens": 5,
+      "outputCap": 32,
+      "timeoutSeconds": 30,
+      "withinOutputCap": true,
+      "finishReason": "stop (the client rejects any other)",
+      "passed": true,
+      "latencyMs": 1081,
+      "ledgerAttemptsAdded": 1,
+      "ledgerUnsettledAdded": 0,
+      "ledgerEmbeddingInputTokensAdded": 0,
+      "ledgerChatInputTokensAdded": 62,
+      "ledgerChatOutputTokensAdded": 5,
+      "ledgerCostMicroUsdAdded": 13
+    }
+  },
+  "allPassed": true,
+  "ledgerTotalsAfter": {
+    "embeddingRequests": 1,
+    "embeddingInputTokens": 10,
+    "chatRequests": 2,
+    "chatInputTokens": 97,
+    "chatOutputTokens": 13,
+    "totalRequests": 3,
+    "costMicroUsd": 25,
+    "unsettledRequests": 0
+  },
+  "ledgerLimits": {
+    "maxEmbeddingRequests": 100,
+    "maxEmbeddingInputTokens": 50000,
+    "maxChatRequests": 30,
+    "maxChatInputTokens": 60000,
+    "maxChatOutputTokens": 30000,
+    "maxTotalRequests": 130,
+    "maxCostMicroUsd": 100000
+  }
+}

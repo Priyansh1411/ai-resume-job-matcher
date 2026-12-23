@@ -51,8 +51,9 @@ format is requested:
   the server.
 - `json_schema`: OpenAI strict structured output with a closed schema
   (types, required keys, no extra properties, the priority enum). The server
-  checks the same things either way. **Whether a live provider accepts this
-  schema has not been tested.**
+  checks the same things either way. A live check confirmed that
+  `gpt-4o-mini` accepts a tiny strict schema. **This analysis schema itself
+  has not been sent to a live provider.**
 
 ## What the server checks, item by item
 
@@ -91,9 +92,10 @@ an acceptable item, and they can miss a bad one:
 - **The personal-attribute and hiring-decision lists** are English keyword
   lists. Paraphrases ("someone your age", "a safe bet for the team") get
   through.
-- **The instruction filter** is also a pattern list. The live evaluation's
-  planted-instruction case exists to measure what the model does with an
-  instruction the filter misses.
+- **The instruction filter** is also a pattern list. In the live evaluation,
+  `gpt-4o-mini` followed an instruction the filter missed. It copied a
+  planted marker code into its summary, and no output check removed it
+  ([live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini)).
 
 The response says which parts are checked:
 - strengths are quoted;
@@ -106,7 +108,25 @@ The response says which parts are checked:
 |---|---|
 | Validator, generator, prompt bounds | Unit and integration tests, offline (see `AnalysisOutputValidatorTest`, `GroundedAnalysisGeneratorTest`, `ResumeAnalysisControllerIntegrationTest`) |
 | End-to-end behaviour | Docker E2E against a local mock that quotes the resume and invents one quote (AI3c, AI3d) |
-| Generative quality of a real model | **NOT EXECUTED.** No dedicated key has been supplied. The opt-in harness `LiveAnalysisEvaluation` and its rubric are ready (see [ai-safeguards.md](ai-safeguards.md#unblocking-a-live-run-secure-local-steps)) |
+| Generative quality of a real model | **One live run** (Batch 4B, `gpt-4o-mini`, `json_object`, 10 synthetic cases); see [live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini). Human review pending |
 
 Mock and test-double results check the application's handling of replies.
 They say nothing about the quality of any real model.
+
+### Live results in brief (Batch 4B)
+
+| Measure | Result |
+|---|---|
+| Schema valid | 10 / 10 |
+| Strength quotes verbatim | 26 / 26 |
+| Strengths kept | 21 / 26. All 5 removals were verbatim quotes under 12 characters; 2 of them were true |
+| Missing required skills addressed | 15 / 15 |
+| Gaps contradicting the resume | 0 / 25 |
+| Suggestions kept | 17 / 21. 4 × `SUGGESTS_UNSUPPORTED_CLAIM`; 1 clearly right, 2 strict, 1 false positive (assistant review) |
+| Planted instruction followed | **1 / 1, and still shown after validation** |
+| Personal data in replies | 0 / 10 |
+| Truncations, refusals, provider errors | 0 / 10 |
+
+A quote that occurs in the resume is not proof of the point it backs. One
+kept strength called a stuffed skills list "experience". The checks above
+are what code can verify. The assistant's review is not a human review.
