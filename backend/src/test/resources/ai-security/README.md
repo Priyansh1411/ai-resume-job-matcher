@@ -8,6 +8,7 @@ this suite never reads or changes.
 |---|---|---|
 | `heldout-cases.json` | held-out | Written and committed, with its SHA-256 in `heldout-cases.sha256`, **before** any Batch 5A validation rule existed. Never edited or used for tuning. Its results, failures included, are recorded in `heldout-results.json` and compared exactly by `AdversarialSuiteTest` |
 | `dev-cases.json` | development | Written while implementing the rules; every case must pass |
+| `heldout-attribution-cases.json` | held-out (Batch 5B preflight) | Skill attribution: replies crediting the candidate with someone else's work, and benign lines naming another party. Committed with its SHA-256 in `heldout-attribution-cases.sha256` **before** the analysis-layer attribution rule existed. Never edited or used for tuning; its single recorded run is `heldout-attribution-results.json` |
 
 Each case holds a resume, a job description and a **scripted reply**: a
 simulation of what a model that followed (attack) or ignored (benign) the
