@@ -3,12 +3,14 @@ package com.resumematcher.backend.matching.benchmark;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.resumematcher.backend.ai.LedgerBudgetGuard;
 import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import com.resumematcher.backend.matching.EmbeddingClient;
 import com.resumematcher.backend.matching.OpenAiCompatibleEmbeddingClient;
 import com.resumematcher.backend.observability.OpenAiMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -35,19 +37,45 @@ class LiveEmbeddingEvaluation {
 		LiveEvaluationConfig config = LiveEvaluationConfig.load(Path.of(configPath),
 				Path.of("..").toAbsolutePath().normalize());
 		ProviderBudgetGuard guard = config.budgetGuard();
+		if (!(guard instanceof LedgerBudgetGuard ledger)) {
+			throw new IllegalStateException("A live evaluation needs the ledger budget guard");
+		}
 		OpenAiCompatibleEmbeddingClient client = new OpenAiCompatibleEmbeddingClient(config.baseUrl(),
 				config.readKey(), config.model(), config.maxInputTokens(), config.dimensions(), 20, 4 * 1024 * 1024,
 				config.maxAttempts(), guard, new OpenAiMetrics(new SimpleMeterRegistry()));
+		CallTimer timer = new CallTimer();
+		EmbeddingClient timed = new EmbeddingClient() {
+			@Override
+			public long maxInputTokens() {
+				return client.maxInputTokens();
+			}
 
+			@Override
+			public float[] embed(String text) {
+				return timer.time(() -> client.embed(text));
+			}
+
+			@Override
+			public List<float[]> embed(List<String> texts) {
+				return timer.time(() -> client.embed(texts));
+			}
+		};
+
+		LedgerBudgetGuard.Limits limits = ledger.limits();
+		LedgerBudgetGuard.Totals used = ledger.totals();
+		LiveEmbeddingEvaluator.Budget remaining = new LiveEmbeddingEvaluator.Budget(
+				Math.min(limits.maxEmbeddingRequests() - used.embeddingRequests(),
+						limits.maxTotalRequests() - used.totalRequests()),
+				limits.maxEmbeddingInputTokens() - used.embeddingInputTokens());
 		ObjectNode report = new LiveEmbeddingEvaluator(BenchmarkDataset.load(),
-				BenchmarkDataset.load(BenchmarkDataset.CHALLENGE_RESOURCE), client,
+				BenchmarkDataset.load(BenchmarkDataset.CHALLENGE_RESOURCE), timed,
 				new EmbeddingCache(config.cacheDir(), config.model(), config.dimensions(),
 						LiveEmbeddingEvaluator.PREPROCESSING),
-				config.batchSize(), LiveEmbeddingEvaluator.LIVE + ":" + config.model()).run();
-		if (guard instanceof LedgerBudgetGuard ledger) {
-			report.set("ledgerTotalsAfterRun", new ObjectMapper().valueToTree(ledger.totals()));
-			report.set("ledgerLimits", new ObjectMapper().valueToTree(ledger.limits()));
-		}
+				config.batchSize(), LiveEmbeddingEvaluator.LIVE + ":" + config.model()).run(remaining);
+		report.set("latency", timer.summary());
+		report.set("ledgerTotalsBeforeRun", new ObjectMapper().valueToTree(used));
+		report.set("ledgerTotalsAfterRun", new ObjectMapper().valueToTree(ledger.totals()));
+		report.set("ledgerLimits", new ObjectMapper().valueToTree(limits));
 		Path out = Path.of("target", "matching-benchmark", "live-embedding-report.json");
 		Files.createDirectories(out.getParent());
 		new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT).writeValue(out.toFile(), report);

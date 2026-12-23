@@ -18,7 +18,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /**
  * Embeddings on disk, keyed by model, dimensions, preprocessing version and
  * input text, so a repeated live run spends nothing on texts it has already
- * embedded. Stores vectors only, never the text.
+ * embedded. Stores vectors only, never the text. An entry that is not a
+ * complete, finite, non-zero vector of the expected dimension is ignored.
  */
 final class EmbeddingCache {
 
@@ -50,11 +51,19 @@ final class EmbeddingCache {
 			if (vector.size() != dimensions) {
 				return Optional.empty();
 			}
+			// The same checks the client applies to a provider reply, so a damaged
+			// or hand-edited entry is a miss (and re-embedded), never a bad score.
 			float[] values = new float[vector.size()];
+			double squaredNorm = 0;
 			for (int i = 0; i < values.length; i++) {
-				values[i] = (float) vector.get(i).asDouble();
+				JsonNode component = vector.get(i);
+				values[i] = (float) component.asDouble();
+				if (!component.isNumber() || !Float.isFinite(values[i])) {
+					return Optional.empty();
+				}
+				squaredNorm += (double) values[i] * values[i];
 			}
-			return Optional.of(values);
+			return squaredNorm == 0 ? Optional.empty() : Optional.of(values);
 		} catch (IOException e) {
 			return Optional.empty();
 		}

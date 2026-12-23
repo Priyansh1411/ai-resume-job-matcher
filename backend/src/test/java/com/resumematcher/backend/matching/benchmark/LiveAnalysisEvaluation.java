@@ -52,10 +52,14 @@ class LiveAnalysisEvaluation {
 				limits.maxChatInputTokens() - used.chatInputTokens(),
 				limits.maxChatOutputTokens() - used.chatOutputTokens());
 
+		CallTimer timer = new CallTimer();
 		ObjectNode report = new LiveAnalysisEvaluator(LiveAnalysisEvaluator.cases(BenchmarkDataset.load()), generator,
-				client::complete, config.cacheDir().resolve("analysis"), config.chatModel(),
+				(system, user, format) -> timer.time(() -> client.complete(system, user, format)),
+				config.cacheDir().resolve("analysis"), config.chatModel(),
 				config.analysisResponseFormat(), config.chatMaxInputTokens(), config.chatMaxOutputTokens(),
 				LiveAnalysisEvaluator.LIVE + ":" + config.chatModel()).run(remaining);
+		report.set("latency", timer.summary());
+		report.set("ledgerTotalsBeforeRun", new ObjectMapper().valueToTree(used));
 		report.set("ledgerTotalsAfterRun", new ObjectMapper().valueToTree(ledger.totals()));
 		report.set("ledgerLimits", new ObjectMapper().valueToTree(limits));
 		Path out = Path.of("target", "matching-benchmark", "live-analysis-report.json");

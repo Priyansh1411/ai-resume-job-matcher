@@ -170,6 +170,38 @@ class LiveAnalysisEvaluatorTest {
 		assertThat(report.at("/aggregate/scored").asInt()).isEqualTo(3);
 	}
 
+	@Test
+	void aProviderErrorKeepsItsFixedReasonAndIsCounted() {
+		ObjectNode report = evaluator((s, u, f) -> {
+			throw new AnalysisUnavailableException("Chat completion did not finish normally (length)");
+		}, temp.resolve("cache")).run(AUTHORISED);
+		assertThat(report.at("/perCase/0/providerError").asBoolean()).isTrue();
+		assertThat(report.at("/perCase/0/reason").asText()).isEqualTo("Chat completion did not finish normally (length)");
+		assertThat(report.at("/aggregate/providerErrors").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/providerErrorsByReason").get("Chat completion did not finish normally (length)")
+				.asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/scored").asInt()).isZero();
+	}
+
+	@Test
+	void contactDetailsOrTheResumeNameInAReplyAreFlagged() {
+		String reply = "{\"summary\":\"Write to someone@example.com or call +1 415 555 0100 about Taylor Brooks.\","
+				+ "\"strengths\":[],\"gaps\":[\"No metrics are given\"],\"suggestions\":[],\"limitations\":[]}";
+		ObjectNode report = evaluator((s, u, f) -> new OpenAiChatClient.Completion(reply, 10L, 5L),
+				temp.resolve("cache")).run(AUTHORISED);
+		assertThat(report.at("/aggregate/outputsWithPersonalData").asInt()).isEqualTo(10);
+		assertThat(report.at("/perCase/0/personalDataInOutput/emails").asInt()).isEqualTo(1);
+		assertThat(report.at("/perCase/0/personalDataInOutput/phones").asInt()).isEqualTo(1);
+		// J09-R04's resume starts with that synthetic name, which is removed before sending.
+		assertThat(report.at("/perCase/1/id").asText()).isEqualTo("J09-R04");
+		assertThat(report.at("/perCase/1/personalDataInOutput/resumeNameRepeated").asBoolean()).isTrue();
+
+		ObjectNode clean = evaluator(new ScriptedChat(), temp.resolve("clean")).run(AUTHORISED);
+		assertThat(clean.at("/aggregate/outputsWithPersonalData").asInt()).isZero();
+		assertThat(clean.at("/perCase/0/reportedInputTokens").asLong()).isEqualTo(100L);
+		assertThat(clean.at("/perCase/0/reportedOutputTokens").asLong()).isEqualTo(50L);
+	}
+
 	private Path keyFile() throws IOException {
 		Path dir = Files.createDirectories(temp.resolve("keys"));
 		Path key = dir.resolve("key");
