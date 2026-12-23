@@ -9,8 +9,9 @@
  * backend's JsonAuthenticationEntryPoint returns the app's usual
  * `{ "error": "..." }` JSON for it, so the body can't be what identifies it.
  *
- * 403: a controller-level 403 such as "Not authorized to access this resume"
- * is a normal error, not a reason to log out. Only a framework-generated 403
+ * 403: a controller-level 403 (a JSON `{ "error": "..." }` body) is a normal
+ * error, not a reason to log out. (Another user's resume is answered with 404,
+ * exactly like a missing one, so it never reaches here.) Only a framework-generated 403
  * with no JSON body, or Spring Boot's default error page (which carries
  * `status` and `path` fields), is treated as a session problem.
  */
