@@ -288,7 +288,9 @@
     "estimatedCostUsdExact": 0.003211,
     "ledgerCostUsd": 0.003222,
     "worstCaseReservedCostUsd": 0.01161,
-    "billedCostUsd": "pending reconciliation with the provider dashboard"
+    "billedCostUsd": 0.0032,
+    "billedCostSource": "Actual spend of the dedicated provider project on its usage dashboard, read and reported by the project owner on 2026-12-23 (shown to 4 decimal places). The evaluator did not see the dashboard.",
+    "billingReconciliation": "Consistent: estimatedCostUsdExact and ledgerCostUsd both round to the billed 0.0032. Agreement holds only to the dashboard's precision (0.00315 to 0.00325 would display the same)."
   },
   "remaining": {
     "embeddingRequests": 92,

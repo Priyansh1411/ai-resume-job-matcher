@@ -79,7 +79,7 @@ set) can never be found, so recall against all labelled claims is lower:
 
 Measured once, on 2026-12-23, with `text-embedding-3-small` and `gpt-4o-mini`,
 under a budget ledger (21 provider attempts, estimated USD 0.0032; billed
-amount pending reconciliation). Details, rubric definitions, the case table
+USD 0.0032 per the provider dashboard, as reported by the owner). Details, rubric definitions, the case table
 and limitations: [live-evaluation.md](live-evaluation.md).
 
 | What | Result |

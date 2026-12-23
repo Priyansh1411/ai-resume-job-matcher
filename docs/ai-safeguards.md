@@ -374,7 +374,9 @@ goes through chat, the repository or a log.
 
 **Status (2026-12-23): all three live runs and the smoke test have been
 executed once (Batch 4B).** 21 provider attempts, all settled, estimated USD
-0.0032; the billed amount is pending reconciliation. Results:
+0.0032. The billed amount, USD 0.0032 on the provider dashboard (reported by
+the owner), agrees to the dashboard's precision. The dedicated key has since
+been revoked. Results:
 [live-evaluation.md](live-evaluation.md). Everything else in this repository
 that concerns AI comes from local mocks or test doubles, and measures no
 real model.
