@@ -3,6 +3,7 @@ package com.resumematcher.backend.controller;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -57,6 +58,58 @@ class AuthControllerTest {
 						.content("{\"email\":\"jane@example.com\",\"password\":\"short\"}"))
 				.andExpect(MockMvcResultMatchers.status().isBadRequest())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.error").exists());
+	}
+
+	@Test
+	void registerReturnsBadRequestWhenPasswordExceedsTheBcrypt72ByteLimit() throws Exception {
+		// Previously reached BCrypt, which throws beyond 72 bytes -> 500.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"jane@example.com\",\"password\":\"" + "p".repeat(73) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Password must be at most 72 bytes long"));
+
+		verifyNoInteractions(authService);
+	}
+
+	@Test
+	void registerCountsPasswordLengthInUtf8BytesNotCharacters() throws Exception {
+		// 19 emoji: 38 UTF-16 units (passes @Size) but 76 UTF-8 bytes (over BCrypt's limit).
+		String password = "\uD83D\uDD11".repeat(19);
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"jane@example.com\",\"password\":\"" + password + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Password must be at most 72 bytes long"));
+
+		verifyNoInteractions(authService);
+	}
+
+	@Test
+	void registerAcceptsAPasswordOfExactly72Bytes() throws Exception {
+		String password = "p".repeat(72);
+		when(authService.register("jane@example.com", password)).thenReturn(new AuthResponse("token-123"));
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"jane@example.com\",\"password\":\"" + password + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isCreated());
+	}
+
+	@Test
+	void registerReturnsBadRequestWhenEmailIsLongerThanTheUsersColumn() throws Exception {
+		// Syntactically valid (64-character local part, 63-character labels) but 261
+		// characters long - @Email accepts it; users.email is VARCHAR(255). Previously 500.
+		String email = "u".repeat(64) + "@" + String.join(".", "d".repeat(63), "d".repeat(63), "d".repeat(63)) + ".test";
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/register")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"" + email + "\",\"password\":\"correct-horse\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Email must be at most 255 characters"));
+
+		verifyNoInteractions(authService);
 	}
 
 	@Test

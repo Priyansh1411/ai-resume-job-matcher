@@ -20,6 +20,9 @@ public class ResumeUploadService {
 
 	private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
 
+	// resumes.original_filename is VARCHAR(255) (V1 migration).
+	private static final int MAX_FILENAME_LENGTH = 255;
+
 	private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
 			"application/pdf",
 			"application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -58,6 +61,12 @@ public class ResumeUploadService {
 			String cleanedFilename = StringUtils.cleanPath(originalFilename);
 			if (cleanedFilename.contains("..")) {
 				throw new InvalidResumeUploadException("Uploaded filename is not valid");
+			}
+			// Counted in code points, like MySQL counts characters for VARCHAR(255)
+			// under utf8mb4 - String.length() would wrongly reject names that fit
+			// (an emoji is two UTF-16 units but one character in the column).
+			if (cleanedFilename.codePointCount(0, cleanedFilename.length()) > MAX_FILENAME_LENGTH) {
+				throw new InvalidResumeUploadException("Uploaded filename is too long");
 			}
 
 			String contentType = file.getContentType();

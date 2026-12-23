@@ -2,6 +2,7 @@ package com.resumematcher.backend.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -12,6 +13,7 @@ import com.resumematcher.backend.repository.ResumeRepository;
 import com.resumematcher.backend.testsupport.AbstractMySqlIntegrationTest;
 import com.resumematcher.backend.testsupport.SyntheticDocuments;
 import com.resumematcher.backend.testsupport.TestAuthSupport;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,9 @@ class ResumeUploadControllerTest extends AbstractMySqlIntegrationTest {
 
 	@Autowired
 	private ResumeRepository resumeRepository;
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String authHeader;
@@ -167,6 +172,45 @@ class ResumeUploadControllerTest extends AbstractMySqlIntegrationTest {
 				.andExpect(MockMvcResultMatchers.status().isBadRequest());
 
 		assertThat(resumeRepository.count()).isEqualTo(countBefore);
+	}
+
+	@Test
+	void rejectsAFilenameLongerThanTheOriginalFilenameColumn() throws Exception {
+		// resumes.original_filename is VARCHAR(255); a 256-character name used to
+		// reach the INSERT and fail there as an unhandled 500.
+		long countBefore = resumeRepository.count();
+		String filename = "a".repeat(252) + ".pdf";
+
+		MockMultipartFile file = new MockMultipartFile("file", filename, "application/pdf", "pdf content".getBytes());
+
+		mockMvc.perform(MockMvcRequestBuilders.multipart("/api/resumes/upload").file(file).header("Authorization", authHeader))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Uploaded filename is too long"));
+
+		assertThat(resumeRepository.count()).isEqualTo(countBefore);
+	}
+
+	@Test
+	void acceptsA255CharacterFilenameCountingCharactersTheWayMySqlDoes() throws Exception {
+		// 255 characters but 455 UTF-16 units: each emoji is one character to MySQL's
+		// utf8mb4 VARCHAR(255), so the name must be accepted - and must really fit.
+		String filename = "\uD83D\uDE80".repeat(200) + "a".repeat(51) + ".pdf";
+		assertThat(filename.codePointCount(0, filename.length())).isEqualTo(255);
+
+		MockMultipartFile file = new MockMultipartFile("file", filename, "application/pdf", "pdf content".getBytes());
+
+		String responseBody = mockMvc.perform(MockMvcRequestBuilders.multipart("/api/resumes/upload").file(file).header("Authorization", authHeader))
+				.andExpect(MockMvcResultMatchers.status().isCreated())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		String id = objectMapper.readTree(responseBody).get("id").asText();
+
+		// Force the INSERT/UPDATE to MySQL now (this test is @Transactional) and
+		// read the row back from the database rather than the persistence context.
+		resumeRepository.flush();
+		entityManager.clear();
+		assertThat(resumeRepository.findById(id)).get()
+				.extracting(Resume::getOriginalFilename)
+				.isEqualTo(filename);
 	}
 
 	@Test
