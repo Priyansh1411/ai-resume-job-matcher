@@ -145,7 +145,9 @@ Every attempt counts against the budget.
 ## Live-evaluation budget guard
 
 **Off by default** (`AI_BUDGET_ENABLED=false`), so ordinary deployments,
-development and CI are unaffected. CI never calls a provider. All AI tests
+development and CI are unaffected. **Mandatory for live evaluation:** an
+environment marked `AI_LIVE_EVALUATION=true` fails at startup unless the
+guard is enabled and every `ai.budget.*` setting is present. CI never calls a provider. All AI tests
 use local mocks.
 
 **When enabled**, `LedgerBudgetGuard` accounts for every provider attempt
@@ -214,6 +216,7 @@ goes through chat, the repository or a log.
    file:
 
    ```properties
+   ai.live-evaluation=true
    ai.budget.enabled=true
    ai.budget.ledger-path=${user.home}/.config/rjm-live/ledger.json
    ai.budget.max-embedding-requests=100

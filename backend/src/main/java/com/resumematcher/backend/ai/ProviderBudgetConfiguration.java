@@ -20,6 +20,8 @@ import org.springframework.core.env.Environment;
  * environment turns it on with explicit limits, a ledger path, the allowed
  * provider base URLs and a verified price for every model it may call. Any
  * missing piece fails application startup rather than running unaccounted.
+ * {@code ai.live-evaluation=true} marks such an environment and makes the
+ * guard mandatory: without it, startup fails.
  */
 @Configuration
 public class ProviderBudgetConfiguration {
@@ -28,7 +30,12 @@ public class ProviderBudgetConfiguration {
 
 	@Bean
 	public ProviderBudgetGuard providerBudgetGuard(Environment env) {
+		boolean liveEvaluation = env.getProperty("ai.live-evaluation", Boolean.class, false);
 		if (!env.getProperty("ai.budget.enabled", Boolean.class, false)) {
+			if (liveEvaluation) {
+				// A live evaluation must never run unaccounted.
+				throw new IllegalStateException("ai.live-evaluation=true requires ai.budget.enabled=true");
+			}
 			return ProviderBudgetGuard.UNLIMITED;
 		}
 		String ledger = require(env, "ai.budget.ledger-path");

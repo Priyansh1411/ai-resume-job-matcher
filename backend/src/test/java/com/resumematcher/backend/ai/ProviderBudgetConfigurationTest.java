@@ -40,6 +40,21 @@ class ProviderBudgetConfigurationTest {
 	}
 
 	@Test
+	void makesTheGuardMandatoryForLiveEvaluation() {
+		MockEnvironment env = new MockEnvironment().withProperty("ai.live-evaluation", "true");
+		assertThatThrownBy(() -> new ProviderBudgetConfiguration().providerBudgetGuard(env))
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ai.budget.enabled=true");
+
+		MockEnvironment incomplete = complete().withProperty("ai.live-evaluation", "true");
+		incomplete.setProperty("ai.budget.max-cost-usd", "");
+		assertThatThrownBy(() -> new ProviderBudgetConfiguration().providerBudgetGuard(incomplete))
+				.hasMessageContaining("ai.budget.max-cost-usd");
+
+		assertThat(new ProviderBudgetConfiguration()
+				.providerBudgetGuard(complete().withProperty("ai.live-evaluation", "true")).enforcing()).isTrue();
+	}
+
+	@Test
 	void buildsTheLedgerGuardFromCompleteSettings() {
 		ProviderBudgetGuard guard = new ProviderBudgetConfiguration().providerBudgetGuard(complete());
 		assertThat(guard).isInstanceOf(LedgerBudgetGuard.class);
