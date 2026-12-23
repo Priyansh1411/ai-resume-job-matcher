@@ -27,8 +27,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>Always keyed by IP, never by authenticated user id like
  * {@link RateLimitingFilter} prefers - these endpoints are inherently
- * pre-authentication, so there's no user identity yet to key on. Never trusts
- * {@code X-Forwarded-For}, for the same spoofing reason as {@link RateLimitingFilter}.
+ * pre-authentication, so there's no user identity yet to key on. The IP is
+ * {@link HttpServletRequest#getRemoteAddr()}, never a header read here: behind
+ * the nginx reverse proxy, Tomcat's RemoteIpValve has already replaced it with
+ * the client address nginx reported in {@code X-Forwarded-For} - but only when
+ * the request's actual TCP peer is an explicitly trusted proxy
+ * ({@code server.tomcat.remoteip.internal-proxies}, i.e. TRUSTED_PROXIES; see
+ * application.properties). From any other peer the header is ignored, so a
+ * client can't pick its own bucket by sending one.
  *
  * <p>Not a {@code @Component}: registered explicitly via
  * {@link RateLimitingConfiguration}, matching how {@link RateLimitingFilter}

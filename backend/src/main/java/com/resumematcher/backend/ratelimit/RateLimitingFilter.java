@@ -70,8 +70,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 	// one IP (NAT, offices, mobile carriers), which would otherwise let them
 	// unfairly share - and exhaust - a single budget now that /api/resumes/**
 	// requires authentication. Falls back to IP only when there's no
-	// authenticated principal - never a client-supplied header, for the same
-	// spoofing reason documented previously.
+	// authenticated principal - getRemoteAddr(), never a header read here (see
+	// AuthRateLimitingFilter for how a trusted proxy's X-Forwarded-For reaches it).
 	private String resolveClientKey(HttpServletRequest request) {
 		return currentUserProvider.getCurrentUserId()
 				.map(userId -> "user:" + userId)
