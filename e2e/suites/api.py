@@ -12,7 +12,7 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from harness import (BACKEND_JD, DOCS, b64url, check, claims_of, forge, header_of, login, record,  # noqa: E402
-                     recreate_backend, register, request, save_state, upload)
+                     recreate_backend, register, request, save_state, unique_email, upload)
 
 # Functional runs use relaxed limits; the ratelimit suite covers the real ones.
 recreate_backend({k: "1000" for k in ("RATE_LIMIT_AUTH_REGISTER_RPM", "RATE_LIMIT_AUTH_LOGIN_RPM",
@@ -220,6 +220,20 @@ r = m(BACKEND_JD)
 j = r.json
 check("M1", "match", "Relevant resume: high score, required skills matched",
       j["matchScorePercentage"] >= 80 and {"java", "spring boot", "mysql", "docker"} <= set(j["matchedRequiredSkills"]), r.short())
+evidenced_score = j["matchScorePercentage"]
+# keyword-v2: skills only listed (not supported by the experience) still count
+# as matched, but for less, and the breakdown says so. A separate user keeps
+# the other suites' resume counts unchanged.
+tok_listed = register(unique_email("listed-only"), "Synth-" + secrets.token_urlsafe(12)).json["token"]
+listed = upload(tok_listed, "resume_listed_only.pdf").json or {}
+r = request("POST", f"/api/resumes/{listed.get('id')}/match", {"jobDescription": BACKEND_JD}, token=tok_listed)
+status_of = {q["skill"]: q["status"] for q in (r.json or {}).get("requirements", [])}
+check("M1b", "match", "Listed-only skills: matched but credited less, marked LISTED_ONLY with evidence",
+      r.status == 200 and status_of.get("java") == "LISTED_ONLY" and status_of.get("spring boot") == "EVIDENCED"
+      and "java" in r.json["matchedRequiredSkills"] and r.json["matchScorePercentage"] < evidenced_score
+      and all(q["evidence"] for q in r.json["requirements"] if q["status"] != "NOT_EVIDENCED"),
+      f"score={(r.json or {}).get('matchScorePercentage')} vs evidenced {evidenced_score}; "
+      f"java={status_of.get('java')} spring boot={status_of.get('spring boot')}")
 r = m(BACKEND_JD, rid=ids["resume_unrelated.pdf"])
 check("M2", "match", "Unrelated resume: score 0, all skills missing",
       r.json["matchScorePercentage"] == 0 and not r.json["matchedSkills"], r.short())

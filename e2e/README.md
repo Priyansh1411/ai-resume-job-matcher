@@ -35,7 +35,7 @@ Needs Docker with Compose 2.24 or later, `python3` and `git`. Results go to
 
 | Suite | What it covers |
 |---|---|
-| `upgrade` | Previous release (`E2E_BASELINE_REF`, default `main`) on a fresh DB, data created, then upgraded in place: Flyway V6, data intact, pre-upgrade tokens still valid |
+| `upgrade` | Previous release (`E2E_BASELINE_REF`, default `main`) on a fresh DB, data created, then upgraded in place: Flyway V6, data intact, pre-upgrade tokens still valid, match response shape kept, and with `MATCHING_KEYWORD_VERSION=v1` the previous match result exactly |
 | `ratelimit` | Real default limits from distinct client addresses through nginx; forged forwarding headers; direct backend access; per-account, AI-tier and per-user limits. `E2E_RL_BASELINE=1` runs it against the previous release |
 | `api` | Registration, authentication, upload/parsing, job descriptions, matching, cross-user isolation |
 | `security` | Job description limits (Unicode, whitespace), resource existence not disclosed, token edge cases, security headers, request ids, no secrets in logs |
@@ -58,7 +58,7 @@ console and network panel:
 2. Registration lands on the upload view.
 3. With the mock in `slow` mode, two clicks on Analyze Match in the same task (`b.click(); b.click()` from the console) send exactly one upload, one profile and one match request.
 4. Analyze Match stays disabled through "Uploading Resume...", "Reading Resume..." and "Calculating Match...".
-5. "Use external AI" is shown, unticked. Without it, Analyze Match shows the keyword score labelled "no external AI", and Generate AI Analysis is disabled with a hint. With it ticked, a semantic score renders (mock) labelled uncalibrated.
+5. "Use external AI" is shown, unticked. Without it, Analyze Match shows the keyword score labelled "no external AI", and Generate AI Analysis is disabled with a hint. With it ticked, the keyword score stays and a semantic similarity (mock) is reported beside it, labelled uncalibrated.
 6. With the opt-in ticked, a double click on Generate AI Analysis sends one request and shows the loading state.
 7. Mock `http500`: the analysis shows "AI analysis is temporarily unavailable. Please try again later." and nothing from the provider.
 8. Mock `http500`, opt-in ticked: Analyze Match still shows the keyword score, without an error, with the "Semantic matching was unavailable" notice.
