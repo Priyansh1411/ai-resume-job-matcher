@@ -27,6 +27,7 @@ whether the rules are good.
 | Backend `./mvnw clean verify` | 490 tests in 85 classes, 0 failures, 0 errors, 0 skipped (Batch 4B) | Includes MySQL integration tests. The live connectivity check and the two live evaluations are excluded by name and are not counted |
 | Frontend `npm test` | 38 of 38 pass | Plus `oxlint`, `tsc -b` and `vite build`, all passing |
 | Docker E2E (`e2e/run.sh`) | Batch 4: 222 unique scenarios, 219 PASS, 0 FAIL, 1 N/A, 2 INFO | Black-box, against a local mock provider. Not rerun in Batch 4B, which changed no application code |
+| Batch 5A, at its last PR | Backend: 601 tests in 93 classes, 0 failures, 0 errors, 0 skipped. Frontend: 50 of 50. Docker E2E: 228 scenarios, 225 PASS, 0 FAIL, 1 N/A, 2 INFO | Adds the security and grounding suite, credential-leak tests, reasoning-setting tests and frontend gating tests. The offline Batch 4B revalidation and review-checklist tools are excluded by name, like the live tools. Browser checks by hand ([testing-proposals.md](testing-proposals.md)) |
 
 **Mock results say nothing about AI quality.** The AI tests use local mocks
 and test doubles. They check how the application handles replies: failures,
