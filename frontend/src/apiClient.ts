@@ -1,20 +1,13 @@
+import { isSessionRejection } from './sessionRejection'
 import { localStorageTokenStorage } from './tokenStorage'
 import type { TokenStorage } from './tokenStorage'
 
 /**
- * Thrown when a protected call comes back 401/403 rejected by Spring
- * Security's filter chain before it reached a controller - i.e. the token is
- * missing, malformed, or expired - rather than a controller-level 403 like
- * "not authorized to access this resume", which should surface as a normal
- * error, not a forced logout.
- *
- * Both cases return the same status code and a JSON body with an `error`
- * string, so status alone can't tell them apart. What does: every
- * domain-level rejection in this app's controllers returns exactly
- * `{ error: string }` (see e.g. ResumeMatchController's exception handlers),
- * while a request Spring Security itself rejects never reaches a controller
- * and instead gets Spring Boot's default error page - which also carries
- * `status` and `path` fields. That combination is what's checked for below.
+ * Thrown when a protected call is rejected because the session itself is no
+ * longer valid - the token is missing, malformed, expired or revoked - rather
+ * than a controller-level 403 like "not authorized to access this resume",
+ * which should surface as a normal error, not a forced logout. See
+ * isSessionRejection for how the two are told apart.
  */
 export class UnauthorizedError extends Error {}
 
@@ -27,14 +20,6 @@ export type ProtectedFetchOptions = {
 export type ProtectedFetchResult = {
   response: Response
   data: unknown
-}
-
-function isFrameworkErrorPage(value: unknown): boolean {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-  const candidate = value as Record<string, unknown>
-  return typeof candidate.status === 'number' && typeof candidate.path === 'string'
 }
 
 export function createProtectedFetch(tokenStorage: TokenStorage) {
@@ -61,11 +46,7 @@ export function createProtectedFetch(tokenStorage: TokenStorage) {
       data = null
     }
 
-    if (
-      !response.ok &&
-      (response.status === 401 || response.status === 403) &&
-      (data === null || isFrameworkErrorPage(data))
-    ) {
+    if (!response.ok && isSessionRejection(response.status, data)) {
       throw new UnauthorizedError('Your session has expired. Please log in again.')
     }
 

@@ -58,6 +58,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test
+        run: npm test
+
   docker:
     name: Docker validation
     runs-on: ubuntu-latest
@@ -76,3 +79,9 @@ jobs:
 
       - name: Build images
         run: docker compose --env-file .env.example build
+
+      # Starts only the frontend image just built (no backend, no secrets, no
+      # published port beyond 127.0.0.1) and checks the nginx proxy's request
+      # body limits - see the script's own header comment for how.
+      - name: Verify nginx proxy limits
+        run: frontend/scripts/verify-nginx-proxy.sh "$(docker compose --env-file .env.example config --images | grep -- '-frontend$')"

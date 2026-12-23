@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -81,6 +82,52 @@ class AuthServiceTest {
 
 		assertThatThrownBy(() -> authService.register("jane@example.com", "correct-horse"))
 				.isInstanceOf(DuplicateEmailException.class);
+	}
+
+	@Test
+	void reportsADuplicateEmailWhenAConcurrentRegistrationWinsTheUniqueConstraint() {
+		// Both requests pass the up-front findByEmail check; the other one commits
+		// first, so this save hits uq_users_email. Previously an unhandled 500.
+		User winner = new User();
+		winner.setEmail("jane@example.com");
+		when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.empty())
+				.thenReturn(Optional.of(winner));
+		when(userRepository.save(any(User.class)))
+				.thenThrow(new DataIntegrityViolationException("Duplicate entry for key 'users.uq_users_email'"));
+
+		assertThatThrownBy(() -> authService.register("jane@example.com", "correct-horse"))
+				.isInstanceOf(DuplicateEmailException.class)
+				.hasMessage("An account with this email already exists");
+	}
+
+	@Test
+	void rethrowsAnIntegrityViolationThatIsNotCausedByADuplicateEmail() {
+		DataIntegrityViolationException unrelated = new DataIntegrityViolationException("some other constraint");
+		when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.empty());
+		when(userRepository.save(any(User.class))).thenThrow(unrelated);
+
+		assertThatThrownBy(() -> authService.register("jane@example.com", "correct-horse"))
+				.isSameAs(unrelated);
+	}
+
+	@Test
+	void registersWithAPasswordOfExactlyTheBcrypt72ByteLimit() {
+		// RegisterRequest rejects anything longer before it reaches here; this pins
+		// the boundary itself, against the real encoder.
+		String password = "p".repeat(72);
+		when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.empty());
+		when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+			User user = invocation.getArgument(0);
+			user.setId("user-1");
+			return user;
+		});
+
+		authService.register("jane@example.com", password);
+
+		ArgumentCaptor<User> savedUser = ArgumentCaptor.forClass(User.class);
+		verify(userRepository).save(savedUser.capture());
+		assertThat(passwordEncoder.matches(password, savedUser.getValue().getPasswordHash())).isTrue();
 	}
 
 	@Test

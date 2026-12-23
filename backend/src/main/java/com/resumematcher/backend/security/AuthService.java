@@ -8,6 +8,7 @@ import com.resumematcher.backend.ratelimit.RateLimitDecision;
 import com.resumematcher.backend.ratelimit.RateLimiterService;
 import com.resumematcher.backend.ratelimit.RateLimitTier;
 import com.resumematcher.backend.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -50,7 +51,20 @@ public class AuthService {
 		User user = new User();
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(password));
-		User saved = userRepository.save(user);
+		User saved;
+		try {
+			saved = userRepository.save(user);
+		} catch (DataIntegrityViolationException e) {
+			// The findByEmail check above can't stop two concurrent registrations for
+			// the same email from both passing it; the database's unique constraint
+			// (uq_users_email) is what actually decides, and the loser lands here.
+			// Re-check rather than assume, so an unrelated integrity failure is never
+			// misreported as a duplicate account.
+			if (userRepository.findByEmail(email).isPresent()) {
+				throw new DuplicateEmailException("An account with this email already exists");
+			}
+			throw e;
+		}
 
 		return new AuthResponse(jwtService.generateToken(saved.getId()));
 	}
