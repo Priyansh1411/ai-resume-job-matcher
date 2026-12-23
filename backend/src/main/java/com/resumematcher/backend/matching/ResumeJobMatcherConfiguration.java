@@ -11,20 +11,20 @@ public class ResumeJobMatcherConfiguration {
 	@Bean
 	public ResumeJobMatcher resumeJobMatcher(
 			@Value("${matching.semantic.enabled:false}") boolean semanticMatchingEnabled,
-			KeywordResumeJobMatcher keywordResumeJobMatcher,
+			ConfiguredKeywordMatcher keywordMatcher,
 			EmbeddingClient embeddingClient,
 			OpenAiMetrics openAiMetrics) {
 
 		if (!semanticMatchingEnabled) {
-			return keywordResumeJobMatcher;
+			return keywordMatcher;
 		}
 
 		EmbeddingResumeJobMatcher embeddingResumeJobMatcher =
-				new EmbeddingResumeJobMatcher(embeddingClient, keywordResumeJobMatcher);
+				new EmbeddingResumeJobMatcher(embeddingClient, keywordMatcher);
 
 		return new ConsentAwareResumeJobMatcher(
-				new FallbackResumeJobMatcher(embeddingResumeJobMatcher, keywordResumeJobMatcher, openAiMetrics),
-				keywordResumeJobMatcher);
+				new FallbackResumeJobMatcher(embeddingResumeJobMatcher, keywordMatcher, openAiMetrics),
+				keywordMatcher);
 	}
 
 }

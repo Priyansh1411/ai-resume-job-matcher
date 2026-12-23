@@ -45,7 +45,7 @@ export type MatchingMode = 'KEYWORD' | 'SEMANTIC' | 'KEYWORD_FALLBACK'
 export function describeMatchingMode(mode: string | undefined): string {
   switch (mode) {
     case 'SEMANTIC':
-      return 'Semantic similarity from the external AI provider (uncalibrated)'
+      return 'Keyword score; semantic similarity from the external AI provider is reported separately (uncalibrated)'
     case 'KEYWORD_FALLBACK':
       return 'Keyword matching - semantic matching was unavailable'
     default:

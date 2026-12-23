@@ -29,7 +29,7 @@ class EmbeddingResumeJobMatcherTest {
 	}
 
 	@Test
-	void scoresUsingCosineSimilarityOfResumeAndJobDescriptionEmbeddings() {
+	void reportsCosineSimilarityBesideTheUnchangedKeywordScore() {
 		when(embeddingClient.embed(List.of("resume narrative", "job description text")))
 				.thenReturn(List.of(new float[] { 1f, 0f }, new float[] { 1f, 0f }));
 
@@ -37,12 +37,16 @@ class EmbeddingResumeJobMatcherTest {
 
 		MatchResult result = matcher.match(Set.of("java"), "resume narrative", "job description text");
 
-		// Identical vectors => cosine similarity 1.0 => 100%.
-		assertThat(result.matchScorePercentage()).isEqualTo(100);
+		// Identical vectors => cosine similarity 1.0 => 100%, reported separately.
+		assertThat(result.semanticSimilarityPercentage()).isEqualTo(100);
+		assertThat(result.mode()).isEqualTo(MatchingMode.SEMANTIC);
+		assertThat(result.matchScorePercentage())
+				.isEqualTo(keywordResumeJobMatcher.match(Set.of("java"), "resume narrative", "job description text")
+						.matchScorePercentage());
 	}
 
 	@Test
-	void scoresLowerWhenEmbeddingsAreDissimilar() {
+	void reportsLowerSimilarityWhenEmbeddingsAreDissimilar() {
 		when(embeddingClient.embed(List.of("resume narrative", "job description text")))
 				.thenReturn(List.of(new float[] { 1f, 0f }, new float[] { 0f, 1f }));
 
@@ -51,11 +55,11 @@ class EmbeddingResumeJobMatcherTest {
 		MatchResult result = matcher.match(Set.of("java"), "resume narrative", "job description text");
 
 		// Orthogonal vectors => cosine similarity 0.0 => 0%.
-		assertThat(result.matchScorePercentage()).isZero();
+		assertThat(result.semanticSimilarityPercentage()).isZero();
 	}
 
 	@Test
-	void preservesTheKeywordBasedSkillBreakdownRegardlessOfSemanticScore() {
+	void similarityNeverChangesTheKeywordScoreOrBreakdown() {
 		when(embeddingClient.embed(List.of("resume narrative", "job description text needs Java and Docker skills")))
 				.thenReturn(List.of(new float[] { 1f, 0f }, new float[] { 0f, 1f }));
 
@@ -69,15 +73,18 @@ class EmbeddingResumeJobMatcherTest {
 		MatchResult keywordResult =
 				keywordResumeJobMatcher.match(resumeSkills, "resume narrative", jobDescriptionText);
 
-		// The skill breakdown must be identical to the pure keyword matcher's -
-		// only matchScorePercentage is allowed to differ.
+		// Score and breakdown must be identical to the pure keyword matcher's:
+		// a low (or high) similarity must not hide or invent requirements.
 		assertThat(embeddingResult.matchedSkills()).isEqualTo(keywordResult.matchedSkills());
 		assertThat(embeddingResult.missingSkills()).isEqualTo(keywordResult.missingSkills());
 		assertThat(embeddingResult.matchedRequiredSkills()).isEqualTo(keywordResult.matchedRequiredSkills());
 		assertThat(embeddingResult.missingRequiredSkills()).isEqualTo(keywordResult.missingRequiredSkills());
 		assertThat(embeddingResult.matchedPreferredSkills()).isEqualTo(keywordResult.matchedPreferredSkills());
 		assertThat(embeddingResult.missingPreferredSkills()).isEqualTo(keywordResult.missingPreferredSkills());
-		assertThat(embeddingResult.matchScorePercentage()).isNotEqualTo(keywordResult.matchScorePercentage());
+		assertThat(embeddingResult.matchScorePercentage()).isEqualTo(keywordResult.matchScorePercentage());
+		assertThat(embeddingResult.requirements()).isEqualTo(keywordResult.requirements());
+		assertThat(embeddingResult.semanticSimilarityPercentage()).isZero();
+		assertThat(keywordResult.semanticSimilarityPercentage()).isNull();
 	}
 
 	@Test

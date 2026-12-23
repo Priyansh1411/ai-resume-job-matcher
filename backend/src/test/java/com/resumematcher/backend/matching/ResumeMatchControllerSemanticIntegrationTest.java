@@ -103,7 +103,7 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 	}
 
 	@Test
-	void usesTheSemanticScoreEndToEndWhenSemanticMatchingIsEnabled() throws Exception {
+	void reportsSemanticSimilarityBesideTheKeywordScoreWhenEnabled() throws Exception {
 		when(embeddingClient.embed(anyList()))
 				.thenReturn(List.of(new float[] { 1f, 0f }, new float[] { 1f, 0f }));
 
@@ -132,10 +132,12 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 		JsonNode matchJson = objectMapper.readTree(matchResponseBody);
 
 		// The mocked client always returns identical vectors, so cosine similarity
-		// is 1.0 => 100%. Plain keyword coverage for this input would be 33%, so a
-		// 100% result proves the semantic path (not the keyword fallback) ran.
-		assertThat(matchJson.get("matchScorePercentage").asInt()).isEqualTo(100);
+		// is 1.0 => 100%, reported beside the score. The score stays the keyword
+		// score: Java evidenced, Kubernetes and AWS not, all required => 2/6 = 33%.
+		assertThat(matchJson.get("semanticSimilarityPercentage").asInt()).isEqualTo(100);
+		assertThat(matchJson.get("matchScorePercentage").asInt()).isEqualTo(33);
 		assertThat(matchJson.get("matchingMode").asText()).isEqualTo("SEMANTIC");
+		assertThat(matchJson.get("scoringVersion").asText()).isEqualTo("keyword-v2");
 
 		// The skill breakdown must still be the keyword-derived one.
 		assertThat(matchJson.get("matchedSkills").toString()).contains("java");

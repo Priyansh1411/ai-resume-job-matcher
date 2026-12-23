@@ -228,11 +228,21 @@ check("M3", "match", "Partial overlap: intermediate score, docker matched",
       0 < r.json["matchScorePercentage"] < 80 and "docker" in r.json["matchedSkills"], r.short())
 check("M4", "match", "Missing keywords reported (terraform preferred, java required)",
       "terraform" in r.json["missingPreferredSkills"] and "java" in r.json["missingRequiredSkills"], r.short())
-req_n = len(r.json["matchedRequiredSkills"]) + len(r.json["missingRequiredSkills"])
-pref_n = len(r.json["matchedPreferredSkills"]) + len(r.json["missingPreferredSkills"])
-expected = round(100 * (2 * len(r.json["matchedRequiredSkills"]) + len(r.json["matchedPreferredSkills"])) / (2 * req_n + pref_n))
-check("M5a", "match", "Score equals documented weighting (required x2, preferred x1)", r.json["matchScorePercentage"] == expected,
-      f"score={r.json['matchScorePercentage']} expected={expected} (req {req_n}, pref {pref_n})")
+# keyword-v2 (docs/matching-benchmark.md): weight 2 required, 1 preferred;
+# credit 1 evidenced, 0.25 listed only, 0 not evidenced.
+reqs = r.json.get("requirements") or []
+CREDIT = {"EVIDENCED": 1.0, "LISTED_ONLY": 0.25, "NOT_EVIDENCED": 0.0}
+weight = lambda q: 2 if q["importance"] == "REQUIRED" else 1
+expected = round(100 * sum(weight(q) * CREDIT[q["status"]] for q in reqs) / max(1, sum(weight(q) for q in reqs)))
+consistent = (r.json.get("scoringVersion") == "keyword-v2"
+              and {q["skill"] for q in reqs if q["importance"] == "REQUIRED"}
+              == set(r.json["matchedRequiredSkills"]) | set(r.json["missingRequiredSkills"])
+              and {q["skill"] for q in reqs if q["importance"] == "PREFERRED"}
+              == set(r.json["matchedPreferredSkills"]) | set(r.json["missingPreferredSkills"]))
+check("M5a", "match", "Score equals the documented v2 weighting, and the breakdown matches the skill lists",
+      bool(reqs) and consistent and r.json["matchScorePercentage"] == expected,
+      f"score={r.json['matchScorePercentage']} expected={expected}; requirements={len(reqs)} "
+      f"statuses={sorted({q['status'] for q in reqs})}")
 full = "Requirements:\nJava, Spring Boot, MySQL and Docker on Kubernetes with Git.\n" + filler * 2
 r = m(full)
 check("M5b", "match", "All JD skills present -> score 100", r.json["matchScorePercentage"] == 100, r.short())

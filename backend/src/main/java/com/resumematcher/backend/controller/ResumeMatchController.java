@@ -43,7 +43,10 @@ public class ResumeMatchController {
 				result.matchedPreferredSkills(),
 				result.missingPreferredSkills(),
 				result.mode().name(),
-				result.notice()
+				result.notice(),
+				result.scoringVersion(),
+				result.requirements(),
+				result.semanticSimilarityPercentage()
 		);
 
 		return ResponseEntity.ok(response);
