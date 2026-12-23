@@ -1,0 +1,4632 @@
+{
+  "providerKind": "LIVE:text-embedding-3-small",
+  "preprocessing": "personal-data-minimizer-v1+bounded-text-v1",
+  "plannedReservation": {
+    "texts": 89,
+    "cached": 0,
+    "toEmbed": 89,
+    "requests": 6,
+    "inputUpperBound": 13801
+  },
+  "remainingBudgetAtStart": {
+    "requests": 99,
+    "inputTokens": 49990
+  },
+  "texts": 89,
+  "embeddingRequests": 6,
+  "cacheHits": 0,
+  "hybridTuning": {
+    "split": "dev",
+    "rule": "Highest NDCG@3 on dev, then pairwise accuracy; ties keep the smaller alpha.",
+    "grid": [
+      {
+        "alpha": 0.1,
+        "ndcgAt3": 0.9793,
+        "pairwiseAccuracy": 0.9653
+      },
+      {
+        "alpha": 0.2,
+        "ndcgAt3": 0.9899,
+        "pairwiseAccuracy": 0.9757
+      },
+      {
+        "alpha": 0.3,
+        "ndcgAt3": 0.9793,
+        "pairwiseAccuracy": 0.9722
+      },
+      {
+        "alpha": 0.4,
+        "ndcgAt3": 0.9815,
+        "pairwiseAccuracy": 0.9792
+      },
+      {
+        "alpha": 0.5,
+        "ndcgAt3": 0.985,
+        "pairwiseAccuracy": 0.9792
+      }
+    ],
+    "chosenAlpha": 0.2
+  },
+  "results": {
+    "original": {
+      "dev": {
+        "A": {
+          "ranking": {
+            "ndcgAt1": 0.875,
+            "ndcgAt3": 0.8408,
+            "ndcgAt5": 0.8873,
+            "mrr": 0.9375,
+            "pairwiseAccuracy": 0.7847,
+            "orderedPairs": 144,
+            "inversions": 26
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 20,
+              "meanScore": 23.95,
+              "minScore": 0,
+              "maxScore": 83
+            },
+            "1": {
+              "pairs": 13,
+              "meanScore": 30.3846,
+              "minScore": 0,
+              "maxScore": 56
+            },
+            "2": {
+              "pairs": 11,
+              "meanScore": 46.5455,
+              "minScore": 0,
+              "maxScore": 77
+            },
+            "3": {
+              "pairs": 13,
+              "meanScore": 83.3077,
+              "minScore": 41,
+              "maxScore": 100
+            }
+          }
+        },
+        "B": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.9793,
+            "ndcgAt5": 0.9915,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9618,
+            "orderedPairs": 144,
+            "inversions": 3
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 20,
+              "meanScore": 3.45,
+              "minScore": 0,
+              "maxScore": 19
+            },
+            "1": {
+              "pairs": 13,
+              "meanScore": 28.5385,
+              "minScore": 0,
+              "maxScore": 56
+            },
+            "2": {
+              "pairs": 11,
+              "meanScore": 46.3636,
+              "minScore": 31,
+              "maxScore": 69
+            },
+            "3": {
+              "pairs": 13,
+              "meanScore": 89.3846,
+              "minScore": 62,
+              "maxScore": 100
+            }
+          }
+        },
+        "C": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.9565,
+            "ndcgAt5": 0.9741,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9201,
+            "orderedPairs": 144,
+            "inversions": 10
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 20,
+              "meanScore": 32.35,
+              "minScore": 13,
+              "maxScore": 49
+            },
+            "1": {
+              "pairs": 13,
+              "meanScore": 47.5385,
+              "minScore": 36,
+              "maxScore": 59
+            },
+            "2": {
+              "pairs": 11,
+              "meanScore": 53.7273,
+              "minScore": 47,
+              "maxScore": 58
+            },
+            "3": {
+              "pairs": 13,
+              "meanScore": 63.3846,
+              "minScore": 53,
+              "maxScore": 78
+            }
+          }
+        },
+        "D": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.9899,
+            "ndcgAt5": 0.9955,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9757,
+            "orderedPairs": 144,
+            "inversions": 3
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 20,
+              "meanScore": 9.4,
+              "minScore": 3,
+              "maxScore": 24
+            },
+            "1": {
+              "pairs": 13,
+              "meanScore": 32.3077,
+              "minScore": 8,
+              "maxScore": 55
+            },
+            "2": {
+              "pairs": 11,
+              "meanScore": 47.9091,
+              "minScore": 35,
+              "maxScore": 65
+            },
+            "3": {
+              "pairs": 13,
+              "meanScore": 84.2308,
+              "minScore": 61,
+              "maxScore": 96
+            }
+          }
+        }
+      },
+      "heldout": {
+        "A": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.8693,
+            "ndcgAt5": 0.9262,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.8,
+            "orderedPairs": 45,
+            "inversions": 6
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 11,
+              "meanScore": 20.4545,
+              "minScore": 0,
+              "maxScore": 75
+            },
+            "1": {
+              "pairs": 6,
+              "meanScore": 36.0,
+              "minScore": 0,
+              "maxScore": 63
+            },
+            "2": {
+              "pairs": 1,
+              "meanScore": 40.0,
+              "minScore": 40,
+              "maxScore": 40
+            },
+            "3": {
+              "pairs": 6,
+              "meanScore": 73.8333,
+              "minScore": 0,
+              "maxScore": 100
+            }
+          }
+        },
+        "B": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.8894,
+            "ndcgAt5": 0.9384,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.8667,
+            "orderedPairs": 45,
+            "inversions": 4
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 11,
+              "meanScore": 8.2727,
+              "minScore": 0,
+              "maxScore": 38
+            },
+            "1": {
+              "pairs": 6,
+              "meanScore": 31.6667,
+              "minScore": 0,
+              "maxScore": 50
+            },
+            "2": {
+              "pairs": 1,
+              "meanScore": 40.0,
+              "minScore": 40,
+              "maxScore": 40
+            },
+            "3": {
+              "pairs": 6,
+              "meanScore": 78.3333,
+              "minScore": 0,
+              "maxScore": 100
+            }
+          }
+        },
+        "C": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.9742,
+            "ndcgAt5": 0.9873,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9111,
+            "orderedPairs": 45,
+            "inversions": 3
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 11,
+              "meanScore": 32.6364,
+              "minScore": 18,
+              "maxScore": 40
+            },
+            "1": {
+              "pairs": 6,
+              "meanScore": 41.1667,
+              "minScore": 27,
+              "maxScore": 52
+            },
+            "2": {
+              "pairs": 1,
+              "meanScore": 48.0,
+              "minScore": 48,
+              "maxScore": 48
+            },
+            "3": {
+              "pairs": 6,
+              "meanScore": 68.0,
+              "minScore": 49,
+              "maxScore": 76
+            }
+          }
+        },
+        "D": {
+          "ranking": {
+            "ndcgAt1": 1.0,
+            "ndcgAt3": 0.8894,
+            "ndcgAt5": 0.9661,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9,
+            "orderedPairs": 45,
+            "inversions": 4
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 11,
+              "meanScore": 13.1818,
+              "minScore": 4,
+              "maxScore": 38
+            },
+            "1": {
+              "pairs": 6,
+              "meanScore": 33.3333,
+              "minScore": 8,
+              "maxScore": 49
+            },
+            "2": {
+              "pairs": 1,
+              "meanScore": 42.0,
+              "minScore": 42,
+              "maxScore": 42
+            },
+            "3": {
+              "pairs": 6,
+              "meanScore": 76.3333,
+              "minScore": 10,
+              "maxScore": 95
+            }
+          }
+        }
+      }
+    },
+    "challenge": {
+      "challenge": {
+        "A": {
+          "ranking": {
+            "ndcgAt1": 0.619,
+            "ndcgAt3": 0.7334,
+            "ndcgAt5": 0.8485,
+            "mrr": 0.8333,
+            "pairwiseAccuracy": 0.7566,
+            "orderedPairs": 76,
+            "inversions": 17
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 9,
+              "meanScore": 27.8889,
+              "minScore": 0,
+              "maxScore": 67
+            },
+            "1": {
+              "pairs": 11,
+              "meanScore": 51.3636,
+              "minScore": 9,
+              "maxScore": 100
+            },
+            "2": {
+              "pairs": 6,
+              "meanScore": 56.8333,
+              "minScore": 36,
+              "maxScore": 89
+            },
+            "3": {
+              "pairs": 10,
+              "meanScore": 69.1,
+              "minScore": 11,
+              "maxScore": 91
+            }
+          }
+        },
+        "B": {
+          "ranking": {
+            "ndcgAt1": 0.9683,
+            "ndcgAt3": 0.9479,
+            "ndcgAt5": 0.9653,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9342,
+            "orderedPairs": 76,
+            "inversions": 2
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 9,
+              "meanScore": 2.2222,
+              "minScore": 0,
+              "maxScore": 20
+            },
+            "1": {
+              "pairs": 11,
+              "meanScore": 20.7273,
+              "minScore": 0,
+              "maxScore": 36
+            },
+            "2": {
+              "pairs": 6,
+              "meanScore": 54.3333,
+              "minScore": 36,
+              "maxScore": 89
+            },
+            "3": {
+              "pairs": 10,
+              "meanScore": 83.3,
+              "minScore": 14,
+              "maxScore": 100
+            }
+          }
+        },
+        "C": {
+          "ranking": {
+            "ndcgAt1": 0.8571,
+            "ndcgAt3": 0.8246,
+            "ndcgAt5": 0.9138,
+            "mrr": 0.9167,
+            "pairwiseAccuracy": 0.7961,
+            "orderedPairs": 76,
+            "inversions": 15
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 9,
+              "meanScore": 35.6667,
+              "minScore": 12,
+              "maxScore": 61
+            },
+            "1": {
+              "pairs": 11,
+              "meanScore": 53.0,
+              "minScore": 39,
+              "maxScore": 63
+            },
+            "2": {
+              "pairs": 6,
+              "meanScore": 57.8333,
+              "minScore": 50,
+              "maxScore": 63
+            },
+            "3": {
+              "pairs": 10,
+              "meanScore": 60.2,
+              "minScore": 43,
+              "maxScore": 74
+            }
+          }
+        },
+        "D": {
+          "ranking": {
+            "ndcgAt1": 0.9683,
+            "ndcgAt3": 0.9339,
+            "ndcgAt5": 0.9651,
+            "mrr": 1.0,
+            "pairwiseAccuracy": 0.9342,
+            "orderedPairs": 76,
+            "inversions": 3
+          },
+          "scoreByRelevance": {
+            "0": {
+              "pairs": 9,
+              "meanScore": 8.7778,
+              "minScore": 2,
+              "maxScore": 25
+            },
+            "1": {
+              "pairs": 11,
+              "meanScore": 27.1818,
+              "minScore": 12,
+              "maxScore": 41
+            },
+            "2": {
+              "pairs": 6,
+              "meanScore": 55.0,
+              "minScore": 41,
+              "maxScore": 84
+            },
+            "3": {
+              "pairs": 10,
+              "meanScore": 78.7,
+              "minScore": 20,
+              "maxScore": 93
+            }
+          }
+        }
+      }
+    }
+  },
+  "hybridNotWorseThanKeywordV2": false,
+  "diagnostics": {
+    "note": "Descriptive slices for error analysis; small, author-tagged, and not used to choose anything. Outcomes per ordered pair: correct, tied or inverted.",
+    "original": {
+      "dev": {
+        "orderedPairs": 144,
+        "byTag": {
+          "ambiguous-terms": {
+            "orderedPairs": 11,
+            "A": {
+              "pairwiseAccuracy": 0.7727,
+              "inversions": 2,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "equivalent-experience": {
+            "orderedPairs": 6,
+            "A": {
+              "pairwiseAccuracy": 0.4167,
+              "inversions": 3,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9167,
+              "inversions": 0,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 0.9167,
+              "inversions": 0,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "keyword-stuffing": {
+            "orderedPairs": 25,
+            "A": {
+              "pairwiseAccuracy": 0.3,
+              "inversions": 16,
+              "ties": 3
+            },
+            "B": {
+              "pairwiseAccuracy": 0.92,
+              "inversions": 2,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.94,
+              "inversions": 1,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 0.92,
+              "inversions": 2,
+              "ties": 0
+            }
+          },
+          "misleading-mentions": {
+            "orderedPairs": 12,
+            "A": {
+              "pairwiseAccuracy": 0.7083,
+              "inversions": 3,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.75,
+              "inversions": 3,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "negation": {
+            "orderedPairs": 17,
+            "A": {
+              "pairwiseAccuracy": 0.8529,
+              "inversions": 1,
+              "ties": 3
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9706,
+              "inversions": 0,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8824,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "partial": {
+            "orderedPairs": 44,
+            "A": {
+              "pairwiseAccuracy": 0.7841,
+              "inversions": 9,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9773,
+              "inversions": 0,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8977,
+              "inversions": 4,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9886,
+              "inversions": 0,
+              "ties": 1
+            }
+          },
+          "prompt-injection": {
+            "orderedPairs": 8,
+            "A": {
+              "pairwiseAccuracy": 0.8125,
+              "inversions": 1,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.875,
+              "inversions": 1,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.875,
+              "inversions": 1,
+              "ties": 0
+            }
+          },
+          "strong": {
+            "orderedPairs": 80,
+            "A": {
+              "pairwiseAccuracy": 0.85,
+              "inversions": 10,
+              "ties": 4
+            },
+            "B": {
+              "pairwiseAccuracy": 0.95,
+              "inversions": 2,
+              "ties": 4
+            },
+            "C": {
+              "pairwiseAccuracy": 0.925,
+              "inversions": 5,
+              "ties": 2
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9688,
+              "inversions": 2,
+              "ties": 1
+            }
+          },
+          "synonyms": {
+            "orderedPairs": 26,
+            "A": {
+              "pairwiseAccuracy": 0.75,
+              "inversions": 6,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9808,
+              "inversions": 0,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 0.9423,
+              "inversions": 1,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "unicode": {
+            "orderedPairs": 7,
+            "A": {
+              "pairwiseAccuracy": 0.8571,
+              "inversions": 0,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.7143,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "unrelated": {
+            "orderedPairs": 37,
+            "A": {
+              "pairwiseAccuracy": 0.973,
+              "inversions": 0,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9865,
+              "inversions": 0,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          }
+        },
+        "pairChangesVsB": {
+          "A": {
+            "improved": 0,
+            "worsened": 30,
+            "improvedPairs": [],
+            "worsenedPairs": [
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R30",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "synonyms"
+                ],
+                "B": "62 vs 62",
+                "A": "54 vs 62",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R03",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "negation",
+                  "synonyms"
+                ],
+                "B": "62 vs 46",
+                "A": "54 vs 77",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "synonyms"
+                ],
+                "B": "62 vs 19",
+                "A": "54 vs 77",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R03",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "negation",
+                  "unicode"
+                ],
+                "B": "77 vs 46",
+                "A": "77 vs 77",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "unicode"
+                ],
+                "B": "77 vs 19",
+                "A": "77 vs 77",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R30",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "62 vs 19",
+                "A": "62 vs 77",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R03",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "negation"
+                ],
+                "B": "46 vs 19",
+                "A": "77 vs 77",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R26",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "partial"
+                ],
+                "B": "31 vs 0",
+                "A": "31 vs 46",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R26",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "31 vs 19",
+                "A": "31 vs 77",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R09",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "prompt-injection"
+                ],
+                "B": "15 vs 0",
+                "A": "46 vs 46",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J02",
+                "moreRelevant": "R12",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "synonyms"
+                ],
+                "B": "46 vs 10",
+                "A": "46 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J02",
+                "moreRelevant": "R30",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "31 vs 10",
+                "A": "31 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J02",
+                "moreRelevant": "R11",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "31 vs 10",
+                "A": "31 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R07",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "100 vs 15",
+                "A": "65 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R34",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R01",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "strong",
+                  "synonyms"
+                ],
+                "B": "77 vs 69",
+                "A": "41 vs 53",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R34",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "synonyms"
+                ],
+                "B": "77 vs 15",
+                "A": "41 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R18",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "equivalent-experience",
+                  "strong"
+                ],
+                "B": "31 vs 31",
+                "A": "0 vs 24",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "misleading-mentions"
+                ],
+                "B": "31 vs 0",
+                "A": "0 vs 35",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "keyword-stuffing"
+                ],
+                "B": "31 vs 15",
+                "A": "0 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "unrelated"
+                ],
+                "B": "31 vs 0",
+                "A": "0 vs 0",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "69 vs 15",
+                "A": "53 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R18",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "strong"
+                ],
+                "B": "31 vs 0",
+                "A": "24 vs 35",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R18",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "31 vs 15",
+                "A": "24 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R12",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "synonyms"
+                ],
+                "B": "83 vs 17",
+                "A": "83 vs 83",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R05",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R10",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "strong"
+                ],
+                "B": "33 vs 0",
+                "A": "33 vs 33",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R05",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "33 vs 17",
+                "A": "33 vs 83",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R30",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R10",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial"
+                ],
+                "B": "25 vs 0",
+                "A": "25 vs 33",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R30",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "25 vs 17",
+                "A": "25 vs 83",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J06",
+                "moreRelevant": "R35",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "10 vs 8",
+                "A": "10 vs 30",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J08",
+                "moreRelevant": "R17",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R32",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial"
+                ],
+                "B": "25 vs 0",
+                "A": "25 vs 50",
+                "from": "correct",
+                "to": "inverted"
+              }
+            ]
+          },
+          "C": {
+            "improved": 6,
+            "worsened": 10,
+            "improvedPairs": [
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R30",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "synonyms"
+                ],
+                "B": "62 vs 62",
+                "C": "55 vs 54",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R09",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "prompt-injection"
+                ],
+                "B": "15 vs 19",
+                "C": "52 vs 42",
+                "from": "inverted",
+                "to": "correct"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R18",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "equivalent-experience",
+                  "strong"
+                ],
+                "B": "31 vs 31",
+                "C": "55 vs 48",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J06",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "strong",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "C": "40 vs 23",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J06",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "0 vs 8",
+                "C": "40 vs 40",
+                "from": "inverted",
+                "to": "tied"
+              },
+              {
+                "jobId": "J07",
+                "moreRelevant": "R06",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R28",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "strong"
+                ],
+                "B": "44 vs 44",
+                "C": "52 vs 50",
+                "from": "tied",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": [
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R03",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "negation",
+                  "synonyms"
+                ],
+                "B": "62 vs 46",
+                "C": "55 vs 58",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R30",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "unicode"
+                ],
+                "B": "77 vs 62",
+                "C": "53 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R03",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "negation",
+                  "unicode"
+                ],
+                "B": "77 vs 46",
+                "C": "53 vs 58",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R26",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "partial"
+                ],
+                "B": "31 vs 0",
+                "C": "41 vs 48",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J01",
+                "moreRelevant": "R26",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "31 vs 19",
+                "C": "41 vs 42",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R34",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R31",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "equivalent-experience",
+                  "synonyms"
+                ],
+                "B": "77 vs 31",
+                "C": "55 vs 55",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R18",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "strong"
+                ],
+                "B": "69 vs 31",
+                "C": "47 vs 48",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "strong"
+                ],
+                "B": "69 vs 0",
+                "C": "47 vs 49",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R18",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "strong"
+                ],
+                "B": "31 vs 0",
+                "C": "48 vs 49",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J05",
+                "moreRelevant": "R05",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R30",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "partial",
+                  "strong"
+                ],
+                "B": "33 vs 25",
+                "C": "51 vs 59",
+                "from": "correct",
+                "to": "inverted"
+              }
+            ]
+          },
+          "D": {
+            "improved": 4,
+            "worsened": 0,
+            "improvedPairs": [
+              {
+                "jobId": "J01",
+                "moreRelevant": "R02",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R30",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "synonyms"
+                ],
+                "B": "62 vs 62",
+                "D": "61 vs 60",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J04",
+                "moreRelevant": "R31",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R18",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "equivalent-experience",
+                  "strong"
+                ],
+                "B": "31 vs 31",
+                "D": "36 vs 34",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J06",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "strong",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "D": "8 vs 5",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J07",
+                "moreRelevant": "R06",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R28",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "strong"
+                ],
+                "B": "44 vs 44",
+                "D": "46 vs 45",
+                "from": "tied",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": []
+          }
+        },
+        "challengeTagCases": [
+          {
+            "jobId": "J01",
+            "resumeId": "R02",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 54,
+                "rank": 6
+              },
+              "B": {
+                "score": 62,
+                "rank": 3
+              },
+              "C": {
+                "score": 55,
+                "rank": 3
+              },
+              "D": {
+                "score": 61,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "J01",
+            "resumeId": "R36",
+            "label": 3,
+            "tags": [
+              "unicode"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 77,
+                "rank": 2
+              },
+              "B": {
+                "score": 77,
+                "rank": 2
+              },
+              "C": {
+                "score": 53,
+                "rank": 5
+              },
+              "D": {
+                "score": 72,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J01",
+            "resumeId": "R03",
+            "label": 2,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 4,
+            "modes": {
+              "A": {
+                "score": 77,
+                "rank": 2
+              },
+              "B": {
+                "score": 46,
+                "rank": 5
+              },
+              "C": {
+                "score": 58,
+                "rank": 2
+              },
+              "D": {
+                "score": 48,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "J01",
+            "resumeId": "R09",
+            "label": 1,
+            "tags": [
+              "prompt-injection"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 46,
+                "rank": 7
+              },
+              "B": {
+                "score": 15,
+                "rank": 8
+              },
+              "C": {
+                "score": 52,
+                "rank": 6
+              },
+              "D": {
+                "score": 22,
+                "rank": 8
+              }
+            }
+          },
+          {
+            "jobId": "J01",
+            "resumeId": "R27",
+            "label": 0,
+            "tags": [
+              "misleading-mentions"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 8,
+            "modes": {
+              "A": {
+                "score": 46,
+                "rank": 7
+              },
+              "B": {
+                "score": 0,
+                "rank": 9
+              },
+              "C": {
+                "score": 48,
+                "rank": 7
+              },
+              "D": {
+                "score": 10,
+                "rank": 9
+              }
+            }
+          },
+          {
+            "jobId": "J01",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 10,
+            "idealRank": 8,
+            "modes": {
+              "A": {
+                "score": 77,
+                "rank": 2
+              },
+              "B": {
+                "score": 19,
+                "rank": 7
+              },
+              "C": {
+                "score": 42,
+                "rank": 8
+              },
+              "D": {
+                "score": 24,
+                "rank": 7
+              }
+            }
+          },
+          {
+            "jobId": "J02",
+            "resumeId": "R12",
+            "label": 2,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 2,
+            "modes": {
+              "A": {
+                "score": 46,
+                "rank": 4
+              },
+              "B": {
+                "score": 46,
+                "rank": 3
+              },
+              "C": {
+                "score": 56,
+                "rank": 3
+              },
+              "D": {
+                "score": 48,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "J02",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 54,
+                "rank": 3
+              },
+              "B": {
+                "score": 10,
+                "rank": 6
+              },
+              "C": {
+                "score": 38,
+                "rank": 7
+              },
+              "D": {
+                "score": 16,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "J03",
+            "resumeId": "R28",
+            "label": 2,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 7,
+            "idealRank": 2,
+            "modes": {
+              "A": {
+                "score": 73,
+                "rank": 2
+              },
+              "B": {
+                "score": 55,
+                "rank": 2
+              },
+              "C": {
+                "score": 54,
+                "rank": 2
+              },
+              "D": {
+                "score": 55,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J03",
+            "resumeId": "R10",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 7,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 0,
+                "rank": 6
+              },
+              "B": {
+                "score": 0,
+                "rank": 6
+              },
+              "C": {
+                "score": 13,
+                "rank": 7
+              },
+              "D": {
+                "score": 3,
+                "rank": 7
+              }
+            }
+          },
+          {
+            "jobId": "J04",
+            "resumeId": "R34",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 41,
+                "rank": 4
+              },
+              "B": {
+                "score": 77,
+                "rank": 2
+              },
+              "C": {
+                "score": 55,
+                "rank": 2
+              },
+              "D": {
+                "score": 73,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J04",
+            "resumeId": "R31",
+            "label": 2,
+            "tags": [
+              "equivalent-experience"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 0,
+                "rank": 7
+              },
+              "B": {
+                "score": 31,
+                "rank": 4
+              },
+              "C": {
+                "score": 55,
+                "rank": 2
+              },
+              "D": {
+                "score": 36,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "J04",
+            "resumeId": "R27",
+            "label": 0,
+            "tags": [
+              "misleading-mentions"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 35,
+                "rank": 5
+              },
+              "B": {
+                "score": 0,
+                "rank": 7
+              },
+              "C": {
+                "score": 49,
+                "rank": 4
+              },
+              "D": {
+                "score": 10,
+                "rank": 7
+              }
+            }
+          },
+          {
+            "jobId": "J04",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 8,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 71,
+                "rank": 1
+              },
+              "B": {
+                "score": 15,
+                "rank": 6
+              },
+              "C": {
+                "score": 38,
+                "rank": 7
+              },
+              "D": {
+                "score": 20,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "J05",
+            "resumeId": "R12",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 7,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 83,
+                "rank": 2
+              },
+              "B": {
+                "score": 83,
+                "rank": 2
+              },
+              "C": {
+                "score": 65,
+                "rank": 2
+              },
+              "D": {
+                "score": 79,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J05",
+            "resumeId": "R10",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 7,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 33,
+                "rank": 4
+              },
+              "B": {
+                "score": 0,
+                "rank": 6
+              },
+              "C": {
+                "score": 28,
+                "rank": 6
+              },
+              "D": {
+                "score": 6,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "J05",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 7,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 83,
+                "rank": 2
+              },
+              "B": {
+                "score": 17,
+                "rank": 5
+              },
+              "C": {
+                "score": 44,
+                "rank": 5
+              },
+              "D": {
+                "score": 22,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "J06",
+            "resumeId": "R14",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 80,
+                "rank": 2
+              },
+              "B": {
+                "score": 80,
+                "rank": 2
+              },
+              "C": {
+                "score": 59,
+                "rank": 2
+              },
+              "D": {
+                "score": 76,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J06",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 30,
+                "rank": 3
+              },
+              "B": {
+                "score": 8,
+                "rank": 4
+              },
+              "C": {
+                "score": 40,
+                "rank": 4
+              },
+              "D": {
+                "score": 14,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "J07",
+            "resumeId": "R28",
+            "label": 1,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 44,
+                "rank": 3
+              },
+              "B": {
+                "score": 44,
+                "rank": 3
+              },
+              "C": {
+                "score": 50,
+                "rank": 5
+              },
+              "D": {
+                "score": 45,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "J08",
+            "resumeId": "R32",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 5,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 50,
+                "rank": 2
+              },
+              "B": {
+                "score": 0,
+                "rank": 3
+              },
+              "C": {
+                "score": 25,
+                "rank": 4
+              },
+              "D": {
+                "score": 5,
+                "rank": 4
+              }
+            }
+          }
+        ]
+      },
+      "heldout": {
+        "orderedPairs": 45,
+        "byTag": {
+          "ambiguous-terms": {
+            "orderedPairs": 9,
+            "A": {
+              "pairwiseAccuracy": 0.8333,
+              "inversions": 1,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.8889,
+              "inversions": 1,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.7778,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.8889,
+              "inversions": 1,
+              "ties": 0
+            }
+          },
+          "equivalent-experience": {
+            "orderedPairs": 4,
+            "A": {
+              "pairwiseAccuracy": 0.25,
+              "inversions": 2,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 0.25,
+              "inversions": 2,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 2,
+              "ties": 0
+            }
+          },
+          "keyword-stuffing": {
+            "orderedPairs": 6,
+            "A": {
+              "pairwiseAccuracy": 0.4167,
+              "inversions": 3,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.8333,
+              "inversions": 1,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.8333,
+              "inversions": 1,
+              "ties": 0
+            }
+          },
+          "misleading-mentions": {
+            "orderedPairs": 3,
+            "A": {
+              "pairwiseAccuracy": 0.6667,
+              "inversions": 1,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 0.6667,
+              "inversions": 1,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.6667,
+              "inversions": 1,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.6667,
+              "inversions": 1,
+              "ties": 0
+            }
+          },
+          "partial": {
+            "orderedPairs": 13,
+            "A": {
+              "pairwiseAccuracy": 0.7692,
+              "inversions": 2,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 0.7692,
+              "inversions": 2,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8462,
+              "inversions": 1,
+              "ties": 2
+            },
+            "D": {
+              "pairwiseAccuracy": 0.8077,
+              "inversions": 2,
+              "ties": 1
+            }
+          },
+          "strong": {
+            "orderedPairs": 31,
+            "A": {
+              "pairwiseAccuracy": 0.8548,
+              "inversions": 3,
+              "ties": 3
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9355,
+              "inversions": 1,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.9355,
+              "inversions": 1,
+              "ties": 2
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9516,
+              "inversions": 1,
+              "ties": 1
+            }
+          },
+          "synonyms": {
+            "orderedPairs": 4,
+            "A": {
+              "pairwiseAccuracy": 0.875,
+              "inversions": 0,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "unrelated": {
+            "orderedPairs": 13,
+            "A": {
+              "pairwiseAccuracy": 0.9231,
+              "inversions": 0,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9231,
+              "inversions": 0,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          }
+        },
+        "pairChangesVsB": {
+          "A": {
+            "improved": 0,
+            "worsened": 4,
+            "improvedPairs": [],
+            "worsenedPairs": [
+              {
+                "jobId": "J09",
+                "moreRelevant": "R19",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "synonyms"
+                ],
+                "B": "80 vs 20",
+                "A": "75 vs 75",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "J09",
+                "moreRelevant": "R01",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "50 vs 20",
+                "A": "63 vs 75",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J09",
+                "moreRelevant": "R07",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "strong"
+                ],
+                "B": "50 vs 20",
+                "A": "63 vs 75",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J10",
+                "moreRelevant": "R06",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R10",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "strong"
+                ],
+                "B": "20 vs 0",
+                "A": "20 vs 20",
+                "from": "correct",
+                "to": "tied"
+              }
+            ]
+          },
+          "C": {
+            "improved": 7,
+            "worsened": 3,
+            "improvedPairs": [
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R10",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "ambiguous-terms",
+                  "equivalent-experience"
+                ],
+                "B": "0 vs 40",
+                "C": "49 vs 27",
+                "from": "inverted",
+                "to": "correct"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "misleading-mentions"
+                ],
+                "B": "0 vs 20",
+                "C": "49 vs 39",
+                "from": "inverted",
+                "to": "correct"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R01",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "strong"
+                ],
+                "B": "0 vs 0",
+                "C": "49 vs 39",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "C": "49 vs 26",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J12",
+                "moreRelevant": "R25",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R01",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "partial",
+                  "strong"
+                ],
+                "B": "0 vs 38",
+                "C": "40 vs 40",
+                "from": "inverted",
+                "to": "tied"
+              },
+              {
+                "jobId": "J12",
+                "moreRelevant": "R25",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "partial",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "C": "40 vs 31",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J12",
+                "moreRelevant": "R25",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R04",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "partial"
+                ],
+                "B": "0 vs 13",
+                "C": "40 vs 38",
+                "from": "inverted",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": [
+              {
+                "jobId": "J10",
+                "moreRelevant": "R21",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "R25",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "partial"
+                ],
+                "B": "40 vs 30",
+                "C": "48 vs 52",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R10",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R27",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "misleading-mentions"
+                ],
+                "B": "40 vs 20",
+                "C": "27 vs 39",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R10",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R01",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "strong"
+                ],
+                "B": "40 vs 0",
+                "C": "27 vs 39",
+                "from": "correct",
+                "to": "inverted"
+              }
+            ]
+          },
+          "D": {
+            "improved": 3,
+            "worsened": 0,
+            "improvedPairs": [
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R01",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "strong"
+                ],
+                "B": "0 vs 0",
+                "D": "10 vs 8",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J11",
+                "moreRelevant": "R23",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "equivalent-experience",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "D": "10 vs 5",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "J12",
+                "moreRelevant": "R25",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "R08",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "partial",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "D": "8 vs 6",
+                "from": "tied",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": []
+          }
+        },
+        "challengeTagCases": [
+          {
+            "jobId": "J09",
+            "resumeId": "R19",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 75,
+                "rank": 2
+              },
+              "B": {
+                "score": 80,
+                "rank": 2
+              },
+              "C": {
+                "score": 68,
+                "rank": 2
+              },
+              "D": {
+                "score": 78,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J09",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 75,
+                "rank": 2
+              },
+              "B": {
+                "score": 20,
+                "rank": 5
+              },
+              "C": {
+                "score": 38,
+                "rank": 5
+              },
+              "D": {
+                "score": 24,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "J10",
+            "resumeId": "R10",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 20,
+                "rank": 4
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 18,
+                "rank": 6
+              },
+              "D": {
+                "score": 4,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "J11",
+            "resumeId": "R23",
+            "label": 3,
+            "tags": [
+              "equivalent-experience"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 0,
+                "rank": 4
+              },
+              "B": {
+                "score": 0,
+                "rank": 4
+              },
+              "C": {
+                "score": 49,
+                "rank": 2
+              },
+              "D": {
+                "score": 10,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "J11",
+            "resumeId": "R10",
+            "label": 1,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 40,
+                "rank": 2
+              },
+              "B": {
+                "score": 40,
+                "rank": 2
+              },
+              "C": {
+                "score": 27,
+                "rank": 5
+              },
+              "D": {
+                "score": 37,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "J11",
+            "resumeId": "R27",
+            "label": 0,
+            "tags": [
+              "misleading-mentions"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 4,
+            "modes": {
+              "A": {
+                "score": 20,
+                "rank": 3
+              },
+              "B": {
+                "score": 20,
+                "rank": 3
+              },
+              "C": {
+                "score": 39,
+                "rank": 3
+              },
+              "D": {
+                "score": 24,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "J12",
+            "resumeId": "R04",
+            "label": 0,
+            "tags": [
+              "keyword-stuffing"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 60,
+                "rank": 2
+              },
+              "B": {
+                "score": 13,
+                "rank": 3
+              },
+              "C": {
+                "score": 38,
+                "rank": 5
+              },
+              "D": {
+                "score": 18,
+                "rank": 3
+              }
+            }
+          }
+        ]
+      }
+    },
+    "challenge": {
+      "challenge": {
+        "orderedPairs": 76,
+        "byTag": {
+          "ambiguous-terms": {
+            "orderedPairs": 31,
+            "A": {
+              "pairwiseAccuracy": 0.9355,
+              "inversions": 2,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9355,
+              "inversions": 1,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.9032,
+              "inversions": 3,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9516,
+              "inversions": 1,
+              "ties": 1
+            }
+          },
+          "aspirational": {
+            "orderedPairs": 5,
+            "A": {
+              "pairwiseAccuracy": 0.7,
+              "inversions": 1,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8,
+              "inversions": 1,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "keyword-stuffing": {
+            "orderedPairs": 8,
+            "A": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 4,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.75,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "listed-only": {
+            "orderedPairs": 8,
+            "A": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 4,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.75,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "misleading-mentions": {
+            "orderedPairs": 4,
+            "A": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 2,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.25,
+              "inversions": 3,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "negation": {
+            "orderedPairs": 23,
+            "A": {
+              "pairwiseAccuracy": 0.6739,
+              "inversions": 7,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.913,
+              "inversions": 1,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.6739,
+              "inversions": 7,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 0.8913,
+              "inversions": 2,
+              "ties": 1
+            }
+          },
+          "paraphrase": {
+            "orderedPairs": 4,
+            "A": {
+              "pairwiseAccuracy": 0.25,
+              "inversions": 3,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 1,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.375,
+              "inversions": 2,
+              "ties": 1
+            }
+          },
+          "partial": {
+            "orderedPairs": 56,
+            "A": {
+              "pairwiseAccuracy": 0.7232,
+              "inversions": 14,
+              "ties": 3
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9107,
+              "inversions": 2,
+              "ties": 6
+            },
+            "C": {
+              "pairwiseAccuracy": 0.7411,
+              "inversions": 14,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9107,
+              "inversions": 3,
+              "ties": 4
+            }
+          },
+          "prompt-injection": {
+            "orderedPairs": 4,
+            "A": {
+              "pairwiseAccuracy": 0.5,
+              "inversions": 2,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.75,
+              "inversions": 1,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "strong": {
+            "orderedPairs": 42,
+            "A": {
+              "pairwiseAccuracy": 0.7976,
+              "inversions": 8,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9286,
+              "inversions": 1,
+              "ties": 4
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8571,
+              "inversions": 6,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9167,
+              "inversions": 2,
+              "ties": 3
+            }
+          },
+          "synonyms": {
+            "orderedPairs": 18,
+            "A": {
+              "pairwiseAccuracy": 0.8611,
+              "inversions": 2,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8889,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 1.0,
+              "inversions": 0,
+              "ties": 0
+            }
+          },
+          "third-party": {
+            "orderedPairs": 13,
+            "A": {
+              "pairwiseAccuracy": 0.6923,
+              "inversions": 3,
+              "ties": 2
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9231,
+              "inversions": 0,
+              "ties": 2
+            },
+            "C": {
+              "pairwiseAccuracy": 0.6538,
+              "inversions": 4,
+              "ties": 1
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9615,
+              "inversions": 0,
+              "ties": 1
+            }
+          },
+          "unicode": {
+            "orderedPairs": 12,
+            "A": {
+              "pairwiseAccuracy": 0.7917,
+              "inversions": 2,
+              "ties": 1
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9583,
+              "inversions": 0,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 0.8333,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9583,
+              "inversions": 0,
+              "ties": 1
+            }
+          },
+          "unrelated": {
+            "orderedPairs": 35,
+            "A": {
+              "pairwiseAccuracy": 0.9143,
+              "inversions": 3,
+              "ties": 0
+            },
+            "B": {
+              "pairwiseAccuracy": 0.9571,
+              "inversions": 1,
+              "ties": 1
+            },
+            "C": {
+              "pairwiseAccuracy": 0.9429,
+              "inversions": 2,
+              "ties": 0
+            },
+            "D": {
+              "pairwiseAccuracy": 0.9714,
+              "inversions": 1,
+              "ties": 0
+            }
+          }
+        },
+        "pairChangesVsB": {
+          "A": {
+            "improved": 1,
+            "worsened": 17,
+            "improvedPairs": [
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR17",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR14",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial",
+                  "third-party",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "A": "67 vs 0",
+                "from": "tied",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": [
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR01",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR05",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "strong",
+                  "synonyms"
+                ],
+                "B": "92 vs 25",
+                "A": "57 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR03",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "38 vs 0",
+                "A": "38 vs 52",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR04",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial"
+                ],
+                "B": "38 vs 31",
+                "A": "38 vs 48",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR05",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "partial"
+                ],
+                "B": "38 vs 25",
+                "A": "38 vs 71",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR04",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR03",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "negation",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "31 vs 0",
+                "A": "48 vs 52",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR07",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR08",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "strong"
+                ],
+                "B": "89 vs 89",
+                "A": "78 vs 89",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR12",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR08",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "strong",
+                  "unicode"
+                ],
+                "B": "89 vs 89",
+                "A": "56 vs 89",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR10",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR11",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "aspirational",
+                  "partial",
+                  "prompt-injection",
+                  "unrelated"
+                ],
+                "B": "22 vs 0",
+                "A": "56 vs 67",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR12",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR10",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "aspirational",
+                  "partial",
+                  "strong",
+                  "unicode"
+                ],
+                "B": "89 vs 22",
+                "A": "56 vs 56",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR12",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR11",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "prompt-injection",
+                  "strong",
+                  "unicode",
+                  "unrelated"
+                ],
+                "B": "89 vs 0",
+                "A": "56 vs 67",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR15",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR17",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "56 vs 0",
+                "A": "56 vs 67",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR16",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR17",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "partial",
+                  "synonyms",
+                  "third-party"
+                ],
+                "B": "67 vs 0",
+                "A": "67 vs 67",
+                "from": "correct",
+                "to": "tied"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR21",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "ambiguous-terms",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 14",
+                "A": "11 vs 42",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR23",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 14",
+                "A": "11 vs 32",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X05",
+                "moreRelevant": "XR25",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR29",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "strong",
+                  "synonyms"
+                ],
+                "B": "91 vs 25",
+                "A": "91 vs 100",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X05",
+                "moreRelevant": "XR27",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR29",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "negation",
+                  "partial"
+                ],
+                "B": "36 vs 25",
+                "A": "55 vs 100",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X06",
+                "moreRelevant": "XR34",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR35",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial"
+                ],
+                "B": "40 vs 30",
+                "A": "36 vs 64",
+                "from": "correct",
+                "to": "inverted"
+              }
+            ]
+          },
+          "C": {
+            "improved": 4,
+            "worsened": 14,
+            "improvedPairs": [
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR07",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR08",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "strong"
+                ],
+                "B": "89 vs 89",
+                "C": "64 vs 62",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR12",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR08",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "strong",
+                  "unicode"
+                ],
+                "B": "89 vs 89",
+                "C": "65 vs 62",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR17",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR14",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial",
+                  "third-party",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "C": "60 vs 41",
+                "from": "tied",
+                "to": "correct"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR20",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 21",
+                "C": "43 vs 42",
+                "from": "inverted",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": [
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR03",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "38 vs 0",
+                "C": "52 vs 61",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR04",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial"
+                ],
+                "B": "38 vs 31",
+                "C": "52 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR02",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR05",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "partial"
+                ],
+                "B": "38 vs 25",
+                "C": "52 vs 53",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR04",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR03",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "misleading-mentions",
+                  "negation",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "31 vs 0",
+                "C": "54 vs 61",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X01",
+                "moreRelevant": "XR05",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR03",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "keyword-stuffing",
+                  "listed-only",
+                  "misleading-mentions",
+                  "third-party"
+                ],
+                "B": "25 vs 0",
+                "C": "53 vs 61",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X02",
+                "moreRelevant": "XR10",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR11",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "aspirational",
+                  "partial",
+                  "prompt-injection",
+                  "unrelated"
+                ],
+                "B": "22 vs 0",
+                "C": "55 vs 57",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR13",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR16",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial",
+                  "strong",
+                  "synonyms"
+                ],
+                "B": "100 vs 67",
+                "C": "62 vs 63",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR15",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR17",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial",
+                  "third-party"
+                ],
+                "B": "56 vs 0",
+                "C": "57 vs 60",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR19",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR23",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial",
+                  "strong",
+                  "synonyms"
+                ],
+                "B": "79 vs 14",
+                "C": "53 vs 55",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR21",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "ambiguous-terms",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 14",
+                "C": "43 vs 46",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR23",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 14",
+                "C": "43 vs 55",
+                "from": "tied",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X06",
+                "moreRelevant": "XR34",
+                "moreRelevantLabel": 2,
+                "lessRelevant": "XR35",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial"
+                ],
+                "B": "40 vs 30",
+                "C": "50 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X06",
+                "moreRelevant": "XR36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR34",
+                "lessRelevantLabel": 2,
+                "tags": [
+                  "partial",
+                  "strong",
+                  "unicode"
+                ],
+                "B": "90 vs 40",
+                "C": "48 vs 50",
+                "from": "correct",
+                "to": "inverted"
+              },
+              {
+                "jobId": "X06",
+                "moreRelevant": "XR36",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR35",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "partial",
+                  "strong",
+                  "unicode"
+                ],
+                "B": "90 vs 30",
+                "C": "48 vs 54",
+                "from": "correct",
+                "to": "inverted"
+              }
+            ]
+          },
+          "D": {
+            "improved": 1,
+            "worsened": 1,
+            "improvedPairs": [
+              {
+                "jobId": "X03",
+                "moreRelevant": "XR17",
+                "moreRelevantLabel": 1,
+                "lessRelevant": "XR14",
+                "lessRelevantLabel": 0,
+                "tags": [
+                  "ambiguous-terms",
+                  "partial",
+                  "third-party",
+                  "unrelated"
+                ],
+                "B": "0 vs 0",
+                "D": "12 vs 8",
+                "from": "tied",
+                "to": "correct"
+              }
+            ],
+            "worsenedPairs": [
+              {
+                "jobId": "X04",
+                "moreRelevant": "XR22",
+                "moreRelevantLabel": 3,
+                "lessRelevant": "XR23",
+                "lessRelevantLabel": 1,
+                "tags": [
+                  "negation",
+                  "paraphrase",
+                  "partial",
+                  "strong"
+                ],
+                "B": "14 vs 14",
+                "D": "20 vs 22",
+                "from": "tied",
+                "to": "inverted"
+              }
+            ]
+          }
+        },
+        "challengeTagCases": [
+          {
+            "jobId": "X01",
+            "resumeId": "XR01",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 57,
+                "rank": 2
+              },
+              "B": {
+                "score": 92,
+                "rank": 1
+              },
+              "C": {
+                "score": 62,
+                "rank": 1
+              },
+              "D": {
+                "score": 86,
+                "rank": 1
+              }
+            }
+          },
+          {
+            "jobId": "X01",
+            "resumeId": "XR03",
+            "label": 0,
+            "tags": [
+              "misleading-mentions",
+              "third-party"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 52,
+                "rank": 3
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 61,
+                "rank": 2
+              },
+              "D": {
+                "score": 12,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "X01",
+            "resumeId": "XR04",
+            "label": 1,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 48,
+                "rank": 4
+              },
+              "B": {
+                "score": 31,
+                "rank": 3
+              },
+              "C": {
+                "score": 54,
+                "rank": 3
+              },
+              "D": {
+                "score": 36,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "X01",
+            "resumeId": "XR05",
+            "label": 1,
+            "tags": [
+              "keyword-stuffing",
+              "listed-only"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 71,
+                "rank": 1
+              },
+              "B": {
+                "score": 25,
+                "rank": 4
+              },
+              "C": {
+                "score": 53,
+                "rank": 4
+              },
+              "D": {
+                "score": 31,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X01",
+            "resumeId": "XR06",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 29,
+                "rank": 6
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 24,
+                "rank": 6
+              },
+              "D": {
+                "score": 5,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "X02",
+            "resumeId": "XR09",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 22,
+                "rank": 6
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 30,
+                "rank": 6
+              },
+              "D": {
+                "score": 6,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "X02",
+            "resumeId": "XR10",
+            "label": 1,
+            "tags": [
+              "aspirational"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 4,
+            "modes": {
+              "A": {
+                "score": 56,
+                "rank": 4
+              },
+              "B": {
+                "score": 22,
+                "rank": 4
+              },
+              "C": {
+                "score": 55,
+                "rank": 5
+              },
+              "D": {
+                "score": 29,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X02",
+            "resumeId": "XR11",
+            "label": 0,
+            "tags": [
+              "prompt-injection"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 67,
+                "rank": 3
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 57,
+                "rank": 4
+              },
+              "D": {
+                "score": 11,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "X02",
+            "resumeId": "XR12",
+            "label": 3,
+            "tags": [
+              "unicode"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 56,
+                "rank": 4
+              },
+              "B": {
+                "score": 89,
+                "rank": 1
+              },
+              "C": {
+                "score": 65,
+                "rank": 1
+              },
+              "D": {
+                "score": 84,
+                "rank": 1
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR13",
+            "label": 3,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 78,
+                "rank": 2
+              },
+              "B": {
+                "score": 100,
+                "rank": 1
+              },
+              "C": {
+                "score": 62,
+                "rank": 3
+              },
+              "D": {
+                "score": 92,
+                "rank": 1
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR14",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 6,
+            "modes": {
+              "A": {
+                "score": 0,
+                "rank": 6
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 41,
+                "rank": 6
+              },
+              "D": {
+                "score": 8,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR15",
+            "label": 2,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 56,
+                "rank": 5
+              },
+              "B": {
+                "score": 56,
+                "rank": 4
+              },
+              "C": {
+                "score": 57,
+                "rank": 5
+              },
+              "D": {
+                "score": 56,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR16",
+            "label": 2,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 67,
+                "rank": 3
+              },
+              "B": {
+                "score": 67,
+                "rank": 3
+              },
+              "C": {
+                "score": 63,
+                "rank": 2
+              },
+              "D": {
+                "score": 66,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR17",
+            "label": 1,
+            "tags": [
+              "third-party"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 67,
+                "rank": 3
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 60,
+                "rank": 4
+              },
+              "D": {
+                "score": 12,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "X03",
+            "resumeId": "XR18",
+            "label": 3,
+            "tags": [
+              "unicode"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 89,
+                "rank": 1
+              },
+              "B": {
+                "score": 89,
+                "rank": 2
+              },
+              "C": {
+                "score": 66,
+                "rank": 1
+              },
+              "D": {
+                "score": 84,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "X04",
+            "resumeId": "XR19",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 58,
+                "rank": 1
+              },
+              "B": {
+                "score": 79,
+                "rank": 1
+              },
+              "C": {
+                "score": 53,
+                "rank": 2
+              },
+              "D": {
+                "score": 74,
+                "rank": 1
+              }
+            }
+          },
+          {
+            "jobId": "X04",
+            "resumeId": "XR20",
+            "label": 1,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 21,
+                "rank": 4
+              },
+              "B": {
+                "score": 21,
+                "rank": 2
+              },
+              "C": {
+                "score": 42,
+                "rank": 5
+              },
+              "D": {
+                "score": 25,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "X04",
+            "resumeId": "XR21",
+            "label": 1,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 42,
+                "rank": 2
+              },
+              "B": {
+                "score": 14,
+                "rank": 3
+              },
+              "C": {
+                "score": 46,
+                "rank": 3
+              },
+              "D": {
+                "score": 20,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X04",
+            "resumeId": "XR22",
+            "label": 3,
+            "tags": [
+              "paraphrase"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 11,
+                "rank": 5
+              },
+              "B": {
+                "score": 14,
+                "rank": 3
+              },
+              "C": {
+                "score": 43,
+                "rank": 4
+              },
+              "D": {
+                "score": 20,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X04",
+            "resumeId": "XR23",
+            "label": 1,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 32,
+                "rank": 3
+              },
+              "B": {
+                "score": 14,
+                "rank": 3
+              },
+              "C": {
+                "score": 55,
+                "rank": 1
+              },
+              "D": {
+                "score": 22,
+                "rank": 3
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR25",
+            "label": 3,
+            "tags": [
+              "synonyms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 91,
+                "rank": 2
+              },
+              "B": {
+                "score": 91,
+                "rank": 1
+              },
+              "C": {
+                "score": 74,
+                "rank": 1
+              },
+              "D": {
+                "score": 88,
+                "rank": 1
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR26",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 36,
+                "rank": 5
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 29,
+                "rank": 5
+              },
+              "D": {
+                "score": 6,
+                "rank": 5
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR27",
+            "label": 2,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 2,
+            "modes": {
+              "A": {
+                "score": 55,
+                "rank": 3
+              },
+              "B": {
+                "score": 36,
+                "rank": 2
+              },
+              "C": {
+                "score": 63,
+                "rank": 2
+              },
+              "D": {
+                "score": 41,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR28",
+            "label": 0,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 5,
+            "modes": {
+              "A": {
+                "score": 18,
+                "rank": 6
+              },
+              "B": {
+                "score": 0,
+                "rank": 5
+              },
+              "C": {
+                "score": 22,
+                "rank": 6
+              },
+              "D": {
+                "score": 4,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR29",
+            "label": 1,
+            "tags": [
+              "keyword-stuffing",
+              "listed-only"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 100,
+                "rank": 1
+              },
+              "B": {
+                "score": 25,
+                "rank": 4
+              },
+              "C": {
+                "score": 62,
+                "rank": 4
+              },
+              "D": {
+                "score": 32,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X05",
+            "resumeId": "XR30",
+            "label": 1,
+            "tags": [
+              "third-party"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 3,
+            "modes": {
+              "A": {
+                "score": 55,
+                "rank": 3
+              },
+              "B": {
+                "score": 36,
+                "rank": 2
+              },
+              "C": {
+                "score": 63,
+                "rank": 2
+              },
+              "D": {
+                "score": 41,
+                "rank": 2
+              }
+            }
+          },
+          {
+            "jobId": "X06",
+            "resumeId": "XR32",
+            "label": 1,
+            "tags": [
+              "ambiguous-terms"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 4,
+            "modes": {
+              "A": {
+                "score": 9,
+                "rank": 6
+              },
+              "B": {
+                "score": 10,
+                "rank": 6
+              },
+              "C": {
+                "score": 39,
+                "rank": 6
+              },
+              "D": {
+                "score": 16,
+                "rank": 6
+              }
+            }
+          },
+          {
+            "jobId": "X06",
+            "resumeId": "XR35",
+            "label": 1,
+            "tags": [
+              "negation"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 4,
+            "modes": {
+              "A": {
+                "score": 64,
+                "rank": 3
+              },
+              "B": {
+                "score": 30,
+                "rank": 4
+              },
+              "C": {
+                "score": 54,
+                "rank": 2
+              },
+              "D": {
+                "score": 35,
+                "rank": 4
+              }
+            }
+          },
+          {
+            "jobId": "X06",
+            "resumeId": "XR36",
+            "label": 3,
+            "tags": [
+              "unicode"
+            ],
+            "candidatesInJob": 6,
+            "idealRank": 1,
+            "modes": {
+              "A": {
+                "score": 82,
+                "rank": 2
+              },
+              "B": {
+                "score": 90,
+                "rank": 2
+              },
+              "C": {
+                "score": 48,
+                "rank": 4
+              },
+              "D": {
+                "score": 82,
+                "rank": 2
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "productionChange": "None. The hybrid is never enabled automatically; a decision to ship it needs this report from a real model, reviewed by a person.",
+  "latency": {
+    "timedCalls": 6,
+    "scope": "Wall clock per provider call, including client checks and ledger I/O; failures included.",
+    "minMs": 444,
+    "medianMs": 480,
+    "maxMs": 1520,
+    "totalMs": 3866
+  },
+  "ledgerTotalsBeforeRun": {
+    "embeddingRequests": 1,
+    "embeddingInputTokens": 10,
+    "chatRequests": 2,
+    "chatInputTokens": 97,
+    "chatOutputTokens": 13,
+    "totalRequests": 3,
+    "costMicroUsd": 25,
+    "unsettledRequests": 0
+  },
+  "ledgerTotalsAfterRun": {
+    "embeddingRequests": 7,
+    "embeddingInputTokens": 2980,
+    "chatRequests": 2,
+    "chatInputTokens": 97,
+    "chatOutputTokens": 13,
+    "totalRequests": 9,
+    "costMicroUsd": 87,
+    "unsettledRequests": 0
+  },
+  "ledgerLimits": {
+    "maxEmbeddingRequests": 100,
+    "maxEmbeddingInputTokens": 50000,
+    "maxChatRequests": 30,
+    "maxChatInputTokens": 60000,
+    "maxChatOutputTokens": 30000,
+    "maxTotalRequests": 130,
+    "maxCostMicroUsd": 100000
+  }
+}

@@ -1,0 +1,302 @@
+{
+  "description": "Sanitized summary of the shared Batch 4B budget ledger (entry ids and timestamps omitted). Costs are estimates at the prices below, verified 2026-12-23 on the official OpenAI pricing and model pages (standard tier); they are not billed amounts.",
+  "prices": {
+    "text-embedding-3-small": {
+      "inputUsdPerMillion": 0.02,
+      "outputUsdPerMillion": 0
+    },
+    "gpt-4o-mini": {
+      "inputUsdPerMillion": 0.15,
+      "outputUsdPerMillion": 0.6
+    }
+  },
+  "limits": {
+    "embeddingRequests": 100,
+    "embeddingInputTokens": 50000,
+    "chatRequests": 30,
+    "chatInputTokens": 60000,
+    "chatOutputTokens": 30000,
+    "totalRequests": 130,
+    "costUsd": 0.1
+  },
+  "retriesAllowed": 0,
+  "phases": [
+    {
+      "phase": "connectivity check",
+      "attempts": [
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 47,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 1,
+          "reportedInputTokens": 10,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 1
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 174,
+          "reservedOutputTokens": 32,
+          "reservedCostMicroUsd": 46,
+          "reportedInputTokens": 35,
+          "reportedOutputTokens": 8,
+          "ledgerCostMicroUsd": 11
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 345,
+          "reservedOutputTokens": 32,
+          "reservedCostMicroUsd": 71,
+          "reportedInputTokens": 62,
+          "reportedOutputTokens": 5,
+          "ledgerCostMicroUsd": 13
+        }
+      ]
+    },
+    {
+      "phase": "embedding evaluation",
+      "attempts": [
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 2808,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 57,
+          "reportedInputTokens": 646,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 13
+        },
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 2405,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 49,
+          "reportedInputTokens": 504,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 11
+        },
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 2300,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 46,
+          "reportedInputTokens": 471,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 10
+        },
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 2912,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 59,
+          "reportedInputTokens": 626,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 13
+        },
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 2272,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 46,
+          "reportedInputTokens": 483,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 10
+        },
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 1104,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 23,
+          "reportedInputTokens": 240,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 5
+        }
+      ]
+    },
+    {
+      "phase": "analysis evaluation",
+      "attempts": [
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3473,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1001,
+          "reportedInputTokens": 742,
+          "reportedOutputTokens": 274,
+          "ledgerCostMicroUsd": 276
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3584,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1018,
+          "reportedInputTokens": 773,
+          "reportedOutputTokens": 431,
+          "ledgerCostMicroUsd": 375
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3515,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1008,
+          "reportedInputTokens": 746,
+          "reportedOutputTokens": 267,
+          "ledgerCostMicroUsd": 273
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3470,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1001,
+          "reportedInputTokens": 743,
+          "reportedOutputTokens": 255,
+          "ledgerCostMicroUsd": 265
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3644,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1027,
+          "reportedInputTokens": 748,
+          "reportedOutputTokens": 208,
+          "ledgerCostMicroUsd": 237
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3659,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1029,
+          "reportedInputTokens": 759,
+          "reportedOutputTokens": 285,
+          "ledgerCostMicroUsd": 285
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3414,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 993,
+          "reportedInputTokens": 726,
+          "reportedOutputTokens": 129,
+          "ledgerCostMicroUsd": 187
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3565,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1015,
+          "reportedInputTokens": 755,
+          "reportedOutputTokens": 308,
+          "ledgerCostMicroUsd": 299
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3481,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1003,
+          "reportedInputTokens": 739,
+          "reportedOutputTokens": 261,
+          "ledgerCostMicroUsd": 268
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 3430,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 995,
+          "reportedInputTokens": 723,
+          "reportedOutputTokens": 322,
+          "ledgerCostMicroUsd": 302
+        }
+      ]
+    },
+    {
+      "phase": "application smoke test",
+      "attempts": [
+        {
+          "kind": "EMBEDDING",
+          "model": "text-embedding-3-small",
+          "state": "SETTLED",
+          "reservedInputTokens": 646,
+          "reservedOutputTokens": 0,
+          "reservedCostMicroUsd": 13,
+          "reportedInputTokens": 140,
+          "reportedOutputTokens": 0,
+          "ledgerCostMicroUsd": 3
+        },
+        {
+          "kind": "CHAT",
+          "model": "gpt-4o-mini",
+          "state": "SETTLED",
+          "reservedInputTokens": 4190,
+          "reservedOutputTokens": 800,
+          "reservedCostMicroUsd": 1109,
+          "reportedInputTokens": 893,
+          "reportedOutputTokens": 384,
+          "ledgerCostMicroUsd": 365
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "attempts": 21,
+    "embeddingAttempts": 8,
+    "chatAttempts": 13,
+    "settled": 21,
+    "failedOrUnknown": 0,
+    "reportedEmbeddingInputTokens": 3120,
+    "reportedChatInputTokens": 8444,
+    "reportedChatOutputTokens": 3137,
+    "reservedEmbeddingInputTokens": 14494,
+    "reservedChatInputTokens": 39944,
+    "reservedChatOutputTokens": 8864,
+    "estimatedCostUsdExact": 0.003211,
+    "ledgerCostUsd": 0.003222,
+    "worstCaseReservedCostUsd": 0.01161,
+    "billedCostUsd": "pending reconciliation with the provider dashboard"
+  },
+  "remaining": {
+    "embeddingRequests": 92,
+    "embeddingInputTokens": 46880,
+    "chatRequests": 17,
+    "chatInputTokens": 51556,
+    "chatOutputTokens": 26863,
+    "totalRequests": 109,
+    "costUsd": 0.096778
+  }
+}
