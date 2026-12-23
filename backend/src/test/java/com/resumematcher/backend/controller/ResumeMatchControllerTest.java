@@ -1,5 +1,6 @@
 package com.resumematcher.backend.controller;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Set;
@@ -84,6 +85,50 @@ class ResumeMatchControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
 				.andExpect(MockMvcResultMatchers.status().isBadRequest());
+	}
+
+	@Test
+	void rejectsAJobDescriptionOverTheFrontendsLimitWithAStructured400() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/match")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + "a".repeat(5001) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Job description must be at most 5000 characters"));
+
+		verifyNoInteractions(resumeJobMatchService);
+	}
+
+	@Test
+	void acceptsAJobDescriptionOfExactlyTheFrontendsLimit() throws Exception {
+		// Reaching the service (here: a stubbed 404) proves validation let it through.
+		when(resumeJobMatchService.matchResumeToJobDescription("resume-1", "a".repeat(5000)))
+				.thenThrow(new ResumeNotFoundException("Resume not found"));
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/match")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + "a".repeat(5000) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isNotFound());
+	}
+
+	@Test
+	void rejectsAJobDescriptionThatIsOnlyLongEnoughBecauseOfPadding() throws Exception {
+		String padded = "   " + "a".repeat(99) + "\\n\\n\\t   ";
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/match")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + padded + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Job description must be at least 100 characters"));
+	}
+
+	@Test
+	void rejectsAMissingJobDescriptionAsBlank() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/match")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Job description must not be blank"));
 	}
 
 }

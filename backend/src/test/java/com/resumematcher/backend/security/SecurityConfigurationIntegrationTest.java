@@ -65,7 +65,7 @@ class SecurityConfigurationIntegrationTest extends AbstractMySqlIntegrationTest 
 	}
 
 	@Test
-	void stillReturnsForbiddenRatherThanUnauthorizedForOwnershipDenial() throws Exception {
+	void returnsNotFoundRatherThanUnauthorizedForAnotherUsersResume() throws Exception {
 		String ownerAuthHeader = TestAuthSupport.registerAndGetAuthorizationHeader(mockMvc);
 
 		byte[] content = SyntheticDocuments.createSamplePdf(
@@ -81,17 +81,19 @@ class SecurityConfigurationIntegrationTest extends AbstractMySqlIntegrationTest 
 		String resumeId = uploadJson.get("id").asText();
 
 		// A second, different authenticated user - not the one who uploaded above.
-		// Their token is perfectly valid, so this must stay 403 (authenticated but
-		// not permitted), not fall through to the 401 path meant for missing/invalid
-		// tokens.
+		// Their token is perfectly valid, so this must not fall through to the 401
+		// path meant for missing/invalid tokens (which would end their session in
+		// the frontend). It is 404 rather than the former 403: another user's
+		// resume is reported exactly like a nonexistent one, so resume ids can't be
+		// probed for existence.
 		String otherUserAuthHeader = TestAuthSupport.registerAndGetAuthorizationHeader(mockMvc);
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/match")
 						.header("Authorization", otherUserAuthHeader)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
-				.andExpect(MockMvcResultMatchers.status().isForbidden())
-				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Not authorized to access this resume"));
+				.andExpect(MockMvcResultMatchers.status().isNotFound())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("No resume found with id: " + resumeId));
 	}
 
 }

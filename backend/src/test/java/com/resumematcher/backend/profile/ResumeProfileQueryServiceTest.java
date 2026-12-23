@@ -16,7 +16,6 @@ import com.resumematcher.backend.repository.ResumeProfileRepository;
 import com.resumematcher.backend.repository.ResumeRepository;
 import com.resumematcher.backend.repository.ResumeSkillRepository;
 import com.resumematcher.backend.security.CurrentUserProvider;
-import com.resumematcher.backend.security.ResumeAccessDeniedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -41,8 +40,8 @@ class ResumeProfileQueryServiceTest {
 	void returnsProfileWithSkillsWhenFound() {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 
 		ResumeProfile profile = new ResumeProfile();
 		profile.setFullName("Jane Doe");
@@ -69,7 +68,8 @@ class ResumeProfileQueryServiceTest {
 
 	@Test
 	void throwsNotFoundWhenNoResumeExistsForResumeId() {
-		when(resumeRepository.findById("missing-id")).thenReturn(Optional.empty());
+		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("missing-id", "user-1")).thenReturn(Optional.empty());
 
 		ResumeProfileQueryService service = new ResumeProfileQueryService(
 				resumeRepository, resumeProfileRepository, resumeSkillRepository, currentUserProvider);
@@ -82,8 +82,8 @@ class ResumeProfileQueryServiceTest {
 	void throwsNotFoundWhenResumeExistsButHasNoProfileYet() {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeProfileRepository.findByResumeId("resume-1")).thenReturn(Optional.empty());
 
 		ResumeProfileQueryService service = new ResumeProfileQueryService(
@@ -94,17 +94,19 @@ class ResumeProfileQueryServiceTest {
 	}
 
 	@Test
-	void throwsAccessDeniedWhenTheCurrentUserDoesNotOwnTheResume() {
+	void reportsAResumeOwnedBySomeoneElseExactlyLikeAMissingOne() {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-2"));
+		// The owner-scoped query finds nothing for a non-owner, exactly as for a missing id.
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-2")).thenReturn(Optional.empty());
 
 		ResumeProfileQueryService service = new ResumeProfileQueryService(
 				resumeRepository, resumeProfileRepository, resumeSkillRepository, currentUserProvider);
 
 		assertThatThrownBy(() -> service.getProfile("resume-1"))
-				.isInstanceOf(ResumeAccessDeniedException.class);
+				.isInstanceOf(ResumeProfileNotFoundException.class)
+				.hasMessage("No resume profile found for resume id: resume-1");
 	}
 
 }

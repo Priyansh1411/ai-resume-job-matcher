@@ -56,6 +56,8 @@ public class OpenAiChatClient {
 			return result;
 		} catch (AnalysisUnavailableException e) {
 			openAiMetrics.recordChatCompletionCall(Duration.between(start, Instant.now()), false);
+			// The message is one of this class's own fixed diagnostics (at most a
+			// status code) - never the request, the response body or the key.
 			log.warn("OpenAI chat completion call failed. Reason: {}", e.getMessage());
 			throw e;
 		}

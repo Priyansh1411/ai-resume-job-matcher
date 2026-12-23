@@ -3,6 +3,7 @@ package com.resumematcher.backend.matching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -48,8 +49,8 @@ class ResumeJobMatchServiceTest {
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 		resume.setExtractedText("resume narrative text");
 
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of(
 				new ResumeSkill("resume-1", "java"),
 				new ResumeSkill("resume-1", "docker")));
@@ -74,7 +75,8 @@ class ResumeJobMatchServiceTest {
 
 	@Test
 	void throwsNotFoundWhenResumeDoesNotExist() {
-		when(resumeRepository.findById("missing-id")).thenReturn(Optional.empty());
+		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("missing-id", "user-1")).thenReturn(Optional.empty());
 
 		ResumeJobMatchService service = new ResumeJobMatchService(
 				resumeRepository, resumeSkillRepository, resumeJobMatcher, currentUserProvider,
@@ -90,8 +92,8 @@ class ResumeJobMatchServiceTest {
 		resume.setOwnerId("user-2");
 		resume.setProcessingStatus(ProcessingStatus.PROCESSING);
 
-		when(resumeRepository.findById("resume-2")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-2"));
+		when(resumeRepository.findByIdAndOwnerId("resume-2", "user-2")).thenReturn(Optional.of(resume));
 
 		ResumeJobMatchService service = new ResumeJobMatchService(
 				resumeRepository, resumeSkillRepository, resumeJobMatcher, currentUserProvider,
@@ -102,20 +104,22 @@ class ResumeJobMatchServiceTest {
 	}
 
 	@Test
-	void throwsAccessDeniedWhenTheCurrentUserDoesNotOwnTheResume() {
+	void reportsAResumeOwnedBySomeoneElseExactlyLikeAMissingOne() {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-2"));
+		// The owner-scoped query finds nothing for a non-owner, exactly as for a missing id.
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-2")).thenReturn(Optional.empty());
 
 		ResumeJobMatchService service = new ResumeJobMatchService(
 				resumeRepository, resumeSkillRepository, resumeJobMatcher, currentUserProvider,
 				resumeProcessingMetrics);
 
 		assertThatThrownBy(() -> service.matchResumeToJobDescription("resume-1", "job text"))
-				.isInstanceOf(ResumeAccessDeniedException.class);
+				.isInstanceOf(ResumeNotFoundException.class)
+				.hasMessage("No resume found with id: resume-1");
 	}
 
 	@Test
@@ -124,7 +128,6 @@ class ResumeJobMatchServiceTest {
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.empty());
 
 		ResumeJobMatchService service = new ResumeJobMatchService(
@@ -133,6 +136,8 @@ class ResumeJobMatchServiceTest {
 
 		assertThatThrownBy(() -> service.matchResumeToJobDescription("resume-1", "job text"))
 				.isInstanceOf(ResumeAccessDeniedException.class);
+		// Rejected before any lookup, so not even existence can be inferred.
+		verifyNoInteractions(resumeRepository);
 	}
 
 }

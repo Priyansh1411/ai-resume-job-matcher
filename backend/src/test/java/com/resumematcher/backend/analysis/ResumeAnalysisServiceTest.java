@@ -20,7 +20,6 @@ import com.resumematcher.backend.profile.SkillKeywordMatcher;
 import com.resumematcher.backend.repository.ResumeRepository;
 import com.resumematcher.backend.repository.ResumeSkillRepository;
 import com.resumematcher.backend.security.CurrentUserProvider;
-import com.resumematcher.backend.security.ResumeAccessDeniedException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -60,7 +59,8 @@ class ResumeAnalysisServiceTest {
 
 	@Test
 	void throwsResumeNotFoundExceptionWhenResumeMissing() {
-		when(resumeRepository.findById("missing-id")).thenReturn(Optional.empty());
+		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("missing-id", "user-1")).thenReturn(Optional.empty());
 
 		ResumeAnalysisService service = new ResumeAnalysisService(
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
@@ -75,8 +75,8 @@ class ResumeAnalysisServiceTest {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.PROCESSING);
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 
 		ResumeAnalysisService service = new ResumeAnalysisService(
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
@@ -87,19 +87,21 @@ class ResumeAnalysisServiceTest {
 	}
 
 	@Test
-	void throwsAccessDeniedWhenTheCurrentUserDoesNotOwnTheResume() {
+	void reportsAResumeOwnedBySomeoneElseExactlyLikeAMissingOne() {
 		Resume resume = new Resume();
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-2"));
+		// The owner-scoped query finds nothing for a non-owner, exactly as for a missing id.
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-2")).thenReturn(Optional.empty());
 
 		ResumeAnalysisService service = new ResumeAnalysisService(
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
-				.isInstanceOf(ResumeAccessDeniedException.class);
+				.isInstanceOf(ResumeNotFoundException.class)
+				.hasMessage("No resume found with id: resume-1");
 	}
 
 	@Test
@@ -108,8 +110,8 @@ class ResumeAnalysisServiceTest {
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 		resume.setExtractedText("Skilled in Java and Docker.");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
 		when(chatClient.complete(anyString(), anyString())).thenReturn(
 				"{\"strengths\":[\"Strong Java background\"],"
@@ -133,8 +135,8 @@ class ResumeAnalysisServiceTest {
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 		resume.setExtractedText("Skilled in Java and Docker.");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
 		when(chatClient.complete(anyString(), anyString())).thenReturn("not json");
 
@@ -152,8 +154,8 @@ class ResumeAnalysisServiceTest {
 		resume.setOwnerId("user-1");
 		resume.setProcessingStatus(ProcessingStatus.COMPLETED);
 		resume.setExtractedText("Skilled in Java and Docker.");
-		when(resumeRepository.findById("resume-1")).thenReturn(Optional.of(resume));
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
+		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
 		when(chatClient.complete(anyString(), anyString())).thenReturn("{\"strengths\":[]}");
 

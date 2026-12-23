@@ -159,7 +159,9 @@ class ResumeMatchControllerIntegrationTest extends AbstractMySqlIntegrationTest 
 						.header("Authorization", otherUserAuthHeader)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + jobDescription + "\"}"))
-				.andExpect(MockMvcResultMatchers.status().isForbidden());
+				// 404, not 403: another user's resume is indistinguishable from a missing one.
+				.andExpect(MockMvcResultMatchers.status().isNotFound())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("No resume found with id: " + resumeId));
 	}
 
 }
