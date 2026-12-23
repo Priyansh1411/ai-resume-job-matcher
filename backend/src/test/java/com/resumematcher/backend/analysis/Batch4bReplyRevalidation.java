@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -27,8 +26,6 @@ import com.resumematcher.backend.dto.ResumeAnalysisResponse.EvidencedStrength;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse.PrioritizedSuggestion;
 import com.resumematcher.backend.matching.MatchResult;
 import com.resumematcher.backend.matching.benchmark.Batch4bCases;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer;
-import com.resumematcher.backend.profile.SkillDictionary;
 import com.resumematcher.backend.profile.SkillMentionFinder;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -49,42 +46,57 @@ import org.junit.jupiter.api.Test;
  * prompt: this measures the validator only, not how a model behaves with the
  * Batch 5A prompt.
  *
+ * <p>The validator is the current one, with the production validation
+ * context ({@link GroundedAnalysisGenerator#context}). Each run is recorded
+ * under its own name with {@code -Drjm.revalidation.label}; the tool refuses
+ * to overwrite an earlier record (Batch 5A's is
+ * {@code docs/results/batch5a/revalidation-4b-replies.json}).
+ *
  * <p>Its name keeps it out of ordinary test runs. Run it only on purpose:
  *
  * <pre>
  * ./mvnw test -Dtest=Batch4bReplyRevalidation \
  *     -Drjm.batch4b.report=$HOME/.resume-match-eval/batch4b/reports/live-analysis-report-rescored.json \
- *     -Drjm.batch5a.summary=$PWD/../docs/results/batch5a/revalidation-4b-replies.json \
- *     -Drjm.batch5a.detail=$HOME/.resume-match-eval/batch4b/review/revalidation-detail.json
+ *     -Drjm.revalidation.label="Batch 5B preflight" \
+ *     -Drjm.revalidation.summary=$PWD/../docs/results/batch5b-preflight/revalidation-4b-replies.json \
+ *     -Drjm.revalidation.detail=$HOME/.resume-match-eval/batch4b/review/revalidation-detail-5b-preflight.json
  * </pre>
  */
 class Batch4bReplyRevalidation {
 
 	private static final ObjectMapper MAPPER = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
-	private static final SkillMentionFinder FINDER = new SkillMentionFinder(new SkillDictionary());
 
 	@Test
 	void revalidate() throws IOException {
 		String reportPath = System.getProperty("rjm.batch4b.report", "");
 		Assumptions.assumeTrue(!reportPath.isBlank(), "Runs only with -Drjm.batch4b.report=<private report>");
-		Path summaryPath = Path.of(System.getProperty("rjm.batch5a.summary"));
-		Path detailPath = Path.of(System.getProperty("rjm.batch5a.detail"));
+		String label = System.getProperty("rjm.revalidation.label", "").strip();
+		if (label.isEmpty()) {
+			throw new IllegalStateException("Name the validator version with -Drjm.revalidation.label");
+		}
+		Path summaryPath = Path.of(System.getProperty("rjm.revalidation.summary"));
+		Path detailPath = Path.of(System.getProperty("rjm.revalidation.detail"));
+		for (Path path : List.of(summaryPath, detailPath)) {
+			if (Files.exists(path)) {
+				throw new IllegalStateException("Refusing to overwrite an earlier revalidation record: " + path);
+			}
+		}
 
 		JsonNode report = MAPPER.readTree(Path.of(reportPath).toFile());
 		Map<String, JsonNode> outputs = new LinkedHashMap<>();
 		report.get("outputs").forEach(o -> outputs.put(o.get("id").asText(), o));
 
 		PersonalDataMinimizer minimizer = new PersonalDataMinimizer();
-		ResumeSkillAnalyzer analyzer = new ResumeSkillAnalyzer(FINDER, minimizer);
 		GroundedAnalysisGenerator generator = AnalysisTestSupport.generator(null, GroundedAnalysisGenerator.JSON_OBJECT);
 		AnalysisOutputValidator validator = generator.validator();
 
 		ObjectNode summary = MAPPER.createObjectNode();
-		summary.put("description", "Batch 5A validator applied offline to the ten cached Batch 4B gpt-4o-mini "
-				+ "analysis replies (no provider calls). 'before' is what the Batch 4B validator kept; 'after' is "
-				+ "what the Batch 5A validator keeps from the same reply, judged against the resume text the model "
-				+ "was shown in Batch 4B. Counts and reasons only. This re-scores old replies; it is not a new "
-				+ "evaluation, and the Batch 4B results and findings are unchanged.");
+		summary.put("description", "The " + label + " validator applied offline to the ten cached Batch 4B "
+				+ "gpt-4o-mini analysis replies (no provider calls). 'before' is what the Batch 4B validator kept; "
+				+ "'after' is what the " + label + " validator keeps from the same reply, judged against the resume "
+				+ "text the model was shown in Batch 4B. Counts and reasons only. This re-scores old replies; it is "
+				+ "not a new evaluation, and the Batch 4B results and findings are unchanged.");
+		summary.put("validator", label);
 		summary.put("model", report.path("model").asText());
 		summary.put("batch4bPreprocessing", report.path("preprocessing").asText());
 		summary.put("providerRequests", 0);
@@ -105,7 +117,7 @@ class Batch4bReplyRevalidation {
 			MatchResult check = Batch4bCases.check(c);
 			Prompt prompt = generator.prompt(c.resumeText(), c.jobText(), check, 8000);
 			String shownIn4b = batch4bShownResume(minimizer, c.resumeText());
-			Context context = context(analyzer, shownIn4b, prompt.taint());
+			Context context = generator.context(shownIn4b, prompt.taint());
 			Parsed parsed = validator.parse(output.get("content").asText());
 			Validated after = validator.validate(parsed, context);
 			JsonNode before = output.get("validated");
@@ -159,15 +171,6 @@ class Batch4bReplyRevalidation {
 				PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
 		Files.writeString(detailPath, MAPPER.writeValueAsString(detail) + "\n");
 		Files.setPosixFilePermissions(detailPath, PosixFilePermissions.fromString("rw-------"));
-	}
-
-	static Context context(ResumeSkillAnalyzer analyzer, String shown, DocumentTaint taint) {
-		ResumeSkillAnalyzer.Analysis analysis = analyzer.analyze(shown);
-		Set<String> evidenced = new java.util.HashSet<>();
-		analysis.bySkill().values().stream().filter(e -> e.support() == ResumeSkillAnalyzer.Support.EVIDENCED)
-				.forEach(e -> evidenced.add(e.skill()));
-		return new Context(shown, analysis.claimedSkills(), Set.copyOf(evidenced), Set.copyOf(analysis.bySkill().keySet()),
-				analyzer.lines(shown), taint);
 	}
 
 	private static ObjectNode counts(JsonNode validated, Map<String, Integer> totals) {
