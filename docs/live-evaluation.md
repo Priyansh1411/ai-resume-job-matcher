@@ -24,7 +24,7 @@ outside the repository.
 | Budget | Batch 4B limits, cumulative: 100 embedding attempts / 50,000 input tokens; 30 chat attempts / 60,000 input / 30,000 output tokens; 130 attempts; USD 0.10 |
 | Ledger | One ledger file shared by every live process: the three harness runs and the application container. Runs were strictly sequential |
 | Retries | `ai.provider.max-attempts=1`: no retries |
-| Key handling | The harnesses read the key from an owner-only file outside the repository. The application read it from a read-only bind mount into a Spring config tree (`SPRING_CONFIG_IMPORT=configtree:`). It was not in any environment variable, `docker inspect` output, log or report |
+| Key handling | The harnesses read the key from an owner-only file outside the repository. The application read it from a read-only bind mount into a Spring config tree (`SPRING_CONFIG_IMPORT=configtree:`). It was not in any environment variable, `docker inspect` output, log or report. After the batch the owner revoked the key and deleted the local key file, so a rerun needs a new key and new approval |
 | Pre-registration | The analysis code (tag slices, changed-pair lists, budget plan checks) was committed before the first paid request. The hybrid weight grid and its dev-only tuning rule date from Batch 4 |
 
 ## 1. Connectivity
@@ -309,10 +309,18 @@ AWS services.
   - 17 chat attempts, 51,556 input and 26,863 output tokens;
   - 109 attempts in all;
   - USD 0.096778.
-- **Estimated, not billed.** The amounts above are computed from reported
-  tokens at the verified list prices. The provider's billed amount was not
-  visible to the evaluator: **pending reconciliation** against the project's
-  usage dashboard.
+- **Billed: USD 0.0032, reconciled.** The amounts above are estimates,
+  computed from reported tokens at the verified list prices. On 2026-12-23
+  the project owner read an actual spend of **USD 0.0032** for the dedicated
+  project on the provider's usage dashboard. The evaluator did not see the
+  dashboard itself. The project served only this batch, so the whole
+  project spend is this batch's.
+  - Both the exact estimate (0.003211) and the ledger total (0.003222)
+    round to that figure. Agreement is confirmed only to the four decimal
+    places the dashboard shows: anything from 0.00315 to 0.00325 would
+    display the same.
+  - The billed amount is well under the worst case reserved (0.011610), the
+    Batch 4B limit (0.10) and the provider-side project limit (1.00).
 
 ## Reproducing
 
@@ -346,3 +354,7 @@ every `./mvnw verify`:
   is pending.
 - **Prices and model status can change.** `gpt-4o-mini` shuts down on
   2027-01-14.
+- **Billing reconciliation is coarse.** The billed amount was reported by
+  the owner from the dashboard, to four decimal places. It confirms the
+  estimate's order of magnitude and that nothing unexpected was billed. It
+  cannot confirm the per-request token accounting.
