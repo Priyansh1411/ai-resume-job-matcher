@@ -644,3 +644,39 @@
   line-height: 1.6;
   color: var(--color-text);
 }
+
+/* External AI opt-in and result provenance (Batch 4) */
+.ai-consent {
+  grid-column: 1 / -1;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.ai-consent__label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.ai-consent__hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #5b6475);
+}
+
+.match-mode {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted, #5b6475);
+}
+
+.match-notice {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #d97706;
+  background: #fffbeb;
+  font-size: 14px;
+}

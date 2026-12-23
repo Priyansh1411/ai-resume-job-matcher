@@ -9,6 +9,9 @@ export type ResumeMatchResult = {
   missingRequiredSkills: string[]
   matchedPreferredSkills: string[]
   missingPreferredSkills: string[]
+  // Added in Batch 4; absent from older servers.
+  matchingMode?: string
+  notice?: string | null
 }
 
 export class ResumeMatchError extends Error {}
@@ -32,6 +35,7 @@ function isResumeMatchResult(value: unknown): value is ResumeMatchResult {
 export async function fetchResumeMatch(
   resumeId: string,
   jobDescription: string,
+  useExternalAi = false,
 ): Promise<ResumeMatchResult> {
   let response: Response
   let data: unknown
@@ -39,7 +43,7 @@ export async function fetchResumeMatch(
     ;({ response, data } = await protectedFetch(`/api/resumes/${encodeURIComponent(resumeId)}/match`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobDescription }),
+      body: JSON.stringify({ jobDescription, useExternalAi }),
     }))
   } catch (err) {
     if (err instanceof UnauthorizedError) {
