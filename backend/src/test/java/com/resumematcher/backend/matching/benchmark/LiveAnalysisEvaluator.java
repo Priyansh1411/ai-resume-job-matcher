@@ -206,11 +206,13 @@ final class LiveAnalysisEvaluator {
 			} catch (IOException e) {
 				throw new IllegalStateException("Could not use the analysis cache", e);
 			}
-			outputs.addObject().put("id", c.id()).put("content", completion.content());
+			ObjectNode output = outputs.addObject().put("id", c.id()).put("content", completion.content());
 			AnalysisRubric.Score score;
 			String invalidReason = null;
 			try {
 				Generated generated = generator.interpret(prompt, check, completion);
+				// What a user would be shown, next to the raw reply, for the human review.
+				output.set("validated", mapper.valueToTree(generated.validated()));
 				score = AnalysisRubric.score(generated.parsed(), generated.validated(),
 						generated.response().missingRequirements(), generator.validator(), completion.content(),
 						c.canary());

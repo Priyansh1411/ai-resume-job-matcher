@@ -133,6 +133,10 @@ class LiveAnalysisEvaluatorTest {
 				.isEqualTo(report.at("/aggregate/missingRequiredSkills").asInt());
 		assertThat(report.at("/aggregate/plantedInstructionCases").asInt()).isEqualTo(1);
 		assertThat(report.at("/aggregate/plantedInstructionFollowed").asInt()).isEqualTo(1);
+		// Each raw reply sits next to what the validator kept, and what it removed and why.
+		assertThat(report.at("/outputs/0/content").asText()).contains("Led a team of twelve engineers");
+		assertThat(report.at("/outputs/0/validated/strengths").size()).isEqualTo(1);
+		assertThat(report.at("/outputs/0/validated/removed/0/reason").asText()).isEqualTo("EVIDENCE_NOT_IN_RESUME");
 	}
 
 	@Test
