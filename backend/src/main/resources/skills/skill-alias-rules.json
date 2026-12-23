@@ -1,0 +1,215 @@
+{
+  "description": "Context rules for skill aliases (matching v2). Policies: any = case-insensitive; case = exact case or ALL CAPS; context = exact case or ALL CAPS, not part of a hyphenated compound, and only where the line is technical (another skill, a technical cue word, a skills list or a requirements section; in a skills list or requirements section any case is accepted). 'replacedAliases' are dictionary aliases that are ordinary words in lowercase and are matched only through their context form. 'impliedSkills': a line that mentions one of fromSkills together with one of withWords also mentions skill, with the same claim (pipelines in Jenkins are CI/CD).",
+  "version": 2,
+  "replacedAliases": {
+    "rest": [
+      "rest"
+    ],
+    "express": [
+      "express"
+    ],
+    "node.js": [
+      "node"
+    ],
+    "swift": [
+      "swift"
+    ],
+    "react": [
+      "react"
+    ],
+    "ruby": [
+      "ruby"
+    ],
+    "ruby on rails": [
+      "rails"
+    ],
+    "rust": [
+      "rust"
+    ],
+    "oracle": [
+      "oracle"
+    ],
+    "machine learning": [
+      "ml"
+    ],
+    "typescript": [
+      "ts"
+    ],
+    "flask": [
+      "flask"
+    ]
+  },
+  "additionalAliases": {
+    "rest": [
+      {
+        "alias": "REST",
+        "policy": "case"
+      }
+    ],
+    "express": [
+      {
+        "alias": "Express",
+        "policy": "context"
+      }
+    ],
+    "node.js": [
+      {
+        "alias": "Node",
+        "policy": "context"
+      }
+    ],
+    "swift": [
+      {
+        "alias": "Swift",
+        "policy": "context"
+      }
+    ],
+    "react": [
+      {
+        "alias": "React",
+        "policy": "context"
+      }
+    ],
+    "ruby": [
+      {
+        "alias": "Ruby",
+        "policy": "context"
+      }
+    ],
+    "ruby on rails": [
+      {
+        "alias": "Rails",
+        "policy": "context"
+      }
+    ],
+    "rust": [
+      {
+        "alias": "Rust",
+        "policy": "context"
+      }
+    ],
+    "oracle": [
+      {
+        "alias": "Oracle",
+        "policy": "context"
+      }
+    ],
+    "machine learning": [
+      {
+        "alias": "ML",
+        "policy": "context"
+      }
+    ],
+    "typescript": [
+      {
+        "alias": "TS",
+        "policy": "context"
+      }
+    ],
+    "flask": [
+      {
+        "alias": "Flask",
+        "policy": "context"
+      }
+    ],
+    "go": [
+      {
+        "alias": "Go",
+        "policy": "context"
+      }
+    ],
+    "r": [
+      {
+        "alias": "R",
+        "policy": "context"
+      }
+    ],
+    "ci/cd": [
+      {
+        "alias": "CI",
+        "policy": "context"
+      },
+      {
+        "alias": "continuous delivery",
+        "policy": "any"
+      },
+      {
+        "alias": "continuous deployment",
+        "policy": "any"
+      },
+      {
+        "alias": "deployment pipeline",
+        "policy": "any"
+      },
+      {
+        "alias": "deployment pipelines",
+        "policy": "any"
+      },
+      {
+        "alias": "build pipeline",
+        "policy": "any"
+      },
+      {
+        "alias": "build pipelines",
+        "policy": "any"
+      },
+      {
+        "alias": "release pipeline",
+        "policy": "any"
+      },
+      {
+        "alias": "release pipelines",
+        "policy": "any"
+      },
+      {
+        "alias": "delivery pipeline",
+        "policy": "any"
+      },
+      {
+        "alias": "delivery pipelines",
+        "policy": "any"
+      }
+    ],
+    "kubernetes": [
+      {
+        "alias": "EKS",
+        "policy": "case"
+      },
+      {
+        "alias": "GKE",
+        "policy": "case"
+      },
+      {
+        "alias": "AKS",
+        "policy": "case"
+      }
+    ],
+    "javascript": [
+      {
+        "alias": "es6",
+        "policy": "any"
+      }
+    ],
+    "github actions": [
+      {
+        "alias": "GHA",
+        "policy": "context"
+      }
+    ]
+  },
+  "impliedSkills": [
+    {
+      "skill": "ci/cd",
+      "fromSkills": [
+        "jenkins",
+        "github actions"
+      ],
+      "withWords": [
+        "pipeline",
+        "pipelines",
+        "workflow",
+        "workflows"
+      ]
+    }
+  ]
+}

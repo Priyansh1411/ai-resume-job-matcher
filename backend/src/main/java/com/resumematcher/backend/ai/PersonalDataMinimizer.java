@@ -1,6 +1,8 @@
 package com.resumematcher.backend.ai;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -83,6 +85,33 @@ public class PersonalDataMinimizer {
 					result, NAME, "name", counts);
 		}
 		return new Minimized(result, Map.copyOf(counts));
+	}
+
+	/**
+	 * Minimises each line on its own (so nothing is matched across a line
+	 * break), replacing the document's leading name wherever it appears. The
+	 * result has exactly one entry per line of {@code text}.
+	 */
+	public List<String> minimizeLines(String text) {
+		if (text == null || text.isEmpty()) {
+			return List.of();
+		}
+		String name = leadingName(text);
+		Pattern namePattern = name == null ? null
+				: Pattern.compile("(?i)(?<![\\p{L}])" + Pattern.quote(name) + "(?![\\p{L}])");
+		List<String> lines = new ArrayList<>();
+		for (String line : text.split("\\R", -1)) {
+			Map<String, Integer> ignored = new LinkedHashMap<>();
+			String result = replace(LINK_PATTERN, line, LINK, "link", ignored);
+			result = replace(EMAIL_PATTERN, result, EMAIL, "email", ignored);
+			result = replacePhones(result, ignored);
+			result = replaceAttributes(result, ignored);
+			if (namePattern != null) {
+				result = replace(namePattern, result, NAME, "name", ignored);
+			}
+			lines.add(result);
+		}
+		return List.copyOf(lines);
 	}
 
 	/** The first non-empty line, if it reads like a 2-4 word personal name. */
