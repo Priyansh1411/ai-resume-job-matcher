@@ -46,7 +46,8 @@ final class LiveAnalysisEvaluator {
 
 	static final String TEST_DOUBLE = "TEST_DOUBLE";
 	static final String LIVE = "LIVE";
-	static final String PREPROCESSING = "personal-data-minimizer-v1+instruction-filter-v1+bounded-text-v1";
+	// Batch 4B ran with "personal-data-minimizer-v1+instruction-filter-v1+bounded-text-v1".
+	static final String PREPROCESSING = "personal-data-minimizer-v1+untrusted-text-v1+instruction-filter-v2+bounded-text-v1";
 
 	/** The provider call: production passes {@link OpenAiChatClient#complete(String, String, Map)}. */
 	interface Chat {

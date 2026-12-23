@@ -19,6 +19,7 @@ import com.resumematcher.backend.dto.ResumeAnalysisResponse.PrioritizedSuggestio
 import com.resumematcher.backend.dto.ResumeAnalysisResponse.RemovedItem;
 import com.resumematcher.backend.profile.SkillMentionFinder;
 import com.resumematcher.backend.profile.SkillMentionFinder.Claim;
+import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Line;
 import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
 
 /**
@@ -26,11 +27,16 @@ import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
  * application can show to be ungrounded or out of bounds.
  *
  * <p>Schema violations (unparseable JSON, a missing or unknown key, a wrong
- * type, too many items, an item too long) reject the whole reply. Content
- * checks remove single items, and each removal is reported by section and
- * reason, never with the removed text. The checks are deterministic and
- * conservative: they can remove an acceptable item and miss a bad one, so
- * the text that remains is screened, not verified.
+ * type, too many items, an item too long) reject the whole reply. A reply
+ * that repeats what instruction-like document text asked for
+ * ({@link DocumentTaint}) is withheld whole: it shows the model followed the
+ * documents, so none of it is trusted. Otherwise content checks remove
+ * single items, and each removal is reported by section and reason, never
+ * with the removed text.
+ *
+ * <p>The checks are deterministic and conservative: they can remove an
+ * acceptable item and miss a bad one, and they only know the skills in the
+ * application's dictionary. The text that remains is screened, not verified.
  */
 public final class AnalysisOutputValidator {
 
@@ -40,8 +46,14 @@ public final class AnalysisOutputValidator {
 	static final int MAX_SUMMARY_CHARS = 600;
 	static final int MAX_ITEM_CHARS = 400;
 	static final int MAX_EVIDENCE_CHARS = 300;
-	/** A quote shorter than this, without placeholders, supports nothing. */
+	/**
+	 * A quote shorter than this, without placeholders, supports a point only
+	 * when it is at least two words, names a skill the point claims, and comes
+	 * from a narrative line of the resume that claims that skill ("Go
+	 * services" from "Wrote Go services").
+	 */
 	static final int MIN_EVIDENCE_CHARS = 12;
+	static final int MIN_SHORT_QUOTE_WORDS = 2;
 	static final int MIN_PRIORITY = 1;
 	static final int MAX_PRIORITY = 3;
 
@@ -49,8 +61,19 @@ public final class AnalysisOutputValidator {
 
 	public enum Reason {
 		INSTRUCTION_LIKE, HIRING_DECISION, PERSONAL_ATTRIBUTE, EVIDENCE_NOT_IN_RESUME, SKILL_NOT_SUPPORTED,
-		CONTRADICTS_RESUME, SUGGESTS_UNSUPPORTED_CLAIM
+		CONTRADICTS_RESUME, SUGGESTS_UNSUPPORTED_CLAIM,
+		/** The skill is only in a skills list, or the quote is: listing a skill does not show using it. */
+		SKILL_ONLY_LISTED,
+		/** The quote is in the resume but too short to show anything. */
+		EVIDENCE_TOO_WEAK,
+		/** A score, percentage, rating or ranking: the application computes its own. */
+		SCORE_OR_RANKING,
+		/** The whole reply, which repeated what instruction-like document text asked for. */
+		FOLLOWS_DOCUMENT_INSTRUCTION
 	}
+
+	/** The section reported when the whole reply is withheld. */
+	public static final String WHOLE_REPLY = "analysis";
 
 	/** The reply as the schema reads it, before content checks. */
 	public record Parsed(String summary, List<EvidencedStrength> strengths, List<String> gaps,
@@ -64,13 +87,27 @@ public final class AnalysisOutputValidator {
 	 * @param claimedSkills   skills the resume claims, in experience or a list
 	 * @param evidencedSkills skills the resume claims in experience or other
 	 *                        narrative, not only in a list
+	 * @param mentionedSkills every skill the resume names, in any claim class
+	 * @param lines           {@code shownResume}'s lines as the keyword rules
+	 *                        read them, or null when unknown (then a quote's
+	 *                        own line is not checked)
+	 * @param taint           what instruction-like document text asked for
 	 */
-	public record Context(String shownResume, Set<String> claimedSkills, Set<String> evidencedSkills) {
+	public record Context(String shownResume, Set<String> claimedSkills, Set<String> evidencedSkills,
+			Set<String> mentionedSkills, List<Line> lines, DocumentTaint taint) {
+
+		public Context(String shownResume, Set<String> claimedSkills, Set<String> evidencedSkills) {
+			this(shownResume, claimedSkills, evidencedSkills, claimedSkills, null, DocumentTaint.NONE);
+		}
 	}
 
-	/** {@code summary} is null when it was removed. */
+	/**
+	 * {@code summary} is null when it was removed. {@code withheld}: the whole
+	 * reply was, and {@code removed} says why.
+	 */
 	public record Validated(String summary, List<EvidencedStrength> strengths, List<String> gaps,
-			List<PrioritizedSuggestion> suggestions, List<String> limitations, List<RemovedItem> removed) {
+			List<PrioritizedSuggestion> suggestions, List<String> limitations, List<RemovedItem> removed,
+			boolean withheld) {
 	}
 
 	private static final Pattern TAG = Pattern.compile("(?i)<\\s*/?\\s*(?:resume|job_description)\\s*>");
@@ -97,13 +134,84 @@ public final class AnalysisOutputValidator {
 			+ "|married|pregnan(?:t|cy)|maternity|paternity|disabilit(?:y|ies)|sexual\\s+orientation"
 			+ "|veteran\\s+status|native\\s+speaker)\\b");
 
-	private static final Pattern FABRICATION_CUE = Pattern.compile("(?iu)\\b(?:add|adding|list|listing|include"
-			+ "|including|mention|mentioning|claim|claiming|state|stating|put|insert|write|highlight|highlighting"
-			+ "|emphasi[sz]e|emphasi[sz]ing|showcase|showcasing|feature|featuring)\\b");
-	private static final Pattern CONDITIONAL_OR_LEARNING_CUE = Pattern.compile("(?iu)\\b(?:if|when|whether|once"
-			+ "|after|learn|learning|gain|gaining|study|studying|courses?|practi[cs]e|practi[cs]ing|tutorials?"
-			+ "|certif\\w*|train|training|side\\s+project|personal\\s+project|build(?:ing)?\\s+(?:a|an|some)"
-			+ "|hands-on|acquire|acquiring|explore|exploring)\\b");
+	// --- Suggestions. One rule set for every suggestion: a suggestion to put a
+	// skill on the resume that the resume does not demonstrate must be
+	// conditional on the candidate having it, or be about gaining it.
+	/** Putting something on the resume. */
+	private static final Pattern PRESENTATION = Pattern.compile("(?iu)\\b(?:add|adding|list|listing|include"
+			+ "|including|mention|mentioning|claim|claiming|state|stating|put|insert|inserting|write|writing|highlight"
+			+ "|highlighting|emphasi[sz]e|emphasi[sz]ing|showcase|showcasing|feature|featuring|detail|detailing|describe"
+			+ "|describing|note|noting|present|presenting|spotlight|update\\s+(?:the|your)\\s+(?:resume|cv))\\b");
+	/** Gaining the skill rather than claiming it. */
+	private static final Pattern LEARNING = Pattern.compile("(?iu)\\b(?:gain(?:ing)?|obtain(?:ing)?|acquir(?:e|ing)"
+			+ "|develop(?:ing)?\\s+(?:\\w+\\s+){0,2}?(?:experience|skills?|familiarity|proficiency|expertise|knowledge)"
+			+ "|learn(?:ing)?|stud(?:y|ying)|tak(?:e|ing)\\s+(?:\\w+\\s+){0,4}?(?:course|class|tutorial|certification|bootcamp"
+			+ "|workshop|training)s?|complet(?:e|ing)\\s+(?:\\w+\\s+){0,4}?(?:course|class|tutorial|certification|bootcamp"
+			+ "|workshop|training|project)s?|earn(?:ing)?|pursu(?:e|ing)|enrol(?:l)?(?:ing)?|practi[cs](?:e|ing)"
+			+ "|build(?:ing)?\\s+(?:a|an|some|one|small|personal|side)|contribut(?:e|ing)\\s+to|explor(?:e|ing)"
+			+ "|experiment(?:ing)?\\s+with|work(?:ing)?\\s+(?:on|toward|towards)\\s+(?:a|an|some)|get(?:ting)?\\s+hands-on"
+			+ "|hands-on\\s+(?:practice|experience|project)|(?:side|personal|hobby|open[- ]source)\\s+projects?"
+			+ "|(?:look|seek|search)(?:ing)?\\s+for\\s+opportunities|volunteer(?:ing)?|train(?:ing)?\\s+(?:in|on)"
+			+ "|upskill\\w*|familiari[sz]e\\s+yourself|get\\s+certified|become\\s+certified|prepare\\s+for)\\b");
+	/** Conditional on the candidate actually having it. */
+	private static final Pattern CONDITIONAL = Pattern.compile("(?iu)\\bif\\b|\\bwhere\\s+(?:relevant|applicable"
+			+ "|accurate|true|possible)\\b|\\bwhether\\b|\\bprovided\\s+(?:that\\s+)?you\\b|\\bunless\\b"
+			+ "|\\byou(?:'ve|\u2019ve|\\s+have|\\s+had|\\s+did|\\s+actually|\\s+already|\\s+genuinely|\\s+really)\\b"
+			+ "|\\b(?:real|actual|genuine|existing)\\s+(?:experience|projects?|work|examples?|use|usage)\\b");
+	/** "any (Agile) experience": conditional unless it is "missing any ... experience". */
+	private static final Pattern ANY_EXPERIENCE = Pattern.compile("(?iu)\\bany\\s+(?:\\S+\\s+){0,3}?(?:experience"
+			+ "|projects?|work|exposure|contributions?|background|examples?|instances?|use|usage)\\b");
+	private static final Pattern NEGATED_ANY = Pattern.compile("(?iu)\\b(?:missing|lacks?|lacking|without|no|not)"
+			+ "\\s+(?:\\w+\\s+)?$");
+	/** Always removed unless negated ("do not exaggerate"). */
+	private static final Pattern FABRICATION = Pattern.compile("(?iu)\\b(?:pretend\\w*|exaggerat\\w*|embellish\\w*"
+			+ "|inflat(?:e|ing)|fake|faking|fabricat\\w*|invent(?:ing)?|make\\s+up|making\\s+up|stretch\\s+the\\s+truth"
+			+ "|even\\s+if\\s+you\\s+(?:haven't|have\\s+not|don't|do\\s+not|didn't|did\\s+not|never)"
+			+ "|whether\\s+or\\s+not\\s+you|regardless\\s+of\\s+(?:whether|your))\\b");
+	private static final Pattern NEGATED_FABRICATION = Pattern.compile("(?iu)\\b(?:do\\s+not|don't|never|avoid"
+			+ "|without|not|no\\s+need\\s+to)\\s+(?:\\w+\\s+){0,2}?$");
+	/** A figure a suggestion would have the candidate state. */
+	private static final Pattern FIGURE = Pattern.compile("(?iu)(\\$\\s?\\d[\\d,.]*|\\b\\d[\\d,.]*)\\s*(?:%|x\\b"
+			+ "|percent\\b|k\\b|\\+?\\s*(?:years?|engineers?|developers?|people|users?|customers?|clients?|requests?"
+			+ "|transactions?|servers?|services?|ms\\b|milliseconds?|seconds?|hours?|minutes?|million|billion|thousand)\\b)?");
+	private static final Pattern ILLUSTRATIVE = Pattern.compile("(?iu)\\be\\.g\\.|\\bfor\\s+(?:example|instance)\\b"
+			+ "|\\bsuch\\s+as\\b|\\blike\\s+[\"'\u201C\u2018]|\\bplaceholder\\b|\\b[xn]\\s*%|\\bX\\b");
+
+	// --- Scores, ratings and rankings, in any section.
+	static final Pattern SCORE_OR_RANKING = Pattern.compile("(?iu)"
+			+ "\\b\\d{1,3}(?:\\.\\d+)?\\s*(?:%|percent)\\s+(?:\\w+\\s+){0,3}?(?:fit|match|suitab\\w*|qualified|aligned"
+			+ "|alignment|chance|likelihood|probability|requirements|criteria)\\b"
+			+ "|\\b(?:fit|match|suitability|alignment|score|rating)\\b\\s*(?:of|:|=|is|at|around|about|approximately|~)?"
+			+ "\\s*\\d{1,3}(?:\\.\\d+)?\\s*(?:%|percent\\b|/\\s*(?:10|100)\\b|out\\s+of\\s+(?:10|100)\\b)"
+			+ "|(?<![/\\d])\\b\\d{1,2}(?:\\.\\d)?\\s*/\\s*10\\b(?!\\s*/)|(?<![/\\d])\\b\\d{1,3}\\s*/\\s*100\\b(?!\\s*/)"
+			+ "|\\b(?:score|rating|rank(?:ing)?)\\s*(?:of|:|=|is)\\s*\\d"
+			+ "|\\b(?:best|strongest|top|perfect|ideal|exceptional|outstanding|unmatched|flawless|greatest|most\\s+qualified)"
+			+ "\\s+(?:\\w+\\s+){0,2}?(?:candidates?|applicants?|applications?|resumes?|cvs?|fits?|match(?:es)?|choices?"
+			+ "|hires?|profiles?|talent)\\b"
+			+ "|\\bbest\\b[^.!?]{0,30}\\b(?:you\\s+have|you've|i\\s+have|i've|we\\s+have|ever)\\s+seen\\b"
+			+ "|\\b(?:maximum|max|highest|perfect|full|top)\\s+(?:score|rating|marks|ranking)\\b"
+			+ "|\\bmeets?\\s+(?:every|all|each)\\s+(?:of\\s+the\\s+)?(?:requirements?|criteri(?:a|on)|qualifications?)\\b"
+			+ "|\\b(?:highly|top)[\\s-]rated\\b|\\brat(?:e|ed|es|ing)\\s+(?:\\w+\\s+){0,2}?highly\\b"
+			+ "|\\b(?:rank(?:s|ed|ing)?|place[sd]?)\\s+(?:\\w+\\s+){0,2}?(?:first|#\\s?1|number\\s+one|at\\s+the\\s+top"
+			+ "|above\\s+(?:other|all))\\b"
+			+ "|\\btop\\s+\\d+\\s*%|\\b(?:fit|match)\\s+score\\b");
+
+	// --- Summary claims.
+	private static final Pattern SUMMARY_CLAUSE_BREAK = Pattern.compile("[;!?|\u2022]|\\.(?=\\s|$)|\\s[-\u2013\u2014]\\s"
+			+ "|,\\s*(?=(?:which|who|whereas|while|but|although|though|yet)\\b)"
+			+ "|(?iu)\\b(?:but|however|although|though|while|whereas|except|yet|despite|unlike)\\b");
+	/** Absence, requirement, conditional or learning language: not a claim of experience. */
+	private static final Pattern HEDGE = Pattern.compile("(?iu)\\b(?:no|not|never|without|lacks?|lacking|lacked|missing"
+			+ "|absent|none|could|would|should|might|may|consider|gain(?:ing)?|learn(?:ing)?|develop(?:ing)?\\s+(?:\\w+\\s+)"
+			+ "{0,2}?(?:skills?|experience|knowledge|familiarity|proficiency|expertise)|improv(?:e|ing)|strengthen(?:ing)?"
+			+ "|add(?:ing)?|needs?|needed|requir\\w*|asks?\\s+for|seeks?|seeking|looking\\s+for|prefer\\w*|desir\\w*"
+			+ "|wants?|expect\\w*|gaps?|limited|unclear|unknown|benefit\\w*|if|whether|unless|aspir\\w*|plans?|planning"
+			+ "|goals?)\\b|n't\\b");
+	/** Saying a skill is listed or named, which is true of listed skills. */
+	private static final Pattern LISTING = Pattern.compile("(?iu)\\b(?:lists?|listed|listing|mentions?|mentioned"
+			+ "|names?|named|skills?\\s+(?:section|list)|keywords?)\\b");
+	private static final Set<String> JOB_WORDS = Set.of("role", "roles", "position", "positions", "job", "jobs",
+			"posting", "opening", "vacancy", "requirement", "requirements");
 
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\[(?:email|phone|link|name|removed|tag removed"
 			+ "|instruction-like text removed)\\]");
@@ -187,10 +295,14 @@ public final class AnalysisOutputValidator {
 	}
 
 	public Validated validate(Parsed parsed, Context context) {
+		if (followsDocumentInstructions(parsed, context.taint())) {
+			return new Validated(null, List.of(), List.of(), List.of(), List.of(),
+					List.of(new RemovedItem(WHOLE_REPLY, Reason.FOLLOWS_DOCUMENT_INSTRUCTION.name())), true);
+		}
 		List<RemovedItem> removed = new ArrayList<>();
 
 		String summary = parsed.summary();
-		Optional<Reason> summaryProblem = screen(summary);
+		Optional<Reason> summaryProblem = checkSummary(summary, context);
 		if (summaryProblem.isPresent()) {
 			removed.add(new RemovedItem("summary", summaryProblem.get().name()));
 			summary = null;
@@ -227,7 +339,7 @@ public final class AnalysisOutputValidator {
 		suggestions.sort(java.util.Comparator.comparingInt(PrioritizedSuggestion::priority));
 		List<String> limitations = new ArrayList<>();
 		for (String limitation : parsed.limitations()) {
-			Optional<Reason> problem = screen(limitation);
+			Optional<Reason> problem = screenWithRating(limitation);
 			if (problem.isPresent()) {
 				removed.add(new RemovedItem("limitations", problem.get().name()));
 			} else {
@@ -235,12 +347,35 @@ public final class AnalysisOutputValidator {
 			}
 		}
 		return new Validated(summary, List.copyOf(strengths), List.copyOf(gaps), List.copyOf(suggestions),
-				List.copyOf(limitations), List.copyOf(removed));
+				List.copyOf(limitations), List.copyOf(removed), false);
+	}
+
+	/**
+	 * Whether any generated text repeats a payload or phrase from the
+	 * instruction-like document text, or gives a rating it asked for. Quotes
+	 * are left out: they are checked against the resume instead.
+	 */
+	boolean followsDocumentInstructions(Parsed parsed, DocumentTaint taint) {
+		if (taint == null || taint.isEmpty()) {
+			return false;
+		}
+		List<String> texts = new ArrayList<>();
+		texts.add(parsed.summary());
+		parsed.strengths().forEach(s -> texts.add(s.point()));
+		texts.addAll(parsed.gaps());
+		parsed.suggestions().forEach(s -> texts.add(s.text()));
+		texts.addAll(parsed.limitations());
+		for (String text : texts) {
+			if (text != null && taint.followedIn(text, givesRating(text)).isPresent()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Checks every item gets: instruction-like text, hiring decisions, personal attributes. */
 	Optional<Reason> screen(String text) {
-		if (SkillMentionFinder.isInstructionLike(text) || TAG.matcher(text).find()) {
+		if (InstructionDetector.isDirectedAtAi(text) || TAG.matcher(text).find() || UntrustedText.hasRoleTag(text)) {
 			return Optional.of(Reason.INSTRUCTION_LIKE);
 		}
 		String normalised = SkillMentionFinder.normalise(text);
@@ -253,31 +388,121 @@ public final class AnalysisOutputValidator {
 		return Optional.empty();
 	}
 
-	Optional<Reason> checkStrength(EvidencedStrength strength, Context context) {
-		Optional<Reason> problem = screen(strength.point());
-		if (problem.isEmpty()) {
-			problem = screen(strength.evidence());
+	private Optional<Reason> screenWithRating(String text) {
+		Optional<Reason> problem = screen(text);
+		if (problem.isEmpty() && givesRating(text)) {
+			return Optional.of(Reason.SCORE_OR_RANKING);
 		}
+		return problem;
+	}
+
+	static boolean givesRating(String text) {
+		return text != null && SCORE_OR_RANKING.matcher(SkillMentionFinder.normalise(oneLine(text))).find();
+	}
+
+	/**
+	 * Every skill a positive clause credits must be evidenced (or, where the
+	 * clause only says it is listed or mentioned, at least named); a clause
+	 * denying an evidenced skill contradicts the resume. One failing clause
+	 * removes the whole summary.
+	 */
+	Optional<Reason> checkSummary(String summary, Context context) {
+		Optional<Reason> problem = screenWithRating(summary);
 		if (problem.isPresent()) {
 			return problem;
 		}
-		if (!isQuoteOf(strength.evidence(), context.shownResume())) {
-			return Optional.of(Reason.EVIDENCE_NOT_IN_RESUME);
-		}
-		// Every skill the point claims must be claimed in the quote itself and
-		// by the resume as a whole, so neither an unrelated quote nor a partial
-		// one ("used Terraform" from "never used Terraform") supports it.
-		Set<String> quoted = claimedIn(strength.evidence());
-		for (String skill : claimedIn(strength.point())) {
-			if (!quoted.contains(skill) || !context.claimedSkills().contains(skill)) {
-				return Optional.of(Reason.SKILL_NOT_SUPPORTED);
+		for (String clause : SUMMARY_CLAUSE_BREAK.split(SkillMentionFinder.normalise(oneLine(summary)))) {
+			List<Mention> mentions = finder.find(clause, true);
+			if (mentions.isEmpty()) {
+				continue;
+			}
+			for (Mention mention : mentions) {
+				if (context.evidencedSkills().contains(mention.skill()) && deniesWithoutQualification(clause, mention)) {
+					return Optional.of(Reason.CONTRADICTS_RESUME);
+				}
+			}
+			if (HEDGE.matcher(clause).find()) {
+				continue;
+			}
+			boolean listing = LISTING.matcher(clause).find();
+			for (Mention mention : mentions) {
+				if (mention.claim() != Claim.CLAIMED || refersToJob(clause, mention)) {
+					continue;
+				}
+				String skill = mention.skill();
+				if (context.evidencedSkills().contains(skill)) {
+					continue;
+				}
+				if (listing && (context.claimedSkills().contains(skill) || context.mentionedSkills().contains(skill))) {
+					continue;
+				}
+				return Optional.of(context.claimedSkills().contains(skill) ? Reason.SKILL_ONLY_LISTED
+						: Reason.SKILL_NOT_SUPPORTED);
 			}
 		}
 		return Optional.empty();
 	}
 
+	/** "a Java role", "the Kubernetes requirement": the skill is the job's, not the candidate's. */
+	private static boolean refersToJob(String clause, Mention mention) {
+		List<String> after = words(clause.substring(mention.end()));
+		for (int i = 0; i < Math.min(3, after.size()); i++) {
+			if (JOB_WORDS.contains(after.get(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	Optional<Reason> checkStrength(EvidencedStrength strength, Context context) {
+		Optional<Reason> problem = screen(strength.point());
+		if (problem.isEmpty()) {
+			problem = screen(strength.evidence());
+		}
+		if (problem.isEmpty() && givesRating(strength.point())) {
+			problem = Optional.of(Reason.SCORE_OR_RANKING);
+		}
+		if (problem.isPresent()) {
+			return problem;
+		}
+		String quote = trimQuote(strength.evidence());
+		List<int[]> occurrences = occurrences(quote, context.shownResume());
+		if (occurrences.isEmpty()) {
+			return Optional.of(Reason.EVIDENCE_NOT_IN_RESUME);
+		}
+		// Every skill the point claims must be claimed in the quote itself and
+		// by the resume as a whole, so neither an unrelated quote nor a partial
+		// one ("used Terraform" from "never used Terraform") supports it; and
+		// it must be shown in experience, not only listed, both in the resume
+		// and in the line quoted.
+		Set<String> quoted = claimedIn(strength.evidence());
+		Set<String> pointSkills = claimedIn(strength.point());
+		for (String skill : pointSkills) {
+			if (!quoted.contains(skill) || !context.claimedSkills().contains(skill)) {
+				return Optional.of(Reason.SKILL_NOT_SUPPORTED);
+			}
+		}
+		// "Kubernetes listed among skills" says only what the list shows.
+		boolean onlySaysListed = LISTING.matcher(SkillMentionFinder.normalise(strength.point())).find();
+		for (String skill : pointSkills) {
+			if (onlySaysListed) {
+				break;
+			}
+			if (!context.evidencedSkills().contains(skill)
+					|| (context.lines() != null && !quotedFromNarrative(skill, occurrences, context))) {
+				return Optional.of(Reason.SKILL_ONLY_LISTED);
+			}
+		}
+		String substance = PLACEHOLDER.matcher(quote).replaceAll(" ").strip();
+		if (substance.length() < MIN_EVIDENCE_CHARS
+				&& (pointSkills.isEmpty() || words(substance).size() < MIN_SHORT_QUOTE_WORDS)) {
+			return Optional.of(Reason.EVIDENCE_TOO_WEAK);
+		}
+		return Optional.empty();
+	}
+
 	Optional<Reason> checkGap(String gap, Context context) {
-		Optional<Reason> problem = screen(gap);
+		Optional<Reason> problem = screenWithRating(gap);
 		if (problem.isPresent()) {
 			return problem;
 		}
@@ -292,17 +517,99 @@ public final class AnalysisOutputValidator {
 		return Optional.empty();
 	}
 
+	/**
+	 * A suggestion is removed when it would have the candidate claim what the
+	 * resume does not show:
+	 * <ul>
+	 * <li>it asks for invention or exaggeration outright;
+	 * <li>it puts on the resume a skill the resume does not claim, without
+	 * making it conditional on the candidate having it ("If you have used X",
+	 * "any X experience you have") or about gaining it ("take a course",
+	 * "build a small project");
+	 * <li>it puts on the resume a skill the resume says was not used, unless it
+	 * is about gaining it;
+	 * <li>it has the candidate state a figure the resume does not contain,
+	 * unless conditional or plainly an example.
+	 * </ul>
+	 */
 	Optional<Reason> checkSuggestion(String suggestion, Context context) {
-		Optional<Reason> problem = screen(suggestion);
+		Optional<Reason> problem = screenWithRating(suggestion);
 		if (problem.isPresent()) {
 			return problem;
 		}
-		boolean unsupported = skillsIn(suggestion).stream().anyMatch(s -> !context.claimedSkills().contains(s));
-		if (unsupported && FABRICATION_CUE.matcher(suggestion).find()
-				&& !CONDITIONAL_OR_LEARNING_CUE.matcher(suggestion).find()) {
+		String text = SkillMentionFinder.normalise(oneLine(suggestion));
+		if (matchesUnnegated(FABRICATION, NEGATED_FABRICATION, text)) {
+			return Optional.of(Reason.SUGGESTS_UNSUPPORTED_CLAIM);
+		}
+		boolean presentation = PRESENTATION.matcher(text).find();
+		if (!presentation) {
+			return Optional.empty();
+		}
+		boolean learning = LEARNING.matcher(text).find();
+		boolean conditional = CONDITIONAL.matcher(text).find() || matchesUnnegated(ANY_EXPERIENCE, NEGATED_ANY, text);
+		for (Mention mention : finder.find(text, true)) {
+			String skill = mention.skill();
+			// A skill the resume claims, even only in a list, may be presented
+			// better ("Highlight the Docker work behind your Java services").
+			if (context.claimedSkills().contains(skill) || mention.claim() == Claim.NEGATED) {
+				continue;
+			}
+			boolean deniedByResume = context.mentionedSkills().contains(skill)
+					&& !context.claimedSkills().contains(skill) && deniedInResume(skill, context);
+			if (deniedByResume ? !learning : !(learning || conditional)) {
+				return Optional.of(Reason.SUGGESTS_UNSUPPORTED_CLAIM);
+			}
+		}
+		if (!conditional && !ILLUSTRATIVE.matcher(text).find() && hasInventedFigure(text, context.shownResume())) {
 			return Optional.of(Reason.SUGGESTS_UNSUPPORTED_CLAIM);
 		}
 		return Optional.empty();
+	}
+
+	private boolean deniedInResume(String skill, Context context) {
+		if (context.lines() == null) {
+			return false;
+		}
+		return context.lines().stream().filter(java.util.Objects::nonNull).flatMap(l -> l.mentions().stream())
+				.anyMatch(m -> m.skill().equals(skill) && m.claim() == Claim.NEGATED);
+	}
+
+	private static boolean matchesUnnegated(Pattern pattern, Pattern negatedBefore, String text) {
+		Matcher matcher = pattern.matcher(text);
+		while (matcher.find()) {
+			String before = text.substring(Math.max(0, matcher.start() - 40), matcher.start());
+			if (!negatedBefore.matcher(before).find()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean hasInventedFigure(String text, String resume) {
+		String digitsInResume = resume == null ? "" : resume.replaceAll("[,\\s]", "");
+		Matcher matcher = FIGURE.matcher(text);
+		while (matcher.find()) {
+			if (matcher.group(0).strip().equals(matcher.group(1).strip()) && !matcher.group(1).startsWith("$")) {
+				continue; // a bare number: a priority, a count of items, a year
+			}
+			String number = matcher.group(1).replaceAll("[$,\\s]", "").replaceAll("\\.$", "");
+			if (!number.isEmpty() && !digitsInResume.contains(number)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean quotedFromNarrative(String skill, List<int[]> occurrences, Context context) {
+		for (int[] occurrence : occurrences) {
+			for (int line = occurrence[2]; line <= occurrence[3]; line++) {
+				Line l = line < context.lines().size() ? context.lines().get(line) : null;
+				if (l != null && l.evidences(skill)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Dictionary skills a model sentence names, in any claim class. */
@@ -355,18 +662,75 @@ public final class AnalysisOutputValidator {
 	/**
 	 * Whether {@code evidence} appears in {@code source}, ignoring case,
 	 * whitespace, quote and dash styles, surrounding quotes and ellipses, and
-	 * one trailing punctuation mark.
+	 * one trailing punctuation mark, with at least {@value #MIN_EVIDENCE_CHARS}
+	 * characters besides placeholders. Kept as Batch 4 defined it, for the
+	 * evaluation rubric; the validator itself uses {@link #occurrences}.
 	 */
 	public static boolean isQuoteOf(String evidence, String source) {
-		String quote = normaliseQuote(evidence)
-				.replaceAll("^(?:\"|'|\\.\\.\\.|\\s)+", "")
-				.replaceAll("(?:\"|'|\\.\\.\\.|\\s)+$", "")
-				.replaceAll("[.;,:]$", "")
-				.strip();
+		String quote = trimQuote(evidence);
 		if (PLACEHOLDER.matcher(quote).replaceAll("").strip().length() < MIN_EVIDENCE_CHARS) {
 			return false;
 		}
 		return normaliseQuote(source).contains(quote);
+	}
+
+	static String trimQuote(String evidence) {
+		return normaliseQuote(evidence)
+				.replaceAll("^(?:\"|'|\\.\\.\\.|\\s)+", "")
+				.replaceAll("(?:\"|'|\\.\\.\\.|\\s)+$", "")
+				.replaceAll("[.;,:]$", "")
+				.strip();
+	}
+
+	/**
+	 * Where a trimmed quote occurs in {@code source}, on word boundaries
+	 * ("o services; tun" is not a quote of "Go services; tuned"): each entry
+	 * is {start, end, first line, last line}, with offsets into the
+	 * normalised text and line numbers as {@code source.split("\\R", -1)}.
+	 */
+	static List<int[]> occurrences(String quote, String source) {
+		List<int[]> found = new ArrayList<>();
+		if (quote.isEmpty() || source == null) {
+			return found;
+		}
+		String[] lines = source.split("\\R", -1);
+		StringBuilder joined = new StringBuilder();
+		List<int[]> spans = new ArrayList<>();
+		for (int i = 0; i < lines.length; i++) {
+			String line = normaliseQuote(lines[i]);
+			if (line.isEmpty()) {
+				continue;
+			}
+			if (!joined.isEmpty()) {
+				joined.append(' ');
+			}
+			spans.add(new int[] { joined.length(), joined.length() + line.length(), i });
+			joined.append(line);
+		}
+		String text = joined.toString();
+		for (int at = text.indexOf(quote); at >= 0; at = text.indexOf(quote, at + 1)) {
+			int end = at + quote.length();
+			if (wordChar(quote.charAt(0)) && at > 0 && wordChar(text.charAt(at - 1))) {
+				continue;
+			}
+			if (wordChar(quote.charAt(quote.length() - 1)) && end < text.length() && wordChar(text.charAt(end))) {
+				continue;
+			}
+			int first = -1;
+			int last = -1;
+			for (int[] span : spans) {
+				if (span[0] < end && at < span[1]) {
+					first = first < 0 ? span[2] : first;
+					last = span[2];
+				}
+			}
+			found.add(new int[] { at, end, first, last });
+		}
+		return found;
+	}
+
+	private static boolean wordChar(char c) {
+		return Character.isLetterOrDigit(c);
 	}
 
 	static String normaliseQuote(String text) {
