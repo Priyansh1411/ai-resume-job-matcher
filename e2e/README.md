@@ -65,7 +65,7 @@ console and network panel:
 9. A 5000-character job description enables Analyze Match; 5001, or 99 characters padded with spaces, does not.
 10. No Content Security Policy violations appear in the console.
 11. A deep link (`/some/deep/link`) serves the app.
-12. Log Out clears every result, the stored token and the external-AI opt-in, and the old token gets 401 from the API.
+12. Log Out clears every result, the selected file, the job description, the stored token and the external-AI opt-in, and the old token gets 401 from the API. A different account registered next in the same tab sees no file and an empty job description, and Analyze Match is disabled.
 13. The privacy notice shows logged out and logged in; My Resumes only when logged in, with its empty state for a new account.
 14. After Analyze Match, My Resumes lists the upload with its local upload time; its Delete buttons are disabled while an analysis runs.
 15. Delete asks for confirmation; Cancel sends nothing; a double click on "Yes, Delete" sends one DELETE and clears on-screen results for that resume.
@@ -76,4 +76,6 @@ console and network panel:
 20. Mock `ok`: the analysis shows the summary, strengths quoted "From your resume", the missing requirements labelled "keyword rules, not AI", prioritised suggestions, the limitations, and "1 item from the AI was removed because it quoted text that is not in your resume"; the invented quote never appears.
 21. Mock `ungrounded`: no summary or strengths are shown, the removal note names the hiring decision, and "should be hired" never appears.
 22. Mock `http500`: Generate AI Analysis turns into Retry AI Analysis; after switching the mock to `ok`, the retry shows the analysis.
-23. The same panels at 375 px wide (mobile) without horizontal scrolling; keyboard only (Tab, Space, Enter) reaches the consent box, Analyze Match and the analysis button in order.
+23. The same panels at 375 px wide (mobile) without horizontal scrolling; keyboard only (Tab, Space, Enter) reaches Analyze Match, the external-AI opt-in and Generate AI Analysis in that order, with a visible focus outline, and Space and Enter operate them.
+24. Mock `slow`: Log Out while an analysis is in flight; the late reply is never shown, and nothing of the session stays on screen.
+25. Delete the matched resume from another tab (or with the API), then Generate AI Analysis: "This resume no longer exists…", no resume id shown, no retry offered, My Resumes reloads without it; Analyze Match again clears this.

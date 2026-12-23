@@ -117,6 +117,14 @@ export function describeRemovals(removed: RemovedItem[] | undefined): string | n
   } ${reasons.join('; ')}.`
 }
 
+/**
+ * What an empty AI section says. A section emptied by the server's checks
+ * must not read as if the AI found nothing.
+ */
+export function emptySectionMessage(section: string, removed: RemovedItem[] | undefined, none: string): string {
+  return removed?.some((item) => item.section === section) ? 'None left after the checks described above' : none
+}
+
 export function describeMissingReason(reason: string | null): string {
   switch (reason) {
     case 'NEGATED':

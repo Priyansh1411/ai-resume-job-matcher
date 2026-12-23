@@ -4,6 +4,7 @@ import {
   describeMissingReason,
   describePriority,
   describeRemovals,
+  emptySectionMessage,
   isResumeAnalysisResult,
   strengthsToShow,
   suggestionsToShow,
@@ -75,4 +76,11 @@ test('says what was removed and why, without the removed text', () => {
   )
   assert.match(describeMissingReason('NEGATED'), /not used/)
   assert.equal(describeMissingReason(null), 'not matched')
+})
+
+test('an emptied section says the checks emptied it, not that the AI found nothing', () => {
+  const removed = [{ section: 'gaps', reason: 'CONTRADICTS_RESUME' }]
+  assert.equal(emptySectionMessage('gaps', removed, 'No gaps identified'), 'None left after the checks described above')
+  assert.equal(emptySectionMessage('suggestions', removed, 'No suggestions available'), 'No suggestions available')
+  assert.equal(emptySectionMessage('gaps', undefined, 'No gaps identified'), 'No gaps identified')
 })

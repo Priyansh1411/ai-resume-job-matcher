@@ -3,6 +3,7 @@ import {
   describeMissingReason,
   describePriority,
   describeRemovals,
+  emptySectionMessage,
   strengthsToShow,
   suggestionsToShow,
 } from './analysisView'
@@ -127,13 +128,18 @@ function AiAnalysisPanel({ status, result, errorMessage, stale = false }: AiAnal
 
         <div className="match-skill-section">
           <h3 className="match-skill-section__title">Gaps (AI)</h3>
-          <AnalysisList items={result.gaps} emptyMessage="No gaps identified" />
+          <AnalysisList
+            items={result.gaps}
+            emptyMessage={emptySectionMessage('gaps', result.removedItems, 'No gaps identified')}
+          />
         </div>
 
         <div className="match-skill-section">
           <h3 className="match-skill-section__title">Suggestions (AI)</h3>
           {suggestions.length === 0 ? (
-            <span className="dropzone__hint">No suggestions available</span>
+            <span className="dropzone__hint">
+              {emptySectionMessage('suggestions', result.removedItems, 'No suggestions available')}
+            </span>
           ) : (
             <ol className="analysis-list">
               {suggestions.map((suggestion) => {
