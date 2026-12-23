@@ -213,12 +213,15 @@ goes through chat, the repository or a log.
 
 3. **Verify the official prices and model availability** on the provider's
    pricing and model pages that day. Write them into a non-secret properties
-   file:
+   file outside the repository, for example
+   `~/.config/rjm-live/live.properties`. Use absolute paths: `~` and
+   `${...}` are not expanded. Never put the key itself in this file; the
+   harness refuses a file containing a `*.api.key` entry.
 
    ```properties
    ai.live-evaluation=true
    ai.budget.enabled=true
-   ai.budget.ledger-path=${user.home}/.config/rjm-live/ledger.json
+   ai.budget.ledger-path=/ABSOLUTE/HOME/.config/rjm-live/ledger.json
    ai.budget.max-embedding-requests=100
    ai.budget.max-embedding-input-tokens=50000
    ai.budget.max-chat-requests=30
@@ -231,16 +234,53 @@ goes through chat, the repository or a log.
    ai.budget.price.text-embedding-3-small.input-usd-per-million=<verified>
    ai.budget.price.gpt-4o-mini.input-usd-per-million=<verified>
    ai.budget.price.gpt-4o-mini.output-usd-per-million=<verified>
+   ai.live.key-file=/ABSOLUTE/HOME/.config/rjm-live/provider-key
+   ai.live.cache-dir=/ABSOLUTE/HOME/.config/rjm-live/embedding-cache
+   ai.live.embedding-batch-size=16
+   ai.provider.max-attempts=1
+   embedding.api.base-url=https://api.openai.com/v1
+   embedding.api.model=text-embedding-3-small
    embedding.api.dimensions=1536
+   embedding.api.max-input-tokens=4000
    chat.api.max-input-tokens=6000
    ```
 
 4. **Tell the person running the evaluation, in chat:**
-   - the key file's path (never its contents);
+   - the properties file's path, and the key file's path (never its
+     contents);
    - that the provider-side safeguards from step 1 are in place;
    - the date the prices were checked.
 
-5. **Only then may a live run start.** It reads the key from that file,
-   never prints it, sends only synthetic documents, and stops as soon as the
-   guard refuses.
+5. **Only then may a live run start.** The embedding evaluation is a test
+   class whose name keeps it out of every ordinary run, CI included:
 
+   ```bash
+   cd backend && ./mvnw test -Dtest=LiveEmbeddingEvaluation -Drjm.live.config=/ABSOLUTE/HOME/.config/rjm-live/live.properties
+   ```
+
+   Without `-Drjm.live.config` it is skipped and sends nothing. With it,
+   `LiveEvaluationConfig` refuses to start unless all of these hold:
+   - `ai.live-evaluation=true`;
+   - an enforcing ledger with every limit above. This uses the production
+     `ProviderBudgetConfiguration`, so an unpriced model or an unlisted base
+     URL is refused;
+   - an absolute key-file path outside the repository, pointing to a regular
+     file (not a link) readable only by its owner;
+   - an embedding cache outside the repository;
+   - a positive `embedding.api.dimensions`.
+
+   **What it does.** It embeds only the synthetic benchmark texts (89
+   unique texts, about 6 requests at batch size 16), minimised and bounded
+   exactly as in production. It caches each vector by model, dimensions,
+   preprocessing version and text, so a re-run spends nothing. The key is
+   read from the key file alone, never from the environment or a `.env`
+   file, and never printed.
+
+   **What it writes.** `backend/target/matching-benchmark/live-embedding-report.json`
+   holds modes A–D on dev, held-out and the challenge set, the hybrid weight
+   tuned on dev only, and the ledger totals and limits. It never changes
+   production: shipping a semantic or hybrid score needs a person to review
+   that report.
+
+   `LiveEmbeddingEvaluatorTest` checks all of this offline with a test
+   double, and the double's report says that it measures no real model.

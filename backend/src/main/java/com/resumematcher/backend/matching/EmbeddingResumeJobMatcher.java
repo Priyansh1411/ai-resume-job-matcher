@@ -7,10 +7,12 @@ import com.resumematcher.backend.ai.BoundedText;
 import com.resumematcher.backend.ai.PersonalDataMinimizer;
 
 /**
- * Semantic matching: the skill breakdown always comes from the deterministic
- * keyword matcher, and only the percentage is replaced by the cosine
- * similarity of the two documents' embeddings (clamped to 0-1, times 100;
- * uncalibrated - see docs/matching-benchmark.md).
+ * Semantic matching: the score and the skill breakdown always come from the
+ * deterministic keyword matcher. The cosine similarity of the two documents'
+ * embeddings (clamped to 0-1, times 100) is added beside them as
+ * {@code semanticSimilarityPercentage}. It is uncalibrated and has not been
+ * evaluated on a real embedding model (see docs/matching-benchmark.md), so it
+ * never replaces or adjusts the score.
  *
  * <p>Only a minimised copy of each document is sent to the provider (see
  * {@link PersonalDataMinimizer}), bounded to the client's input limit; if
@@ -22,16 +24,16 @@ public class EmbeddingResumeJobMatcher implements ResumeJobMatcher {
 			"Only the first part of a long document was used for the semantic comparison.";
 
 	private final EmbeddingClient embeddingClient;
-	private final KeywordResumeJobMatcher keywordResumeJobMatcher;
+	private final ResumeJobMatcher keywordResumeJobMatcher;
 	private final PersonalDataMinimizer minimizer;
 
 	public EmbeddingResumeJobMatcher(EmbeddingClient embeddingClient,
-			KeywordResumeJobMatcher keywordResumeJobMatcher) {
+			ResumeJobMatcher keywordResumeJobMatcher) {
 		this(embeddingClient, keywordResumeJobMatcher, new PersonalDataMinimizer());
 	}
 
 	public EmbeddingResumeJobMatcher(EmbeddingClient embeddingClient,
-			KeywordResumeJobMatcher keywordResumeJobMatcher, PersonalDataMinimizer minimizer) {
+			ResumeJobMatcher keywordResumeJobMatcher, PersonalDataMinimizer minimizer) {
 		this.embeddingClient = embeddingClient;
 		this.keywordResumeJobMatcher = keywordResumeJobMatcher;
 		this.minimizer = minimizer;
@@ -58,18 +60,13 @@ public class EmbeddingResumeJobMatcher implements ResumeJobMatcher {
 			throw new EmbeddingException("Embedding similarity was not a finite number");
 		}
 
-		int matchScorePercentage = (int) Math.round(Math.max(0, Math.min(1, similarity)) * 100);
+		int similarityPercentage = (int) Math.round(Math.max(0, Math.min(1, similarity)) * 100);
 		String notice = resume.truncated() || job.truncated() ? TRUNCATION_NOTICE : null;
-		return new MatchResult(
-				matchScorePercentage,
-				keywordResult.matchedSkills(),
-				keywordResult.missingSkills(),
-				keywordResult.matchedRequiredSkills(),
-				keywordResult.missingRequiredSkills(),
-				keywordResult.matchedPreferredSkills(),
-				keywordResult.missingPreferredSkills(),
-				MatchingMode.SEMANTIC,
-				notice);
+		// The score stays the validated keyword score. Cosine similarity is
+		// reported beside it, uncalibrated: it is not a probability, has not
+		// been evaluated on real embeddings, and must not hide missing
+		// requirements.
+		return keywordResult.withSemanticSimilarity(similarityPercentage, notice);
 	}
 
 }

@@ -44,11 +44,17 @@ record BenchmarkDataset(
 	record Pair(String jobId, String resumeId, int relevance) {
 	}
 
+	static final String CHALLENGE_RESOURCE = "matching-benchmark/challenge.json";
+
 	static BenchmarkDataset load() {
-		try (InputStream in = new ClassPathResource(RESOURCE).getInputStream()) {
+		return load(RESOURCE);
+	}
+
+	static BenchmarkDataset load(String resource) {
+		try (InputStream in = new ClassPathResource(resource).getInputStream()) {
 			return new ObjectMapper().readValue(in, BenchmarkDataset.class);
 		} catch (IOException e) {
-			throw new IllegalStateException("Could not read " + RESOURCE, e);
+			throw new IllegalStateException("Could not read " + resource, e);
 		}
 	}
 

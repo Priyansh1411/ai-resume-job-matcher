@@ -69,12 +69,27 @@ r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
 check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",
       r.status == 200 and r.json == before_profile, r.short())
 r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
-# Additive fields (e.g. matchingMode in Batch 4) are allowed; every field the previous
-# release returned must still be there with the same value.
-unchanged = r.status == 200 and isinstance(r.json, dict) and all(r.json.get(k, object()) == v for k, v in before_match.items())
+# The default keyword rules changed in Batch 4 (keyword-v2), so values may
+# differ by design; every field the previous release returned must still be
+# there with the same JSON type, and new fields are additive.
+same_shape = r.status == 200 and isinstance(r.json, dict) and all(
+    k in r.json and type(r.json[k]) is type(v) for k, v in before_match.items() if v is not None)
 added = sorted(set(r.json or {}) - set(before_match)) if isinstance(r.json, dict) else []
-check("UP9", AREA, "Match result unchanged after the upgrade (every previous field identical)", unchanged,
-      f"{r.status}; fields added by this version: {added}")
+check("UP9a", AREA, "Match response after the upgrade keeps every previous field and type (default keyword-v2)",
+      same_shape and (r.json or {}).get("scoringVersion") == "keyword-v2",
+      f"{r.status}; fields added by this version: {added}; scoringVersion={(r.json or {}).get('scoringVersion')}")
+# The original rules stay selectable: with them the result is exactly the previous release's.
+os.environ["MATCHING_KEYWORD_VERSION"] = "v1"
+compose("up", "-d", "--no-deps", "--force-recreate", "backend")
+wait_healthy()
+r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
+unchanged = r.status == 200 and isinstance(r.json, dict) and all(r.json.get(k, object()) == v for k, v in before_match.items())
+check("UP9", AREA, "With MATCHING_KEYWORD_VERSION=v1 the match result is unchanged (every previous field identical)",
+      unchanged and r.json.get("scoringVersion") == "keyword-v1",
+      f"{r.status}; scoringVersion={(r.json or {}).get('scoringVersion')}")
+os.environ["MATCHING_KEYWORD_VERSION"] = "v2"
+compose("up", "-d", "--no-deps", "--force-recreate", "backend")
+wait_healthy()
 r = login(email_keep, PW)
 check("UP10", AREA, "Login after upgrade issues a token with the issuer claim",
       r.status == 200 and claims_of(r.json["token"]).get("iss") == "resume-matcher-backend",

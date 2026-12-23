@@ -68,9 +68,20 @@ def docx(lines):
     return buf.getvalue()
 
 
+# Since Batch 4 (keyword-v2) a skill counts fully only when the experience
+# supports it, so the relevant resume's experience evidences its skills.
 RELEVANT = [
     "Alex Example",
     "alex.example@example.test | 555-010-0123",
+    "Senior Backend Engineer",
+    "Skills: Java, Spring Boot, MySQL, Docker, Kubernetes, REST APIs, Git, React, TypeScript, AWS",
+    "Experience: built Java microservices with Spring Boot and MySQL; designed REST APIs and SQL schemas.",
+    "Shipped the services in Docker on Kubernetes in AWS; Git and CI/CD with GitHub Actions; Agile team.",
+]
+# The relevant resume as it was before Batch 4: most skills only listed.
+LISTED_ONLY = [
+    "Sam Listed",
+    "sam.listed@example.test | 555-010-0321",
     "Senior Backend Engineer",
     "Skills: Java, Spring Boot, MySQL, Docker, Kubernetes, REST APIs, Git, React, TypeScript, AWS",
     "Experience: built microservices with Spring Boot and MySQL; CI/CD with GitHub Actions; Agile team.",
@@ -106,6 +117,7 @@ files = {
     "resume_relevant.pdf": pdf(RELEVANT),
     "resume_relevant.docx": docx(RELEVANT),
     "resume_partial.docx": docx(PARTIAL),
+    "resume_listed_only.pdf": pdf(LISTED_ONLY),
     "resume_unrelated.pdf": pdf(UNRELATED),
     "resume_unicode.docx": docx(UNICODE),
     "resume_canary.pdf": pdf(CANARY),

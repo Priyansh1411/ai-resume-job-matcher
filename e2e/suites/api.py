@@ -12,7 +12,7 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from harness import (BACKEND_JD, DOCS, b64url, check, claims_of, forge, header_of, login, record,  # noqa: E402
-                     recreate_backend, register, request, save_state, upload)
+                     recreate_backend, register, request, save_state, unique_email, upload)
 
 # Functional runs use relaxed limits; the ratelimit suite covers the real ones.
 recreate_backend({k: "1000" for k in ("RATE_LIMIT_AUTH_REGISTER_RPM", "RATE_LIMIT_AUTH_LOGIN_RPM",
@@ -220,6 +220,20 @@ r = m(BACKEND_JD)
 j = r.json
 check("M1", "match", "Relevant resume: high score, required skills matched",
       j["matchScorePercentage"] >= 80 and {"java", "spring boot", "mysql", "docker"} <= set(j["matchedRequiredSkills"]), r.short())
+evidenced_score = j["matchScorePercentage"]
+# keyword-v2: skills only listed (not supported by the experience) still count
+# as matched, but for less, and the breakdown says so. A separate user keeps
+# the other suites' resume counts unchanged.
+tok_listed = register(unique_email("listed-only"), "Synth-" + secrets.token_urlsafe(12)).json["token"]
+listed = upload(tok_listed, "resume_listed_only.pdf").json or {}
+r = request("POST", f"/api/resumes/{listed.get('id')}/match", {"jobDescription": BACKEND_JD}, token=tok_listed)
+status_of = {q["skill"]: q["status"] for q in (r.json or {}).get("requirements", [])}
+check("M1b", "match", "Listed-only skills: matched but credited less, marked LISTED_ONLY with evidence",
+      r.status == 200 and status_of.get("java") == "LISTED_ONLY" and status_of.get("spring boot") == "EVIDENCED"
+      and "java" in r.json["matchedRequiredSkills"] and r.json["matchScorePercentage"] < evidenced_score
+      and all(q["evidence"] for q in r.json["requirements"] if q["status"] != "NOT_EVIDENCED"),
+      f"score={(r.json or {}).get('matchScorePercentage')} vs evidenced {evidenced_score}; "
+      f"java={status_of.get('java')} spring boot={status_of.get('spring boot')}")
 r = m(BACKEND_JD, rid=ids["resume_unrelated.pdf"])
 check("M2", "match", "Unrelated resume: score 0, all skills missing",
       r.json["matchScorePercentage"] == 0 and not r.json["matchedSkills"], r.short())
@@ -228,11 +242,21 @@ check("M3", "match", "Partial overlap: intermediate score, docker matched",
       0 < r.json["matchScorePercentage"] < 80 and "docker" in r.json["matchedSkills"], r.short())
 check("M4", "match", "Missing keywords reported (terraform preferred, java required)",
       "terraform" in r.json["missingPreferredSkills"] and "java" in r.json["missingRequiredSkills"], r.short())
-req_n = len(r.json["matchedRequiredSkills"]) + len(r.json["missingRequiredSkills"])
-pref_n = len(r.json["matchedPreferredSkills"]) + len(r.json["missingPreferredSkills"])
-expected = round(100 * (2 * len(r.json["matchedRequiredSkills"]) + len(r.json["matchedPreferredSkills"])) / (2 * req_n + pref_n))
-check("M5a", "match", "Score equals documented weighting (required x2, preferred x1)", r.json["matchScorePercentage"] == expected,
-      f"score={r.json['matchScorePercentage']} expected={expected} (req {req_n}, pref {pref_n})")
+# keyword-v2 (docs/matching-benchmark.md): weight 2 required, 1 preferred;
+# credit 1 evidenced, 0.25 listed only, 0 not evidenced.
+reqs = r.json.get("requirements") or []
+CREDIT = {"EVIDENCED": 1.0, "LISTED_ONLY": 0.25, "NOT_EVIDENCED": 0.0}
+weight = lambda q: 2 if q["importance"] == "REQUIRED" else 1
+expected = round(100 * sum(weight(q) * CREDIT[q["status"]] for q in reqs) / max(1, sum(weight(q) for q in reqs)))
+consistent = (r.json.get("scoringVersion") == "keyword-v2"
+              and {q["skill"] for q in reqs if q["importance"] == "REQUIRED"}
+              == set(r.json["matchedRequiredSkills"]) | set(r.json["missingRequiredSkills"])
+              and {q["skill"] for q in reqs if q["importance"] == "PREFERRED"}
+              == set(r.json["matchedPreferredSkills"]) | set(r.json["missingPreferredSkills"]))
+check("M5a", "match", "Score equals the documented v2 weighting, and the breakdown matches the skill lists",
+      bool(reqs) and consistent and r.json["matchScorePercentage"] == expected,
+      f"score={r.json['matchScorePercentage']} expected={expected}; requirements={len(reqs)} "
+      f"statuses={sorted({q['status'] for q in reqs})}")
 full = "Requirements:\nJava, Spring Boot, MySQL and Docker on Kubernetes with Git.\n" + filler * 2
 r = m(full)
 check("M5b", "match", "All JD skills present -> score 100", r.json["matchScorePercentage"] == 100, r.short())

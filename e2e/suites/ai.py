@@ -44,16 +44,22 @@ M = lambda: request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACK
                     token=tok, timeout=90)
 An = lambda t=tok, r_=rid, jd=BACKEND_JD: request("POST", f"/api/resumes/{r_}/analysis",
                                                  {"jobDescription": jd, "externalAiConsent": True}, token=t, timeout=90)
-PROVENANCE = ("matchScorePercentage", "matchingMode", "notice")
+# Since Batch 4 the semantic path keeps the keyword score and adds an
+# uncalibrated similarity beside it; only these fields may differ.
+PROVENANCE = ("matchingMode", "notice", "semanticSimilarityPercentage")
 lists = lambda d: {k: v for k, v in (d or {}).items() if k not in PROVENANCE}
 
 r = M()
 st = mock("/__stats")
 same_lists = r.status == 200 and lists(r.json) == lists(keyword)
-check("AI2", A, "Semantic match (mock ok): mock score, skill lists from keyword matching, mode SEMANTIC",
-      same_lists and st["embeddings"] == 1 and r.json.get("matchingMode") == "SEMANTIC" and keyword.get("matchingMode") == "KEYWORD",
+similarity = (r.json or {}).get("semanticSimilarityPercentage")
+check("AI2", A, "Semantic match (mock ok): keyword score and breakdown unchanged, similarity beside them, mode SEMANTIC",
+      same_lists and st["embeddings"] == 1 and r.json.get("matchingMode") == "SEMANTIC"
+      and keyword.get("matchingMode") == "KEYWORD" and isinstance(similarity, int) and 0 <= similarity <= 100
+      and keyword.get("semanticSimilarityPercentage") is None,
       f"score semantic={r.json.get('matchScorePercentage')} vs keyword={keyword['matchScorePercentage']}; "
-      f"modes={r.json.get('matchingMode')}/{keyword.get('matchingMode')}; embedding calls={st['embeddings']}")
+      f"similarity={similarity}; modes={r.json.get('matchingMode')}/{keyword.get('matchingMode')}; "
+      f"embedding calls={st['embeddings']}")
 r = An()
 st = mock("/__stats")
 check("AI3", A, "AI analysis (mock ok) -> 200 with strengths/gaps/suggestions",
@@ -67,7 +73,8 @@ for mode, cid in [("http500", "AI4"), ("http429", "AI5"), ("malformed", "AI6"), 
     r = M()
     fell_back = (r.status == 200 and lists(r.json) == lists(keyword)
                  and r.json["matchScorePercentage"] == keyword["matchScorePercentage"]
-                 and r.json.get("matchingMode") == "KEYWORD_FALLBACK" and "unavailable" in (r.json.get("notice") or ""))
+                 and r.json.get("matchingMode") == "KEYWORD_FALLBACK" and "unavailable" in (r.json.get("notice") or "")
+                 and r.json.get("semanticSimilarityPercentage") is None)
     check(f"{cid}a", A, f'Match with provider "{mode}" -> visible keyword fallback (200, keyword result, mode + notice)',
           fell_back, f"{r.status} score={(r.json or {}).get('matchScorePercentage')} "
           f"mode={(r.json or {}).get('matchingMode')} in {time.time() - t0:.1f}s")
@@ -91,8 +98,9 @@ st = mock("/__stats")
 check("AI13", A, "Rejected analysis requests never reached the provider", st["by_mode"].get("chat:ok", 0) == 1,
       f"provider calls by mode: {st['by_mode']}")
 r = M()
-check("AI14", A, "Recovery: semantic path resumes once the provider is healthy", r.status == 200 and r.json != keyword,
-      f"score={r.json.get('matchScorePercentage')}")
+check("AI14", A, "Recovery: semantic path resumes once the provider is healthy",
+      r.status == 200 and r.json.get("matchingMode") == "SEMANTIC" and r.json.get("semanticSimilarityPercentage") is not None,
+      f"mode={r.json.get('matchingMode')} similarity={r.json.get('semanticSimilarityPercentage')}")
 logs = compose("logs", "--no-color", "backend").stdout
 check("AI15", A, "Provider diagnostics in the log contain no key, prompt, resume text or provider body",
       "e2e-mock-key-not-a-real-key" not in logs and "career coach" not in logs and "Alex Example" not in logs

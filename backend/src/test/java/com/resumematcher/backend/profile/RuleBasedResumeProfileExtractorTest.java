@@ -39,6 +39,23 @@ class RuleBasedResumeProfileExtractorTest {
 	}
 
 	@Test
+	void v2StoresOnlyPositivelyClaimedSkills() {
+		SkillDictionary dictionary = new SkillDictionary();
+		RuleBasedResumeProfileExtractor v2 = new RuleBasedResumeProfileExtractor(new SkillKeywordMatcher(dictionary),
+				new ResumeSkillAnalyzer(new SkillMentionFinder(dictionary),
+						new com.resumematcher.backend.ai.PersonalDataMinimizer()), "v2");
+		String resumeText = """
+				Jane Doe
+				Built Java and Spring Boot services; deployed with Docker.
+				I have never used Kubernetes. Currently learning Rust.
+				Took a rest day after the go-live.
+				""";
+
+		assertThat(v2.extract(resumeText).skills()).containsExactly("docker", "java", "spring boot");
+		assertThat(extractor.extract(resumeText).skills()).contains("kubernetes", "rust", "rest");
+	}
+
+	@Test
 	void returnsEmptySkillsWhenNoKnownSkillsPresent() {
 		String resumeText = "This document mentions nothing recognizable at all.";
 

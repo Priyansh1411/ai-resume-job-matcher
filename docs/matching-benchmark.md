@@ -7,94 +7,147 @@ or a measure of how the matcher performs on real resumes.
 
 ## How matching works
 
-### 1. Skills in a resume
-
-`SkillKeywordMatcher` looks for every alias of the 70 canonical skills in
-`backend/src/main/resources/skills/skill-dictionary.json`, case-insensitively:
-
-- languages, frameworks and databases;
-- cloud and DevOps tools;
-- web technologies, data and ML tools;
-- methods (agile, scrum) and soft skills.
-
-An alias matches only where it isn't next to a letter or digit, so `c++`,
-`c#`, `.net` and `ci/cd` work. A punctuation neighbour does not stop a match.
-
-Some aliases are short or ordinary English words:
-- `js`, `ts` and `ml`;
-- `node`, `rest` and `express`;
-- `swift`, `rails` and `oracle`;
-- `communication`, `leadership` and `teamwork`.
-
-Go is matched only as `golang`, and R only as `r programming`. Matching
-ignores context entirely: "no Kubernetes experience" or "recruited for Java
-roles" still count as claims.
-
-The skills found at upload are stored with the resume, as its profile.
-
-### 2. Requirements in a job description
-
-`JobDescriptionRequirementParser` splits the text into lines.
-
-- **Required section:** a line that is only a heading like *Requirements*,
-  *Required qualifications*, *Required skills*, *Must have* or
-  *Minimum/Basic qualifications* starts it.
-- **Preferred section:** a heading like *Preferred*, *Nice to have*, *Bonus
-  points* or *Good to have* starts it.
-- **Everything else:** text before any heading, under an unrecognised heading
-  (e.g. *What you'll bring*) or in an intro paragraph counts as **required**.
-- **Both sections:** a skill in both counts as required.
-
-The same dictionary then extracts the skills of each section.
-
-### 3. The keyword score (default)
-
-`KeywordResumeJobMatcher`:
-
-```
-score = round(100 × (2 × matched required + 1 × matched preferred)
-                  / (2 × required + 1 × preferred))
+```mermaid
+flowchart LR
+    R[Resume text] --> F[SkillMentionFinder<br/>aliases, context, claim class]
+    J[Job description] --> X[JobRequirementExtractor<br/>sections, negation]
+    F --> A[ResumeSkillAnalyzer<br/>evidenced / listed only / not claimed]
+    X --> M[EvidenceResumeJobMatcher]
+    A --> M
+    M --> S[Score + per-requirement evidence]
+    S -. consent + semantic enabled .-> E[EmbeddingResumeJobMatcher<br/>adds uncalibrated similarity]
 ```
 
-It is the weighted share of the job's *dictionary* skills found in the
-resume's skill set. If the job description contains no dictionary skill, the
-score is 0 with empty lists.
+`matching.keyword.version` (env `MATCHING_KEYWORD_VERSION`) selects the
+rules: `v2`, the default since Batch 4, or `v1`, the original. v1 stays
+selectable and is reproduced exactly by the benchmark
+(`LegacyKeywordV1Pipeline`, checked against the production v1 classes).
 
-Nothing else counts:
-- years, seniority or recency;
-- how a skill was used;
-- requirements the dictionary doesn't know, such as Spark or gRPC. These are
-  silently left out of both the score and the missing list.
+### 1. Skill mentions (v2)
 
-### 4. The semantic score (optional)
+`SkillMentionFinder` reads one line at a time.
 
-With `MATCHING_SEMANTIC_ENABLED=true`, `EmbeddingResumeJobMatcher` embeds the
-whole resume text and the whole job description. It replaces **only the
-percentage** with their cosine similarity, clamped to 0–1 × 100. The
-matched/missing skill lists still come from the keyword matcher.
+- **Dictionary.** The 70 canonical skills of
+  `backend/src/main/resources/skills/skill-dictionary.json` (unchanged since
+  v1), with alias rules from `skill-alias-rules.json`. Each alias has a
+  policy:
+  - `any` matches in any case;
+  - `case` matches only as written or in capitals ("REST", "EKS"), never
+    "rest";
+  - `context` matches only on a technical line: "Express", "Node", "Swift",
+    "Go", "R", "Rails", "React", "Ruby", "ML", "TS", "CI".
+- **Technical line.** A line counts as technical if it has another
+  unambiguous skill or a cue word ("services", "APIs", "framework",
+  "deployed"...), or if the caller says so. Skills lists and job requirement
+  sections say so, and there any capitalisation is accepted ("go, rest").
+- **Boundaries.** Unicode letters and digits on either side block a match,
+  and so do dotted tokens: `js` is not found inside "Node.js". A
+  hyphen-compound blocks a context alias ("go-live"), though
+  "Javascript-free" still finds JavaScript. A single-letter alias also
+  rejects "R&D", "R's" and initials ("John R. Smith").
+- **Normalisation.** NFKC, so full-width "Ｊａｖａ" and non-breaking spaces
+  match.
+- **Claim class.** Each mention is classified, the first match winning:
+  - `INSTRUCTION`: the line looks like an instruction to a model;
+  - `THIRD_PARTY`: "hired Java developers", "managed a team that built",
+    "maintained by the vendor". "Hired as a Java developer" is still a claim;
+  - `NEGATED`: "no", "never", "not ... yet", "Docker: none", within the
+    same clause;
+  - `ASPIRATIONAL`: "learning", "interested in", "want to";
+  - `CLAIMED`.
+- **Implied skill.** A line with Jenkins or GitHub Actions and "pipeline(s)"
+  or "workflow(s)" also mentions CI/CD, with the same claim class.
 
-That is why the score and the lists can disagree, for example 85% next to
-"missing: kubernetes, aws", or every listed skill matched and 60%. They
-measure different things:
+### 2. Resume support
 
-- **The lists** are dictionary-skill coverage.
-- **The score** is overall textual similarity of topic and vocabulary, across
-  the entire text, including what the dictionary doesn't know.
+`ResumeSkillAnalyzer` sorts every dictionary skill the resume mentions:
 
-Raw cosine similarity is also uncalibrated. Embedding models give clearly
-positive similarity to most pairs of professional English texts, so
-unrelated resumes rarely score near 0 and strong ones rarely near 100. The
-two percentages are on different scales and are never combined or
-normalised.
+| Support | Meaning |
+|---|---|
+| `EVIDENCED` | Claimed in experience, projects or other narrative |
+| `LISTED_ONLY` | Claimed only in a skills list (a "Skills" heading, an inline "Skills:" line, or a bare list of three or more skills) |
+| `MENTIONED_NOT_CLAIMED` | Every mention is negated, aspirational, third-party or instruction-like |
 
-### 5. Fallback
+Each skill keeps up to two evidence lines (at most 200 characters each). They
+are lines of the candidate's own text with personal data removed
+(`PersonalDataMinimizer.minimizeLines`), never generated. With v2 the skills
+stored at upload are the claimed ones (`EVIDENCED` or `LISTED_ONLY`).
+
+### 3. Job requirements (v2)
+
+`JobRequirementExtractor`:
+
+- **Sections** come from headings, alone or inline ("Requirements:",
+  "What you'll bring", "Must have: ...", "Nice to have"), with or without
+  Markdown markers.
+- **Company context** ("About us", "Benefits", "What we offer") is ignored. A
+  company's own stack is not a requirement.
+- **Preferred markers.** In a required section, a skill in the same part of a
+  line (split at brackets, commas and semicolons) as "a plus", "nice to
+  have", "bonus", "preferred" or "ideally" is preferred.
+- **Negated mentions** ("We do not use Java") are not requirements.
+- **Prose in a requirements section.** The section relaxes case only for
+  list-like lines: a bullet, a numbered item, or six words or fewer. A prose
+  line ("people who can rest, express ideas") needs its own technical
+  context. This was added after the evaluation, prompted by the E2E
+  common-word probe, and no benchmark result changed.
+- **Text before the first heading** and duty sections count as required,
+  as in v1 (`matching.keyword.pre-heading-as-required=true`).
+
+### 4. The keyword score (v2)
+
+```
+score  = round(100 × Σ weight × credit / Σ weight)
+weight = 2 required, 1 preferred           (as v1)
+credit = 1 EVIDENCED, 0.25 LISTED_ONLY, 0 otherwise
+```
+
+Repetition adds nothing. A listed-only skill earns a quarter, because
+nothing else in the resume supports it. Not evidenced is not proof that the
+candidate lacks a skill: the resume may simply not say so. The response
+carries one entry per requirement (`requirements`) with its importance, its
+status (`EVIDENCED`, `LISTED_ONLY` or `NOT_EVIDENCED`), a reason
+(`NOT_MENTIONED`, `NEGATED`, `ASPIRATIONAL`, `THIRD_PARTY`,
+`INSTRUCTION_LIKE` or `LISTED_ONLY`) and its evidence lines.
+`scoringVersion` says which rules ran. `matchedSkills` and `missingSkills`
+keep their v1 meaning: a listed-only skill counts as matched, but scores
+less.
+
+The score is a transparent coverage measure of the job's *dictionary*
+skills. It is not a hiring probability, an ATS outcome or a measure of
+competence. Requirements the dictionary does not know (Spark, gRPC...) are
+left out of both the score and the lists.
+
+### 5. v1, for reference
+
+v1 matched every alias case-insensitively wherever it was not next to a
+letter or digit, with no context. Text before any recognised heading, under
+an unrecognised heading or in an intro paragraph counted as required. The
+score was the same weighted share of matched skills, each counted fully.
+
+### 6. Semantic similarity (optional)
+
+With `MATCHING_SEMANTIC_ENABLED=true` and the user's consent for the request,
+`EmbeddingResumeJobMatcher` embeds minimised copies of both documents. It
+reports their cosine similarity, clamped to 0–1 × 100, as
+`semanticSimilarityPercentage` **beside** the keyword result.
+
+- **The score and the lists are unchanged.** Before Batch 4 the cosine
+  replaced the percentage.
+- **It is uncalibrated.** Embedding models give clearly positive similarity
+  to most pairs of professional English texts.
+- **It has not been evaluated** on a real embedding model (see below). It
+  must not hide missing requirements.
+
+There is no hybrid score.
+
+### 7. Fallback
 
 If the embedding call fails, `FallbackResumeJobMatcher` returns the keyword
-result instead. That includes HTTP errors, timeouts, malformed or empty
-responses, and vectors of different lengths. It logs a warning and counts the
-fallback in the `openai` metrics. The user is not told, so the score silently
-changes scale. The E2E `ai` suite exercises every failure mode against a mock
-provider.
+result with mode `KEYWORD_FALLBACK` and a notice that the user sees. That
+covers HTTP errors, timeouts, malformed or empty responses, and mismatched
+vectors. It also logs a warning and counts the fallback in the `openai`
+metrics.
 
 ## The benchmark
 
@@ -143,7 +196,22 @@ the commit message.
 **Split.** Jobs J01–J08 are the development split (57 pairs) and J09–J12 are
 held out (24 pairs). Tune only against dev, and report held-out separately.
 Resumes are shared between splits, so held-out measures unseen *jobs*, not
-unseen resumes.
+unseen resumes. 10 of the 16 held-out resumes also appear in dev pairs.
+
+**Challenge set.** `challenge.json` holds 6 jobs, 36 resumes and 36 pairs.
+The jobs are Node.js backend, iOS, Go platform, data science, Rails
+full-stack and .NET payments. It was written and frozen on 2026-12-23,
+before any v2 rule was written. It targets the hard cases:
+- ambiguous words: REST/rest, Express, Node, Swift, Go;
+- negation, aspiration, third-party mentions and stuffing;
+- listed-only skills, paraphrase, Unicode and injection.
+
+It shares no text or id with the original set and is used for final
+evaluation only. **It is frozen but not blind.** The same author then wrote
+the v2 rules knowing its contents, so its results show how the rules behave
+on the cases it was written for, not an independent estimate. `FROZEN.md`
+lists the SHA-256 of every frozen file, and `FrozenBenchmarkDataTest` checks
+them.
 
 ### Metrics
 
@@ -185,10 +253,18 @@ embeddings, and is reported against this same baseline.
 ### Running it
 
 ```bash
-cd backend && ./mvnw test -Dtest=MatchingBenchmarkTest
+cd backend && ./mvnw test -Dtest='MatchingBenchmarkTest,ModeComparisonTest,FrozenBenchmarkDataTest'
 ```
 
-It is offline and deterministic, and runs in well under a second. It:
+All three are offline and deterministic, and part of every `./mvnw verify`.
+
+- `FrozenBenchmarkDataTest` checks the frozen files' checksums. It also
+  checks that the frozen v1 copy gives the production v1 classes' output on
+  every text and pair.
+- `ModeComparisonTest` re-runs the dev-only tuning, checks that its result
+  equals the production defaults, and compares the A-against-B report with
+  `src/test/resources/matching-benchmark/comparison.json`.
+- `MatchingBenchmarkTest` runs v1 as described below. It:
 - checks the dataset is well formed;
 - checks every score is within 0–100 and repeatable;
 - compares the full report with
@@ -202,7 +278,7 @@ intended:
 2. Copy the report over the baseline.
 3. Update the numbers below.
 
-## Baseline: keyword matcher (recorded 2026-12-23)
+## Baseline: keyword-v1 (recorded 2026-12-23, Batch 3)
 
 **Skill extraction**
 
@@ -265,7 +341,154 @@ SwiftUI and Tableau.
   description. It is not comparable across jobs, and it is not a probability
   of anything.
 
+## Keyword-v2 against v1 (Batch 4)
+
+Mode A is keyword-v1, frozen (`LegacyKeywordV1Pipeline`). Mode B is
+keyword-v2 with the parameters below. All numbers come from
+`comparison.json`.
+
+### Tuning (development split only)
+
+The v2 rules were written from dev errors alone. The changes driven by
+errors were:
+- aliases: "deployment pipelines", GHA;
+- CI/CD implied by Jenkins or GitHub Actions pipelines;
+- hyphenated words kept whole ("scikit-learn" is not the cue "learn");
+- "hired as" is not a third-party mention.
+
+Two parameters were then chosen by a grid on dev, by the rule recorded in
+`ModeComparison.TUNING_RULE`:
+
+| Listed-only credit | NDCG@3 | NDCG@5 | Pairwise accuracy |
+|---|---|---|---|
+| 1.0 | 0.935 | 0.953 | 0.882 |
+| 0.75 | 0.960 | 0.973 | 0.913 |
+| 0.5 | 0.967 | 0.985 | 0.931 |
+| **0.25 (chosen)** | **0.979** | **0.992** | **0.962** |
+
+NDCG@1 and MRR were 1.000 for every row. The pre-heading policy changed
+nothing on dev, so the tie keeps the v1 behaviour: pre-heading text counts
+as required. The grid stopped at 0.25 because listed skills *are* claims
+under the label guide, so 0 was not a candidate.
+
+**Selection rule.** The rule was fixed before any held-out or challenge
+result existed (`ModeComparison.SELECTION_RULE`). v2 becomes the default
+only if, on both held-out and challenge, NDCG@3, pairwise accuracy and
+resume precision are all at least v1's. They are, so v2 is the default and
+v1 stays selectable.
+
+### Results
+
+**Resume skill extraction** (micro, labelled dictionary skills):
+
+| Split | Mode | Precision | Recall | F1 |
+|---|---|---|---|---|
+| dev (29 resumes) | A | 0.890 | 0.948 | 0.918 |
+| dev | B | 1.000 | 0.987 | 0.993 |
+| held-out (16 resumes) | A | 0.918 | 0.928 | 0.923 |
+| held-out | B | 1.000 | 0.948 | 0.974 |
+| challenge (36 resumes) | A | 0.758 | 0.908 | 0.826 |
+| challenge | B | 0.969 | 0.947 | 0.958 |
+
+**Job requirement extraction** (F1):
+
+| Split | Mode | Any section | Required | Preferred |
+|---|---|---|---|---|
+| dev | A | 0.981 | 0.971 | 1.000 |
+| dev | B | 1.000 | 1.000 | 1.000 |
+| held-out | A | 0.955 | 0.938 | 1.000 |
+| held-out | B | 1.000 | 1.000 | 1.000 |
+| challenge | A | 0.876 | 0.893 | 0.848 |
+| challenge | B | 0.988 | 1.000 | 0.968 |
+
+**Ranking:**
+
+| Split | Mode | NDCG@1 | NDCG@3 | NDCG@5 | MRR | Pairwise | Inversions |
+|---|---|---|---|---|---|---|---|
+| dev (8 jobs, 144 ordered pairs) | A | 0.875 | 0.841 | 0.887 | 0.938 | 0.785 | 26 |
+| dev | B | 1.000 | 0.979 | 0.992 | 1.000 | 0.962 | 3 |
+| held-out (4 jobs, 45) | A | 1.000 | 0.869 | 0.926 | 1.000 | 0.800 | 6 |
+| held-out | B | 1.000 | 0.889 | 0.938 | 1.000 | 0.867 | 4 |
+| challenge (6 jobs, 76) | A | 0.619 | 0.733 | 0.849 | 0.833 | 0.757 | 17 |
+| challenge | B | 0.968 | 0.948 | 0.965 | 1.000 | 0.934 | 2 |
+
+**Mean score by relevance (min–max):**
+
+| Split | Mode | 0 unrelated | 1 weak | 2 partial | 3 strong |
+|---|---|---|---|---|---|
+| held-out | A | 20.5 (0–75) | 36.0 (0–63) | 40.0 (40–40) | 73.8 (0–100) |
+| held-out | B | 8.3 (0–38) | 31.7 (0–50) | 40.0 (40–40) | 78.3 (0–100) |
+| challenge | A | 27.9 (0–67) | 51.4 (9–100) | 56.8 (36–89) | 69.1 (11–91) |
+| challenge | B | 2.2 (0–20) | 20.7 (0–36) | 54.3 (36–89) | 83.3 (14–100) |
+
+**Dictionary coverage.** Recall against *all* labelled claims is lower than
+recall against dictionary claims, because 9.5% of the original set's claims
+(19 of 199) and 7.7% of the challenge set's (11 of 142) have no dictionary
+entry:
+
+| Set | Recall of dictionary claims (A / B) | Recall of all labelled claims (A / B) |
+|---|---|---|
+| original | 0.922 / 0.961 | 0.834 / 0.869 |
+| challenge | 0.908 / 0.947 | 0.838 / 0.873 |
+
+**A bug fixed after the challenge run.** The challenge run exposed a bug in
+the single-letter guard. It checked for "&" *before* the letter instead of
+after it, so "R&D" on a technical line was read as the R language. The fix
+moves the check, as the code's own comment already described, and adds new
+synthetic unit cases. It changed only challenge results, and the tables show
+the fixed code:
+
+| Challenge, mode B | Before the fix | After |
+|---|---|---|
+| Resume precision | 0.961 | 0.969 |
+| NDCG@3 | 0.934 | 0.948 |
+| Pairwise accuracy | 0.928 | 0.934 |
+
+After the fix the challenge set is no longer unbiased for that case. No
+other rule was changed after the challenge run.
+
+### Error analysis (mode B)
+
+- **Held-out.** The improvement is real but small: 4 jobs and 45 ordered
+  pairs, with NDCG@3 +0.020 and pairwise +0.067. Rules written from dev
+  errors have also seen the texts of 10 of the 16 held-out resumes.
+- **Equivalent experience is still missed.** R23 (delivery lead, 0 of 5
+  skills found) is a strong fit for J11 and still scores 0. R31 ("Amazon
+  EKS") misses AWS. Without synonyms for whole descriptions, a keyword
+  matcher cannot see these, and no rule was added for them.
+- **Challenge false positives:**
+  - CSS found inside "Tailwind CSS": in X05's text and in two resumes. Both
+    skills are in the dictionary, and a longer match does not hide the
+    shorter one inside it.
+  - Ruby inferred from "Ruby on Rails" in XR29. The job labels count Ruby as
+    implied by Rails, but the resume labels don't. The labels are frozen, so
+    the inconsistency stays and is reported here.
+  - "microservices" in "consumed microservices APIs" (XR33).
+  These are left unfixed: the challenge set must not be used for tuning.
+- **Challenge misses** are soft skills and paraphrases ("project
+  management", "leadership", "data analysis"). XR22 also misses ML and SQL:
+  it describes "gradient-boosted and neural-network forecasting models" and
+  "relational databases" without naming them.
+- **Remaining inversions:** 7 in the original set and 2 in the challenge set.
+  They are listed in `comparison.json` under `errorAnalysis`.
+- **Unchanged limits.** Scores still overlap across grades, a stuffed but
+  real-looking resume can still score well, and a score is not comparable
+  across jobs.
+
+### Semantic (C) and hybrid (D): NOT EVALUATED
+
+No dedicated, budget-limited provider key was supplied, so no real
+embedding model was run. Mock embeddings would measure the mock, so no
+semantic or hybrid quality is claimed. `LiveEmbeddingEvaluation` is ready,
+disabled by default. It computes A–D on the same splits, tunes the hybrid
+weight α ∈ {0.1, …, 0.5} on dev only, and never changes production. See
+`docs/ai-safeguards.md`, "Unblocking a live run". Until a real run exists,
+production has no hybrid. In semantic mode the similarity is shown beside the
+v2 score, labelled uncalibrated.
+
 ### Limitations
+
+These apply to every result above.
 
 - **Small:** 81 pairs, 12 jobs. Each job is a twelfth of an all-jobs
   average (an eighth of dev, a quarter of held-out), so a single job can
@@ -279,3 +502,7 @@ SwiftUI and Tableau.
 - **English only,** apart from one Spanish resume.
 - **No real outcomes.** No hiring outcomes and no comparison with any ATS.
   These numbers don't describe real-world accuracy.
+- **Not independent.** The challenge set is frozen but not blind. The
+  held-out split was inspected in Batch 3, and its resumes overlap with dev.
+  The v2 gains are measured on data its author could see, so treat them as
+  an upper bound.
