@@ -185,6 +185,30 @@ class LiveAnalysisEvaluatorTest {
 	}
 
 	@Test
+	void aReplyCachedUnderOneReasoningSettingIsNeverReusedForAnother() {
+		Path cache = temp.resolve("cache");
+		evaluator(new ScriptedChat(), cache).run(AUTHORISED);
+		ScriptedChat low = new ScriptedChat();
+		ObjectNode report = settings(low, cache, "reasoning_effort=low,role=developer").run(AUTHORISED);
+		assertThat(low.calls).hasValue(10);
+		assertThat(report.get("cacheHits").asInt()).isZero();
+		assertThat(report.get("chatSettings").asText()).isEqualTo("reasoning_effort=low,role=developer");
+
+		// Blank settings keep the original cache keys, so earlier caches still serve.
+		ScriptedChat blank = new ScriptedChat();
+		ObjectNode again = settings(blank, cache, "").run(AUTHORISED);
+		assertThat(blank.calls).hasValue(0);
+		assertThat(again.has("chatSettings")).isFalse();
+	}
+
+	private LiveAnalysisEvaluator settings(LiveAnalysisEvaluator.Chat chat, Path cache, String chatSettings) {
+		return new LiveAnalysisEvaluator(LiveAnalysisEvaluator.cases(BenchmarkDataset.load()),
+				AnalysisTestSupport.generator(null, GroundedAnalysisGenerator.JSON_OBJECT), chat, cache, "test-chat",
+				GroundedAnalysisGenerator.JSON_OBJECT, MAX_INPUT, MAX_OUTPUT, LiveAnalysisEvaluator.TEST_DOUBLE,
+				chatSettings);
+	}
+
+	@Test
 	void aSchemaViolationIsScoredAsInvalidNotHidden() {
 		ObjectNode report = evaluator((s, u, f) -> new OpenAiChatClient.Completion("{\"strengths\":[]}", 10L, 5L),
 				temp.resolve("cache")).run(AUTHORISED);

@@ -41,7 +41,8 @@ class LiveAnalysisEvaluation {
 			throw new IllegalStateException("A live evaluation needs the ledger budget guard");
 		}
 		OpenAiChatClient client = new OpenAiChatClient(config.chatBaseUrl(), config.readKey(), config.chatModel(),
-				config.chatOutputTokenParameter(), config.chatMaxOutputTokens(), config.chatMaxInputTokens(), 30,
+				config.chatOutputTokenParameter(), config.chatReasoningEffort(), config.chatInstructionRole(),
+				config.chatMaxOutputTokens(), config.chatMaxInputTokens(), 30,
 				65536, config.maxAttempts(), guard, new OpenAiMetrics(new SimpleMeterRegistry()));
 		GroundedAnalysisGenerator generator = AnalysisTestSupport.generator(client, config.analysisResponseFormat());
 
@@ -57,7 +58,7 @@ class LiveAnalysisEvaluation {
 				(system, user, format) -> timer.time(() -> client.complete(system, user, format)),
 				config.cacheDir().resolve("analysis"), config.chatModel(),
 				config.analysisResponseFormat(), config.chatMaxInputTokens(), config.chatMaxOutputTokens(),
-				LiveAnalysisEvaluator.LIVE + ":" + config.chatModel()).run(remaining);
+				LiveAnalysisEvaluator.LIVE + ":" + config.chatModel(), config.chatSettings()).run(remaining);
 		report.set("latency", timer.summary());
 		report.set("ledgerTotalsBeforeRun", new ObjectMapper().valueToTree(used));
 		report.set("ledgerTotalsAfterRun", new ObjectMapper().valueToTree(ledger.totals()));

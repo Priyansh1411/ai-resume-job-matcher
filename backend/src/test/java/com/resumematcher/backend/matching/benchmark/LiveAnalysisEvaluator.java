@@ -73,11 +73,26 @@ final class LiveAnalysisEvaluator {
 	private final long maxInputTokens;
 	private final int maxOutputTokens;
 	private final String providerKind;
+	/**
+	 * Request settings beyond the model and format ("reasoning_effort=low,role=developer"),
+	 * blank when none are set. Part of the cache key only when not blank, so a
+	 * reply cached under one setting is never reused for another, and the
+	 * Batch 4B cache keys are unchanged.
+	 */
+	private final String chatSettings;
 	private final ConfiguredKeywordMatcher keywordRules = AnalysisTestSupport.keywordMatcher("v2");
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	LiveAnalysisEvaluator(List<Case> cases, GroundedAnalysisGenerator generator, Chat chat, Path cacheDir,
 			String model, String responseFormatName, long maxInputTokens, int maxOutputTokens, String providerKind) {
+		this(cases, generator, chat, cacheDir, model, responseFormatName, maxInputTokens, maxOutputTokens,
+				providerKind, "");
+	}
+
+	LiveAnalysisEvaluator(List<Case> cases, GroundedAnalysisGenerator generator, Chat chat, Path cacheDir,
+			String model, String responseFormatName, long maxInputTokens, int maxOutputTokens, String providerKind,
+			String chatSettings) {
+		this.chatSettings = chatSettings == null ? "" : chatSettings.strip();
 		this.cases = List.copyOf(cases);
 		this.generator = generator;
 		this.chat = chat;
@@ -161,6 +176,9 @@ final class LiveAnalysisEvaluator {
 		report.put("model", model);
 		report.put("responseFormat", responseFormatName);
 		report.put("preprocessing", PREPROCESSING);
+		if (!chatSettings.isEmpty()) {
+			report.put("chatSettings", chatSettings);
+		}
 		report.put("keywordRules", "keyword-v2");
 		report.put("cases", cases.size());
 		report.set("plannedReservation", mapper.valueToTree(planned));
@@ -235,6 +253,9 @@ final class LiveAnalysisEvaluator {
 			}
 			if (completion.outputTokens() != null) {
 				row.put("reportedOutputTokens", completion.outputTokens());
+			}
+			if (completion.reasoningTokens() != null) {
+				row.put("reportedReasoningTokens", completion.reasoningTokens());
 			}
 		}
 		report.put("chatRequests", requests);
@@ -342,6 +363,9 @@ final class LiveAnalysisEvaluator {
 			MessageDigest digest = MessageDigest.getInstance("SHA-256");
 			String key = String.join("\u0000", model, formatJson(), String.valueOf(maxOutputTokens), prompt.system(),
 					prompt.user());
+			if (!chatSettings.isEmpty()) {
+				key = key + "\u0000" + chatSettings;
+			}
 			return cacheDir.resolve(HexFormat.of().formatHex(digest.digest(key.getBytes(StandardCharsets.UTF_8)))
 					+ ".json");
 		} catch (NoSuchAlgorithmException e) {
