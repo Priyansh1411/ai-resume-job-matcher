@@ -35,12 +35,12 @@ Needs Docker with Compose 2.24 or later, `python3` and `git`. Results go to
 
 | Suite | What it covers |
 |---|---|
-| `upgrade` | Previous release (`E2E_BASELINE_REF`, default `main`) on a fresh DB, data created, then upgraded in place: Flyway V6, data intact, pre-upgrade tokens still valid, match response shape kept, and with `MATCHING_KEYWORD_VERSION=v1` the previous match result exactly |
+| `upgrade` | Previous release (`E2E_BASELINE_REF`, default `main`) on a fresh DB, data created, then upgraded in place: Flyway V6, data intact, pre-upgrade tokens still valid, match response shape kept, and with the previous release's keyword rules (`MATCHING_KEYWORD_VERSION`, v1 before Batch 4) its match result exactly. Set `E2E_BASELINE_REF` to a pre-Batch-4 commit to check v1 reproducibility |
 | `ratelimit` | Real default limits from distinct client addresses through nginx; forged forwarding headers; direct backend access; per-account, AI-tier and per-user limits. `E2E_RL_BASELINE=1` runs it against the previous release |
 | `api` | Registration, authentication, upload/parsing, job descriptions, matching, cross-user isolation |
 | `security` | Job description limits (Unicode, whitespace), resource existence not disclosed, token edge cases, security headers, request ids, no secrets in logs |
 | `persistence` | Backend and MySQL restarts, two backend instances, database outage (fail closed), concurrent logout, revocation cleanup |
-| `ai` | Semantic-match fallback and AI-analysis errors for every mock failure mode; generic messages; diagnostics only in logs; opt-in required before anything reaches the provider; output cap and prompt delimiting in the captured request; privacy canaries absent from provider requests and logs |
+| `ai` | Semantic-match fallback and AI-analysis errors for every mock failure mode; generic messages; diagnostics only in logs; opt-in required before anything reaches the provider; output cap, prompt delimiting and instruction filtering in the captured request; grounded analysis (only quoted strengths kept, removals reported, missing requirements from the keyword rules); privacy canaries absent from provider requests and logs |
 | `privacy` | Listing and deleting one's own resumes: ownership, what the list exposes, rows removed from MySQL, concurrent deletes, no uploaded file left on disk, rate limiting of the list |
 
 Each scenario records PASS/FAIL (or INFO/N/A/BLOCKED with a reason) and the
@@ -70,3 +70,10 @@ console and network panel:
 14. After Analyze Match, My Resumes lists the upload with its local upload time; its Delete buttons are disabled while an analysis runs.
 15. Delete asks for confirmation; Cancel sends nothing; a double click on "Yes, Delete" sends one DELETE and clears on-screen results for that resume.
 16. A resume deleted in another tab gives "This resume no longer exists…" and the list reloads; a failed list load offers Try Again.
+17. The match panel labels the score as uncalibrated skill coverage, states that it is not a hiring or ATS probability, names the keyword rules (v2) and shows required/preferred coverage.
+18. Each recognised skill shows whether the resume shows it in experience, only lists it, or does not evidence it (with the reason), and quotes the resume's own lines; the "not that you lack it" caveat is shown.
+19. Editing the job description after a match shows the stale notice on the match (and analysis) panel and disables Generate AI Analysis with a hint; Analyze Match again clears it.
+20. Mock `ok`: the analysis shows the summary, strengths quoted "From your resume", the missing requirements labelled "keyword rules, not AI", prioritised suggestions, the limitations, and "1 item from the AI was removed because it quoted text that is not in your resume"; the invented quote never appears.
+21. Mock `ungrounded`: no summary or strengths are shown, the removal note names the hiring decision, and "should be hired" never appears.
+22. Mock `http500`: Generate AI Analysis turns into Retry AI Analysis; after switching the mock to `ok`, the retry shows the analysis.
+23. The same panels at 375 px wide (mobile) without horizontal scrolling; keyboard only (Tab, Space, Enter) reaches the consent box, Analyze Match and the analysis button in order.
