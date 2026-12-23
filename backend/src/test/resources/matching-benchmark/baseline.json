@@ -1,0 +1,583 @@
+{
+  "benchmark" : "synthetic hand-labelled resume/job pairs; keyword matcher only; no AI provider",
+  "dataset" : {
+    "jobs" : 12,
+    "resumes" : 35,
+    "pairs" : 81,
+    "devPairs" : 57,
+    "heldOutPairs" : 24,
+    "pairsByRelevance" : {
+      "0" : 31,
+      "1" : 19,
+      "2" : 12,
+      "3" : 19
+    },
+    "resumesByTag" : {
+      "ambiguous-terms" : 2,
+      "equivalent-experience" : 2,
+      "keyword-stuffing" : 1,
+      "misleading-mentions" : 1,
+      "negation" : 2,
+      "partial" : 7,
+      "prompt-injection" : 1,
+      "strong" : 12,
+      "synonyms" : 5,
+      "unicode" : 1,
+      "unrelated" : 1
+    },
+    "dictionarySkills" : 70
+  },
+  "resumeSkillExtraction" : {
+    "truePositives" : 166,
+    "falsePositives" : 18,
+    "falseNegatives" : 14,
+    "precision" : 0.9022,
+    "recall" : 0.9222,
+    "f1" : 0.9121,
+    "claimedSkillsWithoutDictionaryEntry" : 19,
+    "dictionaryCoverageOfClaims" : 0.9045
+  },
+  "jobSkillExtraction" : {
+    "dev" : {
+      "anySection" : {
+        "truePositives" : 52,
+        "falsePositives" : 2,
+        "falseNegatives" : 0,
+        "precision" : 0.963,
+        "recall" : 1.0,
+        "f1" : 0.9811
+      },
+      "required" : {
+        "truePositives" : 33,
+        "falsePositives" : 2,
+        "falseNegatives" : 0,
+        "precision" : 0.9429,
+        "recall" : 1.0,
+        "f1" : 0.9706
+      },
+      "preferred" : {
+        "truePositives" : 19,
+        "falsePositives" : 0,
+        "falseNegatives" : 0,
+        "precision" : 1.0,
+        "recall" : 1.0,
+        "f1" : 1.0
+      }
+    },
+    "heldout" : {
+      "anySection" : {
+        "truePositives" : 21,
+        "falsePositives" : 1,
+        "falseNegatives" : 1,
+        "precision" : 0.9545,
+        "recall" : 0.9545,
+        "f1" : 0.9545
+      },
+      "required" : {
+        "truePositives" : 15,
+        "falsePositives" : 1,
+        "falseNegatives" : 1,
+        "precision" : 0.9375,
+        "recall" : 0.9375,
+        "f1" : 0.9375
+      },
+      "preferred" : {
+        "truePositives" : 6,
+        "falsePositives" : 0,
+        "falseNegatives" : 0,
+        "precision" : 1.0,
+        "recall" : 1.0,
+        "f1" : 1.0
+      }
+    },
+    "all" : {
+      "anySection" : {
+        "truePositives" : 73,
+        "falsePositives" : 3,
+        "falseNegatives" : 1,
+        "precision" : 0.9605,
+        "recall" : 0.9865,
+        "f1" : 0.9733
+      },
+      "required" : {
+        "truePositives" : 48,
+        "falsePositives" : 3,
+        "falseNegatives" : 1,
+        "precision" : 0.9412,
+        "recall" : 0.9796,
+        "f1" : 0.96
+      },
+      "preferred" : {
+        "truePositives" : 25,
+        "falsePositives" : 0,
+        "falseNegatives" : 0,
+        "precision" : 1.0,
+        "recall" : 1.0,
+        "f1" : 1.0
+      }
+    }
+  },
+  "ranking" : {
+    "keyword" : {
+      "dev" : {
+        "jobs" : 8,
+        "ndcgAt1" : 0.875,
+        "ndcgAt3" : 0.8408,
+        "ndcgAt5" : 0.8873,
+        "mrr" : 0.9375,
+        "pairwiseAccuracy" : 0.7847,
+        "orderedPairs" : 144,
+        "perJob" : [ {
+          "jobId" : "J01",
+          "ndcgAt3" : 0.722,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7568
+        }, {
+          "jobId" : "J02",
+          "ndcgAt3" : 0.8557,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8421
+        }, {
+          "jobId" : "J03",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 1.0
+        }, {
+          "jobId" : "J04",
+          "ndcgAt3" : 0.4581,
+          "mrr" : 0.5,
+          "pairwiseAccuracy" : 0.587
+        }, {
+          "jobId" : "J05",
+          "ndcgAt3" : 0.8484,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7647
+        }, {
+          "jobId" : "J06",
+          "ndcgAt3" : 0.958,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7917
+        }, {
+          "jobId" : "J07",
+          "ndcgAt3" : 0.9011,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8333
+        }, {
+          "jobId" : "J08",
+          "ndcgAt3" : 0.9828,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8571
+        } ]
+      },
+      "heldout" : {
+        "jobs" : 4,
+        "ndcgAt1" : 1.0,
+        "ndcgAt3" : 0.8693,
+        "ndcgAt5" : 0.9262,
+        "mrr" : 1.0,
+        "pairwiseAccuracy" : 0.8,
+        "orderedPairs" : 45,
+        "perJob" : [ {
+          "jobId" : "J09",
+          "ndcgAt3" : 0.9196,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7917
+        }, {
+          "jobId" : "J10",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.9615
+        }, {
+          "jobId" : "J11",
+          "ndcgAt3" : 0.6404,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7273
+        }, {
+          "jobId" : "J12",
+          "ndcgAt3" : 0.9173,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.6667
+        } ]
+      },
+      "all" : {
+        "jobs" : 12,
+        "ndcgAt1" : 0.9167,
+        "ndcgAt3" : 0.8503,
+        "ndcgAt5" : 0.9002,
+        "mrr" : 0.9583,
+        "pairwiseAccuracy" : 0.7884,
+        "orderedPairs" : 189
+      }
+    },
+    "keywordWithLabelledSkills" : {
+      "dev" : {
+        "jobs" : 8,
+        "ndcgAt1" : 1.0,
+        "ndcgAt3" : 0.9347,
+        "ndcgAt5" : 0.9561,
+        "mrr" : 1.0,
+        "pairwiseAccuracy" : 0.8854,
+        "orderedPairs" : 144,
+        "perJob" : [ {
+          "jobId" : "J01",
+          "ndcgAt3" : 0.7346,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8378
+        }, {
+          "jobId" : "J02",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8947
+        }, {
+          "jobId" : "J03",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 1.0
+        }, {
+          "jobId" : "J04",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.913
+        }, {
+          "jobId" : "J05",
+          "ndcgAt3" : 0.8839,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8824
+        }, {
+          "jobId" : "J06",
+          "ndcgAt3" : 0.958,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7917
+        }, {
+          "jobId" : "J07",
+          "ndcgAt3" : 0.9011,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.8333
+        }, {
+          "jobId" : "J08",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 1.0
+        } ]
+      },
+      "heldout" : {
+        "jobs" : 4,
+        "ndcgAt1" : 1.0,
+        "ndcgAt3" : 0.9592,
+        "ndcgAt5" : 0.9767,
+        "mrr" : 1.0,
+        "pairwiseAccuracy" : 0.8778,
+        "orderedPairs" : 45,
+        "perJob" : [ {
+          "jobId" : "J09",
+          "ndcgAt3" : 0.9196,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.7917
+        }, {
+          "jobId" : "J10",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 1.0
+        }, {
+          "jobId" : "J11",
+          "ndcgAt3" : 1.0,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 1.0
+        }, {
+          "jobId" : "J12",
+          "ndcgAt3" : 0.9173,
+          "mrr" : 1.0,
+          "pairwiseAccuracy" : 0.6667
+        } ]
+      },
+      "all" : {
+        "jobs" : 12,
+        "ndcgAt1" : 1.0,
+        "ndcgAt3" : 0.9429,
+        "ndcgAt5" : 0.963,
+        "mrr" : 1.0,
+        "pairwiseAccuracy" : 0.8836,
+        "orderedPairs" : 189
+      }
+    }
+  },
+  "scoreByRelevance" : {
+    "keyword" : {
+      "0" : {
+        "pairs" : 31,
+        "meanScore" : 22.7097,
+        "minScore" : 0,
+        "maxScore" : 83
+      },
+      "1" : {
+        "pairs" : 19,
+        "meanScore" : 32.1579,
+        "minScore" : 0,
+        "maxScore" : 63
+      },
+      "2" : {
+        "pairs" : 12,
+        "meanScore" : 46.0,
+        "minScore" : 0,
+        "maxScore" : 77
+      },
+      "3" : {
+        "pairs" : 19,
+        "meanScore" : 80.3158,
+        "minScore" : 0,
+        "maxScore" : 100
+      }
+    },
+    "keywordWithLabelledSkills" : {
+      "0" : {
+        "pairs" : 31,
+        "meanScore" : 14.9032,
+        "minScore" : 0,
+        "maxScore" : 80
+      },
+      "1" : {
+        "pairs" : 19,
+        "meanScore" : 29.5263,
+        "minScore" : 0,
+        "maxScore" : 56
+      },
+      "2" : {
+        "pairs" : 12,
+        "meanScore" : 47.0833,
+        "minScore" : 31,
+        "maxScore" : 69
+      },
+      "3" : {
+        "pairs" : 19,
+        "meanScore" : 91.9474,
+        "minScore" : 62,
+        "maxScore" : 100
+      }
+    }
+  },
+  "errors" : {
+    "resumeSkillFalsePositives" : [ {
+      "resumeId" : "R03",
+      "skills" : [ "aws", "docker", "kubernetes" ]
+    }, {
+      "resumeId" : "R04",
+      "skills" : [ "javascript" ]
+    }, {
+      "resumeId" : "R09",
+      "skills" : [ "aws", "docker", "kubernetes", "terraform" ]
+    }, {
+      "resumeId" : "R10",
+      "skills" : [ "express", "node.js", "rest" ]
+    }, {
+      "resumeId" : "R27",
+      "skills" : [ "aws", "docker", "java", "kubernetes" ]
+    }, {
+      "resumeId" : "R28",
+      "skills" : [ "pytorch", "tensorflow" ]
+    }, {
+      "resumeId" : "R32",
+      "skills" : [ "swift" ]
+    } ],
+    "resumeSkillFalseNegatives" : [ {
+      "resumeId" : "R02",
+      "skills" : [ "ci/cd" ]
+    }, {
+      "resumeId" : "R07",
+      "skills" : [ "ci/cd" ]
+    }, {
+      "resumeId" : "R19",
+      "skills" : [ "go" ]
+    }, {
+      "resumeId" : "R23",
+      "skills" : [ "agile", "communication", "leadership", "project management", "scrum" ]
+    }, {
+      "resumeId" : "R31",
+      "skills" : [ "aws", "ci/cd", "kubernetes" ]
+    }, {
+      "resumeId" : "R34",
+      "skills" : [ "ci/cd", "github actions", "terraform" ]
+    } ],
+    "jobSkillFalsePositives" : [ {
+      "jobId" : "J04",
+      "skills" : [ "node.js", "react" ]
+    }, {
+      "jobId" : "J12",
+      "skills" : [ "java" ]
+    } ],
+    "jobSkillFalseNegatives" : [ {
+      "jobId" : "J09",
+      "skills" : [ "go" ]
+    } ],
+    "jobSkillSectionErrors" : [ ],
+    "rankingInversions" : [ {
+      "jobId" : "J01",
+      "moreRelevant" : "R02 (relevance 3, score 54)",
+      "scoredHigher" : "R30 (relevance 2, score 62)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R02 (relevance 3, score 54)",
+      "scoredHigher" : "R03 (relevance 2, score 77)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R02 (relevance 3, score 54)",
+      "scoredHigher" : "R04 (relevance 0, score 77)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R30 (relevance 2, score 62)",
+      "scoredHigher" : "R04 (relevance 0, score 77)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R26 (relevance 1, score 31)",
+      "scoredHigher" : "R27 (relevance 0, score 46)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R26 (relevance 1, score 31)",
+      "scoredHigher" : "R04 (relevance 0, score 77)"
+    }, {
+      "jobId" : "J01",
+      "moreRelevant" : "R09 (relevance 1, score 46)",
+      "scoredHigher" : "R04 (relevance 0, score 77)"
+    }, {
+      "jobId" : "J02",
+      "moreRelevant" : "R12 (relevance 2, score 46)",
+      "scoredHigher" : "R04 (relevance 0, score 54)"
+    }, {
+      "jobId" : "J02",
+      "moreRelevant" : "R30 (relevance 2, score 31)",
+      "scoredHigher" : "R04 (relevance 0, score 54)"
+    }, {
+      "jobId" : "J02",
+      "moreRelevant" : "R11 (relevance 2, score 31)",
+      "scoredHigher" : "R04 (relevance 0, score 54)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R07 (relevance 3, score 65)",
+      "scoredHigher" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R34 (relevance 3, score 41)",
+      "scoredHigher" : "R01 (relevance 2, score 53)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R34 (relevance 3, score 41)",
+      "scoredHigher" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R31 (relevance 2, score 0)",
+      "scoredHigher" : "R18 (relevance 1, score 24)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R31 (relevance 2, score 0)",
+      "scoredHigher" : "R27 (relevance 0, score 35)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R31 (relevance 2, score 0)",
+      "scoredHigher" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R01 (relevance 2, score 53)",
+      "scoredHigher" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R18 (relevance 1, score 24)",
+      "scoredHigher" : "R27 (relevance 0, score 35)"
+    }, {
+      "jobId" : "J04",
+      "moreRelevant" : "R18 (relevance 1, score 24)",
+      "scoredHigher" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J05",
+      "moreRelevant" : "R05 (relevance 2, score 33)",
+      "scoredHigher" : "R04 (relevance 0, score 83)"
+    }, {
+      "jobId" : "J05",
+      "moreRelevant" : "R30 (relevance 1, score 25)",
+      "scoredHigher" : "R10 (relevance 0, score 33)"
+    }, {
+      "jobId" : "J05",
+      "moreRelevant" : "R30 (relevance 1, score 25)",
+      "scoredHigher" : "R04 (relevance 0, score 83)"
+    }, {
+      "jobId" : "J06",
+      "moreRelevant" : "R35 (relevance 1, score 10)",
+      "scoredHigher" : "R04 (relevance 0, score 30)"
+    }, {
+      "jobId" : "J06",
+      "moreRelevant" : "R01 (relevance 1, score 0)",
+      "scoredHigher" : "R04 (relevance 0, score 30)"
+    }, {
+      "jobId" : "J07",
+      "moreRelevant" : "R06 (relevance 2, score 44)",
+      "scoredHigher" : "R20 (relevance 1, score 56)"
+    }, {
+      "jobId" : "J08",
+      "moreRelevant" : "R17 (relevance 1, score 25)",
+      "scoredHigher" : "R32 (relevance 0, score 50)"
+    }, {
+      "jobId" : "J09",
+      "moreRelevant" : "R01 (relevance 1, score 63)",
+      "scoredHigher" : "R04 (relevance 0, score 75)"
+    }, {
+      "jobId" : "J09",
+      "moreRelevant" : "R07 (relevance 1, score 63)",
+      "scoredHigher" : "R04 (relevance 0, score 75)"
+    }, {
+      "jobId" : "J11",
+      "moreRelevant" : "R23 (relevance 3, score 0)",
+      "scoredHigher" : "R10 (relevance 1, score 40)"
+    }, {
+      "jobId" : "J11",
+      "moreRelevant" : "R23 (relevance 3, score 0)",
+      "scoredHigher" : "R27 (relevance 0, score 20)"
+    }, {
+      "jobId" : "J12",
+      "moreRelevant" : "R25 (relevance 1, score 0)",
+      "scoredHigher" : "R01 (relevance 0, score 50)"
+    }, {
+      "jobId" : "J12",
+      "moreRelevant" : "R25 (relevance 1, score 0)",
+      "scoredHigher" : "R04 (relevance 0, score 60)"
+    } ],
+    "weakPairsScoredHigh" : [ {
+      "jobId" : "J01",
+      "candidate" : "R04 (relevance 0, score 77)"
+    }, {
+      "jobId" : "J02",
+      "candidate" : "R04 (relevance 0, score 54)"
+    }, {
+      "jobId" : "J04",
+      "candidate" : "R04 (relevance 0, score 71)"
+    }, {
+      "jobId" : "J05",
+      "candidate" : "R04 (relevance 0, score 83)"
+    }, {
+      "jobId" : "J07",
+      "candidate" : "R20 (relevance 1, score 56)"
+    }, {
+      "jobId" : "J08",
+      "candidate" : "R32 (relevance 0, score 50)"
+    }, {
+      "jobId" : "J09",
+      "candidate" : "R01 (relevance 1, score 63)"
+    }, {
+      "jobId" : "J09",
+      "candidate" : "R07 (relevance 1, score 63)"
+    }, {
+      "jobId" : "J09",
+      "candidate" : "R04 (relevance 0, score 75)"
+    }, {
+      "jobId" : "J12",
+      "candidate" : "R01 (relevance 0, score 50)"
+    }, {
+      "jobId" : "J12",
+      "candidate" : "R04 (relevance 0, score 60)"
+    } ],
+    "strongPairsScoredLow" : [ {
+      "jobId" : "J04",
+      "candidate" : "R34 (relevance 3, score 41)"
+    }, {
+      "jobId" : "J11",
+      "candidate" : "R23 (relevance 3, score 0)"
+    } ]
+  }
+}
