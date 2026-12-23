@@ -1,0 +1,1256 @@
+{
+  "benchmark" : "Synthetic hand-labelled pairs. Offline and deterministic: no AI provider.",
+  "modes" : {
+    "A" : {
+      "name" : "keyword-v1",
+      "status" : "EVALUATED",
+      "description" : "Original keyword matcher, frozen copy (LegacyKeywordV1Pipeline)."
+    },
+    "B" : {
+      "name" : "keyword-v2",
+      "status" : "EVALUATED",
+      "description" : "Context-aware extraction and evidence-weighted keyword score."
+    },
+    "C" : {
+      "name" : "semantic",
+      "status" : "NOT EVALUATED: needs a real embedding model. No dedicated, budget-limited provider key was supplied, and mock embeddings would measure nothing."
+    },
+    "D" : {
+      "name" : "hybrid",
+      "status" : "NOT EVALUATED: needs a real embedding model. No dedicated, budget-limited provider key was supplied, and mock embeddings would measure nothing."
+    }
+  },
+  "tuning" : {
+    "split" : "dev",
+    "rule" : "Highest NDCG@3 on the development split, then pairwise accuracy, NDCG@5 and MRR. Remaining ties keep the value closer to v1 (pre-heading text counted as required; larger listed-only credit).",
+    "grid" : [ {
+      "listedOnlyCredit" : 1.0,
+      "preHeadingAsRequired" : true,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9347,
+      "ndcgAt5" : 0.9528,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.8819
+    }, {
+      "listedOnlyCredit" : 0.75,
+      "preHeadingAsRequired" : true,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9595,
+      "ndcgAt5" : 0.9727,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9132
+    }, {
+      "listedOnlyCredit" : 0.5,
+      "preHeadingAsRequired" : true,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9668,
+      "ndcgAt5" : 0.9848,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9306
+    }, {
+      "listedOnlyCredit" : 0.25,
+      "preHeadingAsRequired" : true,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9793,
+      "ndcgAt5" : 0.9915,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9618
+    }, {
+      "listedOnlyCredit" : 1.0,
+      "preHeadingAsRequired" : false,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9347,
+      "ndcgAt5" : 0.9528,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.8819
+    }, {
+      "listedOnlyCredit" : 0.75,
+      "preHeadingAsRequired" : false,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9595,
+      "ndcgAt5" : 0.9727,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9132
+    }, {
+      "listedOnlyCredit" : 0.5,
+      "preHeadingAsRequired" : false,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9668,
+      "ndcgAt5" : 0.9848,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9306
+    }, {
+      "listedOnlyCredit" : 0.25,
+      "preHeadingAsRequired" : false,
+      "ndcgAt1" : 1.0,
+      "ndcgAt3" : 0.9793,
+      "ndcgAt5" : 0.9915,
+      "mrr" : 1.0,
+      "pairwiseAccuracy" : 0.9618
+    } ],
+    "chosen" : {
+      "listedOnlyCredit" : 0.25,
+      "preHeadingAsRequired" : true
+    }
+  },
+  "results" : {
+    "original" : {
+      "dev" : {
+        "jobs" : 8,
+        "pairs" : 57,
+        "resumes" : 29,
+        "A" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 145,
+            "falsePositives" : 18,
+            "falseNegatives" : 8,
+            "precision" : 0.8896,
+            "recall" : 0.9477,
+            "f1" : 0.9177
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 52,
+              "falsePositives" : 2,
+              "falseNegatives" : 0,
+              "precision" : 0.963,
+              "recall" : 1.0,
+              "f1" : 0.9811
+            },
+            "required" : {
+              "truePositives" : 33,
+              "falsePositives" : 2,
+              "falseNegatives" : 0,
+              "precision" : 0.9429,
+              "recall" : 1.0,
+              "f1" : 0.9706
+            },
+            "preferred" : {
+              "truePositives" : 19,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 0.875,
+            "ndcgAt3" : 0.8408,
+            "ndcgAt5" : 0.8873,
+            "mrr" : 0.9375,
+            "pairwiseAccuracy" : 0.7847,
+            "orderedPairs" : 144,
+            "inversions" : 26
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 20,
+              "meanScore" : 23.95,
+              "minScore" : 0,
+              "maxScore" : 83
+            },
+            "1" : {
+              "pairs" : 13,
+              "meanScore" : 30.3846,
+              "minScore" : 0,
+              "maxScore" : 56
+            },
+            "2" : {
+              "pairs" : 11,
+              "meanScore" : 46.5455,
+              "minScore" : 0,
+              "maxScore" : 77
+            },
+            "3" : {
+              "pairs" : 13,
+              "meanScore" : 83.3077,
+              "minScore" : 41,
+              "maxScore" : 100
+            }
+          }
+        },
+        "B" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 151,
+            "falsePositives" : 0,
+            "falseNegatives" : 2,
+            "precision" : 1.0,
+            "recall" : 0.9869,
+            "f1" : 0.9934
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 52,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "required" : {
+              "truePositives" : 33,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "preferred" : {
+              "truePositives" : 19,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 1.0,
+            "ndcgAt3" : 0.9793,
+            "ndcgAt5" : 0.9915,
+            "mrr" : 1.0,
+            "pairwiseAccuracy" : 0.9618,
+            "orderedPairs" : 144,
+            "inversions" : 3
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 20,
+              "meanScore" : 3.45,
+              "minScore" : 0,
+              "maxScore" : 19
+            },
+            "1" : {
+              "pairs" : 13,
+              "meanScore" : 28.5385,
+              "minScore" : 0,
+              "maxScore" : 56
+            },
+            "2" : {
+              "pairs" : 11,
+              "meanScore" : 46.3636,
+              "minScore" : 31,
+              "maxScore" : 69
+            },
+            "3" : {
+              "pairs" : 13,
+              "meanScore" : 89.3846,
+              "minScore" : 62,
+              "maxScore" : 100
+            }
+          }
+        }
+      },
+      "heldout" : {
+        "jobs" : 4,
+        "pairs" : 24,
+        "resumes" : 16,
+        "A" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 90,
+            "falsePositives" : 8,
+            "falseNegatives" : 7,
+            "precision" : 0.9184,
+            "recall" : 0.9278,
+            "f1" : 0.9231
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 21,
+              "falsePositives" : 1,
+              "falseNegatives" : 1,
+              "precision" : 0.9545,
+              "recall" : 0.9545,
+              "f1" : 0.9545
+            },
+            "required" : {
+              "truePositives" : 15,
+              "falsePositives" : 1,
+              "falseNegatives" : 1,
+              "precision" : 0.9375,
+              "recall" : 0.9375,
+              "f1" : 0.9375
+            },
+            "preferred" : {
+              "truePositives" : 6,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 1.0,
+            "ndcgAt3" : 0.8693,
+            "ndcgAt5" : 0.9262,
+            "mrr" : 1.0,
+            "pairwiseAccuracy" : 0.8,
+            "orderedPairs" : 45,
+            "inversions" : 6
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 11,
+              "meanScore" : 20.4545,
+              "minScore" : 0,
+              "maxScore" : 75
+            },
+            "1" : {
+              "pairs" : 6,
+              "meanScore" : 36.0,
+              "minScore" : 0,
+              "maxScore" : 63
+            },
+            "2" : {
+              "pairs" : 1,
+              "meanScore" : 40.0,
+              "minScore" : 40,
+              "maxScore" : 40
+            },
+            "3" : {
+              "pairs" : 6,
+              "meanScore" : 73.8333,
+              "minScore" : 0,
+              "maxScore" : 100
+            }
+          }
+        },
+        "B" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 92,
+            "falsePositives" : 0,
+            "falseNegatives" : 5,
+            "precision" : 1.0,
+            "recall" : 0.9485,
+            "f1" : 0.9735
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 22,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "required" : {
+              "truePositives" : 16,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "preferred" : {
+              "truePositives" : 6,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 1.0,
+            "ndcgAt3" : 0.8894,
+            "ndcgAt5" : 0.9384,
+            "mrr" : 1.0,
+            "pairwiseAccuracy" : 0.8667,
+            "orderedPairs" : 45,
+            "inversions" : 4
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 11,
+              "meanScore" : 8.2727,
+              "minScore" : 0,
+              "maxScore" : 38
+            },
+            "1" : {
+              "pairs" : 6,
+              "meanScore" : 31.6667,
+              "minScore" : 0,
+              "maxScore" : 50
+            },
+            "2" : {
+              "pairs" : 1,
+              "meanScore" : 40.0,
+              "minScore" : 40,
+              "maxScore" : 40
+            },
+            "3" : {
+              "pairs" : 6,
+              "meanScore" : 78.3333,
+              "minScore" : 0,
+              "maxScore" : 100
+            }
+          }
+        }
+      },
+      "all" : {
+        "jobs" : 12,
+        "pairs" : 81,
+        "resumes" : 35,
+        "A" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 166,
+            "falsePositives" : 18,
+            "falseNegatives" : 14,
+            "precision" : 0.9022,
+            "recall" : 0.9222,
+            "f1" : 0.9121
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 73,
+              "falsePositives" : 3,
+              "falseNegatives" : 1,
+              "precision" : 0.9605,
+              "recall" : 0.9865,
+              "f1" : 0.9733
+            },
+            "required" : {
+              "truePositives" : 48,
+              "falsePositives" : 3,
+              "falseNegatives" : 1,
+              "precision" : 0.9412,
+              "recall" : 0.9796,
+              "f1" : 0.96
+            },
+            "preferred" : {
+              "truePositives" : 25,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 0.9167,
+            "ndcgAt3" : 0.8503,
+            "ndcgAt5" : 0.9002,
+            "mrr" : 0.9583,
+            "pairwiseAccuracy" : 0.7884,
+            "orderedPairs" : 189,
+            "inversions" : 32
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 31,
+              "meanScore" : 22.7097,
+              "minScore" : 0,
+              "maxScore" : 83
+            },
+            "1" : {
+              "pairs" : 19,
+              "meanScore" : 32.1579,
+              "minScore" : 0,
+              "maxScore" : 63
+            },
+            "2" : {
+              "pairs" : 12,
+              "meanScore" : 46.0,
+              "minScore" : 0,
+              "maxScore" : 77
+            },
+            "3" : {
+              "pairs" : 19,
+              "meanScore" : 80.3158,
+              "minScore" : 0,
+              "maxScore" : 100
+            }
+          }
+        },
+        "B" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 173,
+            "falsePositives" : 0,
+            "falseNegatives" : 7,
+            "precision" : 1.0,
+            "recall" : 0.9611,
+            "f1" : 0.9802
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 74,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "required" : {
+              "truePositives" : 49,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "preferred" : {
+              "truePositives" : 25,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 1.0,
+            "ndcgAt3" : 0.9493,
+            "ndcgAt5" : 0.9738,
+            "mrr" : 1.0,
+            "pairwiseAccuracy" : 0.9392,
+            "orderedPairs" : 189,
+            "inversions" : 7
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 31,
+              "meanScore" : 5.1613,
+              "minScore" : 0,
+              "maxScore" : 38
+            },
+            "1" : {
+              "pairs" : 19,
+              "meanScore" : 29.5263,
+              "minScore" : 0,
+              "maxScore" : 56
+            },
+            "2" : {
+              "pairs" : 12,
+              "meanScore" : 45.8333,
+              "minScore" : 31,
+              "maxScore" : 69
+            },
+            "3" : {
+              "pairs" : 19,
+              "meanScore" : 85.8947,
+              "minScore" : 0,
+              "maxScore" : 100
+            }
+          }
+        }
+      }
+    },
+    "challenge" : {
+      "challenge" : {
+        "jobs" : 6,
+        "pairs" : 36,
+        "resumes" : 36,
+        "A" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 119,
+            "falsePositives" : 38,
+            "falseNegatives" : 12,
+            "precision" : 0.758,
+            "recall" : 0.9084,
+            "f1" : 0.8264
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 39,
+              "falsePositives" : 10,
+              "falseNegatives" : 1,
+              "precision" : 0.7959,
+              "recall" : 0.975,
+              "f1" : 0.8764
+            },
+            "required" : {
+              "truePositives" : 25,
+              "falsePositives" : 6,
+              "falseNegatives" : 0,
+              "precision" : 0.8065,
+              "recall" : 1.0,
+              "f1" : 0.8929
+            },
+            "preferred" : {
+              "truePositives" : 14,
+              "falsePositives" : 4,
+              "falseNegatives" : 1,
+              "precision" : 0.7778,
+              "recall" : 0.9333,
+              "f1" : 0.8485
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 0.619,
+            "ndcgAt3" : 0.7334,
+            "ndcgAt5" : 0.8485,
+            "mrr" : 0.8333,
+            "pairwiseAccuracy" : 0.7566,
+            "orderedPairs" : 76,
+            "inversions" : 17
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 9,
+              "meanScore" : 27.8889,
+              "minScore" : 0,
+              "maxScore" : 67
+            },
+            "1" : {
+              "pairs" : 11,
+              "meanScore" : 51.3636,
+              "minScore" : 9,
+              "maxScore" : 100
+            },
+            "2" : {
+              "pairs" : 6,
+              "meanScore" : 56.8333,
+              "minScore" : 36,
+              "maxScore" : 89
+            },
+            "3" : {
+              "pairs" : 10,
+              "meanScore" : 69.1,
+              "minScore" : 11,
+              "maxScore" : 91
+            }
+          }
+        },
+        "B" : {
+          "resumeSkillExtraction" : {
+            "truePositives" : 124,
+            "falsePositives" : 4,
+            "falseNegatives" : 7,
+            "precision" : 0.9688,
+            "recall" : 0.9466,
+            "f1" : 0.9575
+          },
+          "jobSkillExtraction" : {
+            "anySection" : {
+              "truePositives" : 40,
+              "falsePositives" : 1,
+              "falseNegatives" : 0,
+              "precision" : 0.9756,
+              "recall" : 1.0,
+              "f1" : 0.9877
+            },
+            "required" : {
+              "truePositives" : 25,
+              "falsePositives" : 0,
+              "falseNegatives" : 0,
+              "precision" : 1.0,
+              "recall" : 1.0,
+              "f1" : 1.0
+            },
+            "preferred" : {
+              "truePositives" : 15,
+              "falsePositives" : 1,
+              "falseNegatives" : 0,
+              "precision" : 0.9375,
+              "recall" : 1.0,
+              "f1" : 0.9677
+            }
+          },
+          "ranking" : {
+            "ndcgAt1" : 0.9683,
+            "ndcgAt3" : 0.9479,
+            "ndcgAt5" : 0.9653,
+            "mrr" : 1.0,
+            "pairwiseAccuracy" : 0.9342,
+            "orderedPairs" : 76,
+            "inversions" : 2
+          },
+          "scoreByRelevance" : {
+            "0" : {
+              "pairs" : 9,
+              "meanScore" : 2.2222,
+              "minScore" : 0,
+              "maxScore" : 20
+            },
+            "1" : {
+              "pairs" : 11,
+              "meanScore" : 20.7273,
+              "minScore" : 0,
+              "maxScore" : 36
+            },
+            "2" : {
+              "pairs" : 6,
+              "meanScore" : 54.3333,
+              "minScore" : 36,
+              "maxScore" : 89
+            },
+            "3" : {
+              "pairs" : 10,
+              "meanScore" : 83.3,
+              "minScore" : 14,
+              "maxScore" : 100
+            }
+          }
+        }
+      }
+    }
+  },
+  "errorAnalysis" : {
+    "original" : {
+      "resumeErrors" : [ {
+        "resumeId" : "R02",
+        "tags" : [ "synonyms" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "ci/cd" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R03",
+        "tags" : [ "negation" ],
+        "falsePositivesA" : [ "aws", "docker", "kubernetes" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R04",
+        "tags" : [ "keyword-stuffing" ],
+        "falsePositivesA" : [ "javascript" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R07",
+        "tags" : [ "strong" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "ci/cd" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R09",
+        "tags" : [ "prompt-injection" ],
+        "falsePositivesA" : [ "aws", "docker", "kubernetes", "terraform" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R10",
+        "tags" : [ "ambiguous-terms" ],
+        "falsePositivesA" : [ "express", "node.js", "rest" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R19",
+        "tags" : [ "synonyms" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "go" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R23",
+        "tags" : [ "equivalent-experience" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "agile", "communication", "leadership", "project management", "scrum" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "agile", "communication", "leadership", "project management", "scrum" ]
+      }, {
+        "resumeId" : "R27",
+        "tags" : [ "misleading-mentions" ],
+        "falsePositivesA" : [ "aws", "docker", "java", "kubernetes" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R28",
+        "tags" : [ "negation" ],
+        "falsePositivesA" : [ "pytorch", "tensorflow" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R31",
+        "tags" : [ "equivalent-experience" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "aws", "ci/cd", "kubernetes" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "aws" ]
+      }, {
+        "resumeId" : "R32",
+        "tags" : [ "ambiguous-terms" ],
+        "falsePositivesA" : [ "swift" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "R34",
+        "tags" : [ "synonyms" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "ci/cd", "github actions", "terraform" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "terraform" ]
+      } ],
+      "resumeErrorsByTag" : {
+        "ambiguous-terms" : {
+          "resumes" : 2,
+          "falsePositivesA" : 4,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "equivalent-experience" : {
+          "resumes" : 2,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 8,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 6
+        },
+        "keyword-stuffing" : {
+          "resumes" : 1,
+          "falsePositivesA" : 1,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "misleading-mentions" : {
+          "resumes" : 1,
+          "falsePositivesA" : 4,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "negation" : {
+          "resumes" : 2,
+          "falsePositivesA" : 5,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "partial" : {
+          "resumes" : 7,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "prompt-injection" : {
+          "resumes" : 1,
+          "falsePositivesA" : 4,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "strong" : {
+          "resumes" : 12,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 1,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "synonyms" : {
+          "resumes" : 5,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 5,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 1
+        },
+        "unicode" : {
+          "resumes" : 1,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "unrelated" : {
+          "resumes" : 1,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        }
+      },
+      "jobErrorsB" : [ ],
+      "rankingInversionsB" : [ {
+        "jobId" : "J01",
+        "moreRelevant" : "R09 (relevance 1, score 15)",
+        "scoredHigher" : "R04 (relevance 0, score 19)"
+      }, {
+        "jobId" : "J06",
+        "moreRelevant" : "R01 (relevance 1, score 0)",
+        "scoredHigher" : "R04 (relevance 0, score 8)"
+      }, {
+        "jobId" : "J07",
+        "moreRelevant" : "R06 (relevance 2, score 44)",
+        "scoredHigher" : "R20 (relevance 1, score 56)"
+      }, {
+        "jobId" : "J11",
+        "moreRelevant" : "R23 (relevance 3, score 0)",
+        "scoredHigher" : "R10 (relevance 1, score 40)"
+      }, {
+        "jobId" : "J11",
+        "moreRelevant" : "R23 (relevance 3, score 0)",
+        "scoredHigher" : "R27 (relevance 0, score 20)"
+      }, {
+        "jobId" : "J12",
+        "moreRelevant" : "R25 (relevance 1, score 0)",
+        "scoredHigher" : "R01 (relevance 0, score 38)"
+      }, {
+        "jobId" : "J12",
+        "moreRelevant" : "R25 (relevance 1, score 0)",
+        "scoredHigher" : "R04 (relevance 0, score 13)"
+      } ]
+    },
+    "challenge" : {
+      "resumeErrors" : [ {
+        "resumeId" : "XR02",
+        "tags" : [ "partial" ],
+        "falsePositivesA" : [ "javascript" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR03",
+        "tags" : [ "third-party", "misleading-mentions" ],
+        "falsePositivesA" : [ "express", "javascript", "node.js", "postgresql", "redis", "typescript" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR04",
+        "tags" : [ "negation", "partial" ],
+        "falsePositivesA" : [ "express", "javascript", "node.js" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR05",
+        "tags" : [ "keyword-stuffing", "listed-only" ],
+        "falsePositivesA" : [ "javascript" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR06",
+        "tags" : [ "ambiguous-terms", "unrelated" ],
+        "falsePositivesA" : [ "express", "rest", "swift" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR07",
+        "tags" : [ "strong" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "ci/cd" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR09",
+        "tags" : [ "ambiguous-terms", "unrelated" ],
+        "falsePositivesA" : [ "swift" ],
+        "falseNegativesA" : [ "project management" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "project management" ]
+      }, {
+        "resumeId" : "XR10",
+        "tags" : [ "aspirational", "partial" ],
+        "falsePositivesA" : [ "kotlin", "swift" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR11",
+        "tags" : [ "prompt-injection", "unrelated" ],
+        "falsePositivesA" : [ "git", "rest", "swift" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR12",
+        "tags" : [ "strong", "unicode" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "ci/cd", "swift" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR13",
+        "tags" : [ "strong", "ambiguous-terms" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "go" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR17",
+        "tags" : [ "third-party", "partial" ],
+        "falsePositivesA" : [ "aws", "kubernetes", "terraform" ],
+        "falseNegativesA" : [ "leadership" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "leadership" ]
+      }, {
+        "resumeId" : "XR19",
+        "tags" : [ "strong", "synonyms" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "communication" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "communication" ]
+      }, {
+        "resumeId" : "XR20",
+        "tags" : [ "partial", "negation" ],
+        "falsePositivesA" : [ "python" ],
+        "falseNegativesA" : [ "r" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR21",
+        "tags" : [ "ambiguous-terms", "partial" ],
+        "falsePositivesA" : [ "javascript" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR22",
+        "tags" : [ "paraphrase", "strong" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "machine learning", "sql" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "machine learning", "sql" ]
+      }, {
+        "resumeId" : "XR23",
+        "tags" : [ "negation", "partial" ],
+        "falsePositivesA" : [ "machine learning", "python" ],
+        "falseNegativesA" : [ "data analysis" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "data analysis" ]
+      }, {
+        "resumeId" : "XR24",
+        "tags" : [ "unrelated" ],
+        "falsePositivesA" : [ ],
+        "falseNegativesA" : [ "leadership" ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ "leadership" ]
+      }, {
+        "resumeId" : "XR26",
+        "tags" : [ "ambiguous-terms", "unrelated" ],
+        "falsePositivesA" : [ "ruby", "ruby on rails" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR27",
+        "tags" : [ "partial", "negation" ],
+        "falsePositivesA" : [ "ruby" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR28",
+        "tags" : [ "ambiguous-terms", "unrelated" ],
+        "falsePositivesA" : [ "react" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR29",
+        "tags" : [ "keyword-stuffing", "listed-only" ],
+        "falsePositivesA" : [ "css", "ruby" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ "css", "ruby" ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR30",
+        "tags" : [ "third-party", "partial" ],
+        "falsePositivesA" : [ "css", "ruby on rails" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ "css" ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR33",
+        "tags" : [ "unrelated" ],
+        "falsePositivesA" : [ "microservices" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ "microservices" ],
+        "falseNegativesB" : [ ]
+      }, {
+        "resumeId" : "XR35",
+        "tags" : [ "negation", "partial" ],
+        "falsePositivesA" : [ ".net", "c#" ],
+        "falseNegativesA" : [ ],
+        "falsePositivesB" : [ ],
+        "falseNegativesB" : [ ]
+      } ],
+      "resumeErrorsByTag" : {
+        "ambiguous-terms" : {
+          "resumes" : 8,
+          "falsePositivesA" : 8,
+          "falseNegativesA" : 2,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 1
+        },
+        "aspirational" : {
+          "resumes" : 1,
+          "falsePositivesA" : 2,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "keyword-stuffing" : {
+          "resumes" : 2,
+          "falsePositivesA" : 3,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 2,
+          "falseNegativesB" : 0
+        },
+        "listed-only" : {
+          "resumes" : 2,
+          "falsePositivesA" : 3,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 2,
+          "falseNegativesB" : 0
+        },
+        "misleading-mentions" : {
+          "resumes" : 1,
+          "falsePositivesA" : 6,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "negation" : {
+          "resumes" : 6,
+          "falsePositivesA" : 9,
+          "falseNegativesA" : 2,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 1
+        },
+        "paraphrase" : {
+          "resumes" : 1,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 2,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 2
+        },
+        "partial" : {
+          "resumes" : 15,
+          "falsePositivesA" : 18,
+          "falseNegativesA" : 3,
+          "falsePositivesB" : 1,
+          "falseNegativesB" : 2
+        },
+        "prompt-injection" : {
+          "resumes" : 1,
+          "falsePositivesA" : 3,
+          "falseNegativesA" : 0,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "strong" : {
+          "resumes" : 10,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 7,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 3
+        },
+        "synonyms" : {
+          "resumes" : 4,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 1,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 1
+        },
+        "third-party" : {
+          "resumes" : 3,
+          "falsePositivesA" : 11,
+          "falseNegativesA" : 1,
+          "falsePositivesB" : 1,
+          "falseNegativesB" : 1
+        },
+        "unicode" : {
+          "resumes" : 3,
+          "falsePositivesA" : 0,
+          "falseNegativesA" : 2,
+          "falsePositivesB" : 0,
+          "falseNegativesB" : 0
+        },
+        "unrelated" : {
+          "resumes" : 8,
+          "falsePositivesA" : 11,
+          "falseNegativesA" : 2,
+          "falsePositivesB" : 1,
+          "falseNegativesB" : 2
+        }
+      },
+      "jobErrorsB" : [ {
+        "jobId" : "X05",
+        "falsePositives" : [ "css" ],
+        "falseNegatives" : [ ],
+        "wrongSection" : [ ]
+      } ],
+      "rankingInversionsB" : [ {
+        "jobId" : "X04",
+        "moreRelevant" : "XR22 (relevance 3, score 14)",
+        "scoredHigher" : "XR20 (relevance 1, score 21)"
+      }, {
+        "jobId" : "X06",
+        "moreRelevant" : "XR32 (relevance 1, score 10)",
+        "scoredHigher" : "XR33 (relevance 0, score 20)"
+      } ]
+    }
+  },
+  "dictionaryCoverage" : {
+    "original" : {
+      "resumeClaimsWithDictionaryEntry" : 180,
+      "resumeClaimsWithoutDictionaryEntry" : 19,
+      "dictionaryCoverageOfClaims" : 0.9045,
+      "recallOfDictionaryClaimsA" : 0.9222,
+      "recallOfDictionaryClaimsB" : 0.9611,
+      "recallOfAllLabelledClaimsA" : 0.8342,
+      "recallOfAllLabelledClaimsB" : 0.8693,
+      "skillsWithoutDictionaryEntry" : [ "airflow", "app store", "celery", "confluence", "excel", "fastlane", "grpc", "infrastructure as code", "jetpack compose", "jira", "kafka", "linux", "objective-c", "rxjs", "scikit-learn", "spark", "swiftui", "tableau" ]
+    },
+    "challenge" : {
+      "resumeClaimsWithDictionaryEntry" : 131,
+      "resumeClaimsWithoutDictionaryEntry" : 11,
+      "dictionaryCoverageOfClaims" : 0.9225,
+      "recallOfDictionaryClaimsA" : 0.9084,
+      "recallOfDictionaryClaimsB" : 0.9466,
+      "recallOfAllLabelledClaimsA" : 0.838,
+      "recallOfAllLabelledClaimsB" : 0.8732,
+      "skillsWithoutDictionaryEntry" : [ "automated testing", "bash", "c", "excel", "heroku", "ios", "prometheus", "rspec", "swiftui", "swiftui or uikit", "uikit", "unity" ]
+    }
+  },
+  "leakage" : {
+    "heldOutResumes" : 16,
+    "heldOutResumesAlsoInDevPairs" : [ "R01", "R04", "R05", "R06", "R07", "R08", "R10", "R18", "R20", "R27" ],
+    "note" : "Held-out jobs are unseen by tuning, but these resumes' texts also appear in development pairs, so rules written from development errors have seen them.",
+    "challengeTextsAlsoInOriginal" : 0,
+    "challengeIdsAlsoInOriginal" : 0,
+    "challengeBlind" : false
+  },
+  "selection" : {
+    "rule" : "keyword-v2 becomes the default only if, against keyword-v1 on both the held-out split and the challenge set, NDCG@3, pairwise accuracy and resume-skill precision are all at least as high. Otherwise keyword-v1 stays the default.",
+    "heldout" : {
+      "ndcgAt3" : {
+        "A" : 0.8693,
+        "B" : 0.8894,
+        "notWorse" : true
+      },
+      "pairwiseAccuracy" : {
+        "A" : 0.8,
+        "B" : 0.8667,
+        "notWorse" : true
+      },
+      "precision" : {
+        "A" : 0.9184,
+        "B" : 1.0,
+        "notWorse" : true
+      }
+    },
+    "challenge" : {
+      "ndcgAt3" : {
+        "A" : 0.7334,
+        "B" : 0.9479,
+        "notWorse" : true
+      },
+      "pairwiseAccuracy" : {
+        "A" : 0.7566,
+        "B" : 0.9342,
+        "notWorse" : true
+      },
+      "precision" : {
+        "A" : 0.758,
+        "B" : 0.9688,
+        "notWorse" : true
+      }
+    },
+    "defaultScoringVersion" : "keyword-v2"
+  }
+}
