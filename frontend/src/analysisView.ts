@@ -98,15 +98,31 @@ export function describePriority(priority: number | null): string | null {
 const REMOVAL_REASONS: Record<string, string> = {
   EVIDENCE_NOT_IN_RESUME: 'quoted text that is not in your resume',
   SKILL_NOT_SUPPORTED: 'named a skill your resume does not support',
+  SKILL_ONLY_LISTED: 'treated a skill your resume only lists as experience',
+  EVIDENCE_TOO_WEAK: 'quoted too little of your resume to show anything',
   CONTRADICTS_RESUME: 'contradicted your resume',
-  SUGGESTS_UNSUPPORTED_CLAIM: 'suggested claiming a skill your resume does not show',
+  SUGGESTS_UNSUPPORTED_CLAIM: 'suggested claiming something your resume does not show',
+  SCORE_OR_RANKING: 'gave a score or ranking (the keyword score is the only score)',
   HIRING_DECISION: 'made or predicted a hiring decision',
   PERSONAL_ATTRIBUTE: 'referred to personal attributes',
   INSTRUCTION_LIKE: 'read like instructions',
 }
 
+/** The server's section for the whole reply, when it was withheld. */
+export const WHOLE_REPLY = 'analysis'
+
+/**
+ * Whether the server withheld the AI's whole reply, because it appeared to
+ * follow instructions found in the documents. The server's notice says so.
+ */
+export function isWithheld(result: ResumeAnalysisResult): boolean {
+  return !!result.removedItems?.some((item) => item.section === WHOLE_REPLY)
+}
+
 /** One sentence on what the server removed from the AI's reply, or null. */
 export function describeRemovals(removed: RemovedItem[] | undefined): string | null {
+  // A withheld reply is explained by the server's notice, not counted as items.
+  removed = removed?.filter((item) => item.section !== WHOLE_REPLY)
   if (!removed || removed.length === 0) {
     return null
   }
@@ -122,6 +138,9 @@ export function describeRemovals(removed: RemovedItem[] | undefined): string | n
  * must not read as if the AI found nothing.
  */
 export function emptySectionMessage(section: string, removed: RemovedItem[] | undefined, none: string): string {
+  if (removed?.some((item) => item.section === WHOLE_REPLY)) {
+    return 'Not shown: the AI reply was withheld (see the note above)'
+  }
   return removed?.some((item) => item.section === section) ? 'None left after the checks described above' : none
 }
 
