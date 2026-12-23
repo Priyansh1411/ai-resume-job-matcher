@@ -12,23 +12,18 @@ import java.util.function.ToIntBiFunction;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.resumematcher.backend.matching.JobDescriptionRequirementParser;
-import com.resumematcher.backend.matching.JobDescriptionSkills;
-import com.resumematcher.backend.matching.KeywordResumeJobMatcher;
 import com.resumematcher.backend.matching.benchmark.BenchmarkDataset.Job;
 import com.resumematcher.backend.matching.benchmark.BenchmarkDataset.Pair;
 import com.resumematcher.backend.matching.benchmark.BenchmarkDataset.Resume;
 import com.resumematcher.backend.matching.benchmark.RankingMetrics.Candidate;
 import com.resumematcher.backend.matching.benchmark.RankingMetrics.SetCounts;
-import com.resumematcher.backend.profile.RuleBasedResumeProfileExtractor;
-import com.resumematcher.backend.profile.SkillDictionary;
-import com.resumematcher.backend.profile.SkillKeywordMatcher;
+import com.resumematcher.backend.matching.benchmark.BenchmarkPipeline.JobSkills;
 
 /**
- * Runs the production keyword pipeline - the same SkillDictionary,
- * profile extractor, requirement parser and KeywordResumeJobMatcher the API
- * uses - over the benchmark and reports how far its output is from the
- * labels. Deterministic and offline: no network, no AI provider, no Spring
+ * Runs one {@link BenchmarkPipeline} over a labelled dataset and reports how
+ * far its output is from the labels. With the default
+ * {@link LegacyKeywordV1Pipeline} it reproduces the recorded baseline (the
+ * keyword pipeline as shipped before Batch 4). Deterministic and offline: no network, no AI provider, no Spring
  * context. The semantic (embedding) matcher is deliberately not evaluated
  * here: doing so needs a real embedding model, and a mock embedding would
  * measure nothing (see docs/matching-benchmark.md).
@@ -45,20 +40,17 @@ final class MatchingBenchmark {
 
 	private final BenchmarkDataset dataset;
 	private final Set<String> vocabulary;
-	private final SkillKeywordMatcher skillKeywordMatcher;
-	private final RuleBasedResumeProfileExtractor profileExtractor;
-	private final JobDescriptionRequirementParser requirementParser;
-	private final KeywordResumeJobMatcher keywordMatcher;
+	private final BenchmarkPipeline pipeline;
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	MatchingBenchmark(BenchmarkDataset dataset) {
+		this(dataset, new LegacyKeywordV1Pipeline());
+	}
+
+	MatchingBenchmark(BenchmarkDataset dataset, BenchmarkPipeline pipeline) {
 		this.dataset = dataset;
-		SkillDictionary dictionary = new SkillDictionary();
-		this.vocabulary = dictionary.getAliasesByCanonicalSkill().keySet();
-		this.skillKeywordMatcher = new SkillKeywordMatcher(dictionary);
-		this.profileExtractor = new RuleBasedResumeProfileExtractor(skillKeywordMatcher);
-		this.requirementParser = new JobDescriptionRequirementParser(skillKeywordMatcher);
-		this.keywordMatcher = new KeywordResumeJobMatcher(requirementParser);
+		this.pipeline = pipeline;
+		this.vocabulary = pipeline.vocabulary();
 	}
 
 	Set<String> vocabulary() {
@@ -66,12 +58,12 @@ final class MatchingBenchmark {
 	}
 
 	Set<String> extractedSkills(Resume resume) {
-		return profileExtractor.extract(resume.text()).skills();
+		return pipeline.resumeSkills(resume.text());
 	}
 
-	/** What the API returns for this pair (keyword matcher, semantic matching off). */
+	/** The pipeline's score for this pair (v1: what the API returned before Batch 4). */
 	int keywordScore(Job job, Resume resume) {
-		return keywordMatcher.match(extractedSkills(resume), resume.text(), job.text()).matchScorePercentage();
+		return pipeline.score(job, resume);
 	}
 
 	/**
@@ -80,14 +72,7 @@ final class MatchingBenchmark {
 	 * formula itself.
 	 */
 	int labelledSkillsScore(Job job, Resume resume) {
-		JobDescriptionRequirementParser labelled = new JobDescriptionRequirementParser(skillKeywordMatcher) {
-			@Override
-			public JobDescriptionSkills parse(String jobDescriptionText) {
-				return new JobDescriptionSkills(new LinkedHashSet<>(job.required()), new LinkedHashSet<>(job.preferred()));
-			}
-		};
-		return new KeywordResumeJobMatcher(labelled)
-				.match(new LinkedHashSet<>(resume.skills()), resume.text(), job.text()).matchScorePercentage();
+		return pipeline.labelledScore(job, resume);
 	}
 
 	ObjectNode run() {
@@ -141,16 +126,16 @@ final class MatchingBenchmark {
 
 	private ObjectNode jobSkillExtraction() {
 		ObjectNode node = mapper.createObjectNode();
-		for (String split : List.of(DEV, HELD_OUT, "all")) {
+		for (String split : splits()) {
 			SetCounts any = new SetCounts(0, 0, 0);
 			SetCounts required = new SetCounts(0, 0, 0);
 			SetCounts preferred = new SetCounts(0, 0, 0);
 			for (Job job : jobsIn(split)) {
-				JobDescriptionSkills parsed = requirementParser.parse(job.text());
-				Set<String> parsedAny = union(parsed.requiredSkills(), parsed.preferredSkills());
+				JobSkills parsed = pipeline.jobSkills(job.text());
+				Set<String> parsedAny = union(parsed.required(), parsed.preferred());
 				any = any.plus(RankingMetrics.compare(parsedAny, union(job.required(), job.preferred())));
-				required = required.plus(RankingMetrics.compare(parsed.requiredSkills(), Set.copyOf(job.required())));
-				preferred = preferred.plus(RankingMetrics.compare(parsed.preferredSkills(), Set.copyOf(job.preferred())));
+				required = required.plus(RankingMetrics.compare(parsed.required(), Set.copyOf(job.required())));
+				preferred = preferred.plus(RankingMetrics.compare(parsed.preferred(), Set.copyOf(job.preferred())));
 			}
 			ObjectNode splitNode = node.putObject(split);
 			splitNode.set("anySection", counts(any));
@@ -162,7 +147,7 @@ final class MatchingBenchmark {
 
 	private ObjectNode ranking(ToIntBiFunction<Job, Resume> scorer) {
 		ObjectNode node = mapper.createObjectNode();
-		for (String split : List.of(DEV, HELD_OUT, "all")) {
+		for (String split : splits()) {
 			List<Job> jobs = jobsIn(split);
 			double ndcg1 = 0;
 			double ndcg3 = 0;
@@ -233,13 +218,13 @@ final class MatchingBenchmark {
 		ArrayNode jobFalseNegatives = node.putArray("jobSkillFalseNegatives");
 		ArrayNode sectionErrors = node.putArray("jobSkillSectionErrors");
 		for (Job job : dataset.jobs()) {
-			JobDescriptionSkills parsed = requirementParser.parse(job.text());
-			Set<String> parsedAny = union(parsed.requiredSkills(), parsed.preferredSkills());
+			JobSkills parsed = pipeline.jobSkills(job.text());
+			Set<String> parsedAny = union(parsed.required(), parsed.preferred());
 			Set<String> labelledAny = union(job.required(), job.preferred());
 			addIfAny(jobFalsePositives, "jobId", job.id(), minus(parsedAny, labelledAny));
 			addIfAny(jobFalseNegatives, "jobId", job.id(), minus(labelledAny, parsedAny));
 			for (String skill : new TreeSet<>(parsedAny)) {
-				boolean parsedRequired = parsed.requiredSkills().contains(skill);
+				boolean parsedRequired = parsed.required().contains(skill);
 				if (labelledAny.contains(skill) && parsedRequired != job.required().contains(skill)) {
 					ObjectNode error = sectionErrors.addObject();
 					error.put("jobId", job.id());
@@ -280,6 +265,19 @@ final class MatchingBenchmark {
 				.map(p -> new Candidate(p.resumeId(), p.relevance(),
 						scorer.applyAsInt(job, dataset.resume(p.resumeId()))))
 				.toList();
+	}
+
+	/** The dataset's splits in a stable order (dev, heldout, others), then "all". */
+	List<String> splits() {
+		List<String> splits = new ArrayList<>();
+		for (String known : List.of(DEV, HELD_OUT)) {
+			if (dataset.jobs().stream().anyMatch(j -> j.split().equals(known))) {
+				splits.add(known);
+			}
+		}
+		dataset.jobs().stream().map(Job::split).distinct().filter(s -> !splits.contains(s)).forEach(splits::add);
+		splits.add("all");
+		return splits;
 	}
 
 	private List<Job> jobsIn(String split) {
