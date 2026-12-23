@@ -11,6 +11,7 @@ import com.resumematcher.backend.security.InvalidCredentialsException;
 import com.resumematcher.backend.security.JwtClaims;
 import com.resumematcher.backend.security.JwtService;
 import com.resumematcher.backend.security.RateLimitExceededException;
+import com.resumematcher.backend.security.RevocationStatusUnavailableException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -82,6 +83,15 @@ public class AuthController {
 		return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
 				.header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
 				.body(Map.of("error", ex.getMessage()));
+	}
+
+	// The token was NOT revoked, so this must never look like a successful
+	// logout: 503, and the client may retry. (The frontend clears its own copy
+	// of the token regardless.)
+	@ExceptionHandler(RevocationStatusUnavailableException.class)
+	public ResponseEntity<Map<String, String>> handleRevocationUnavailable(RevocationStatusUnavailableException ex) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.body(Map.of("error", "Logout could not be completed right now. Please try again shortly."));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

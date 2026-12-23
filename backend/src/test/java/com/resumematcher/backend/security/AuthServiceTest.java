@@ -34,7 +34,8 @@ class AuthServiceTest {
 
 	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 	private final JwtService jwtService = new JwtService("test-only-jwt-signing-secret-must-be-at-least-32-bytes", 24);
-	private final TokenRevocationService tokenRevocationService = new TokenRevocationService();
+	private final TokenRevocationService tokenRevocationService =
+			InMemoryRevokedTokenStore.service(new InMemoryRevokedTokenStore());
 	// Generous enough that no existing test below (each logs in at most once or
 	// twice for a given email) can ever collide with the per-account budget -
 	// the dedicated throttling tests further down build their own
@@ -187,11 +188,11 @@ class AuthServiceTest {
 	void logoutRevokesTheTokenSoItIsNoLongerValid() {
 		String token = jwtService.generateToken("user-1");
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
-		assertThat(tokenRevocationService.isRevoked(claims.tokenId())).isFalse();
+		assertThat(tokenRevocationService.isRevoked(claims)).isFalse();
 
 		authService.logout(claims);
 
-		assertThat(tokenRevocationService.isRevoked(claims.tokenId())).isTrue();
+		assertThat(tokenRevocationService.isRevoked(claims)).isTrue();
 	}
 
 	@Test
