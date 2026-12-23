@@ -46,13 +46,16 @@ def analysis(req, mode):
     strengths.append({"point": "Mock: led a large platform team",
                       "evidence": "Mock quote that is not in the resume"})
     summary = "Mock: the resume covers part of the role."
+    gap = "Mock: no Terraform experience listed"
     if mode == "ungrounded":
         strengths = [{"point": "Mock: invented achievement", "evidence": "Mock quote that is not in the resume"}]
         summary = "Mock: this candidate should be hired."
+        # Denies a skill the E2E resume evidences in its experience.
+        gap = "Mock: no Kubernetes experience listed"
     return {
         "summary": summary,
         "strengths": strengths,
-        "gaps": ["Mock: no Kubernetes experience listed"],
+        "gaps": [gap],
         "suggestions": [{"priority": 2, "text": "Mock: tidy the formatting"},
                         {"priority": 1, "text": "Mock: quantify project impact"}],
         "limitations": ["Mock: canned text, not an analysis"],

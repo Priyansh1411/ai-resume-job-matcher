@@ -91,11 +91,13 @@ check("AI3c", A, "Analysis keeps only strengths that quote the resume, reports t
 mock("/__mode/ungrounded", "POST")
 r = An()
 a = r.json or {}
-check("AI3d", A, "An ungrounded reply with a hiring decision: 200, nothing invented shown, every removal reported",
+check("AI3d", A, "An ungrounded reply (hiring decision, invented quote, gap denying an evidenced skill): 200, "
+      "none of it shown, every removal reported",
       r.status == 200 and a.get("evidencedStrengths") == [] and a.get("summary") is None
       and {"section": "summary", "reason": "HIRING_DECISION"} in a.get("removedItems", [])
       and {"section": "strengths", "reason": "EVIDENCE_NOT_IN_RESUME"} in a.get("removedItems", [])
-      and "should be hired" not in json.dumps(a),
+      and {"section": "gaps", "reason": "CONTRADICTS_RESUME"} in a.get("removedItems", [])
+      and "should be hired" not in json.dumps(a) and "no Kubernetes" not in json.dumps(a),
       f"{r.status} removed={a.get('removedItems')}")
 mock("/__mode/ok", "POST")
 
