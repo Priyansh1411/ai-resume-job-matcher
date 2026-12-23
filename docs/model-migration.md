@@ -5,6 +5,13 @@ made, and no model or project setting was changed. The default chat model
 is still `gpt-4o-mini`. Nothing switches models automatically, and nothing
 falls back to another paid model.
 
+**Batch 5B preflight (2026-12-23, also offline).** The plan below has been
+replaced by the finalized protocol in [batch5b-protocol.md](batch5b-protocol.md).
+The integration was checked again against OpenAI's documentation, and the
+findings are in
+[the preflight re-check](#batch-5b-preflight-re-check-2026-12-23). The
+Batch 5A text is kept as written.
+
 ## Why a migration is needed
 
 According to OpenAI's deprecations page (checked 2026-12-23):
@@ -121,7 +128,12 @@ The settings are passed through `compose.yaml` and listed in
 not pass before. The live evaluation tools read them from the private live
 configuration (`chat.api.reasoning-effort`, `chat.api.instruction-role`).
 
-## Batch 5B plan (needs separate approval; not started)
+## Batch 5B plan (Batch 5A draft; superseded by [batch5b-protocol.md](batch5b-protocol.md))
+
+Kept as written in Batch 5A. Where it differs from the protocol (attempt
+limits, the connectivity step, the key project, the gates), the protocol
+applies. [Its section 10](batch5b-protocol.md#10-changes-from-the-batch-5a-plan)
+lists the differences.
 
 **Goal:** decide, with evidence, whether `gpt-6-luna` can replace
 `gpt-4o-mini` for grounded analysis. Measure, with a real model, the Batch 5A
@@ -191,6 +203,38 @@ full rate: cached-input discounts are ignored, which over-counts.
   separate reviewed PR.
 - Any criterion missed: report it as found, change nothing, and propose
   next steps.
+
+## Batch 5B preflight re-check (2026-12-23)
+
+Checked again against OpenAI's documentation before any live request:
+- the `gpt-6-luna` model page;
+- the pricing and deprecations pages;
+- the Chat Completions API reference;
+- the reasoning and structured-outputs guides.
+
+The pages were read as published that day. Where a statement was only
+summarised, rather than quoted, it is marked as such.
+
+| Documented | Status in the integration |
+|---|---|
+| `gpt-6-luna`: USD 0.10 input, 0.01 cached input, 0.50 output per 1M tokens; not deprecated. `gpt-4o-mini` shuts down 2027-01-14, with `gpt-6-luna` as its replacement | Unchanged from Batch 5A. The protocol pins these prices, and the ledger refuses an unpriced model |
+| Chat Completions and structured outputs supported. JSON mode not listed | 5B uses `json_schema` only. The 4B connectivity check sends `json_object` and an embedding, so it is not used for 5B. A new `schema-check` step replaces it |
+| `reasoning_effort` for `gpt-6-luna`: `none`, `low`, `medium` (default), `high`, `xhigh`, `max`. The API reference says the values accepted depend on the model and the API | The application also accepts `minimal`, for other models. 5B allows only `none` and `low`, and requires one of them explicitly: left blank, nothing is sent and the default `medium` applies |
+| `max_completion_tokens` includes reasoning tokens; reasoning tokens are billed as output. `max_tokens` is not accepted by reasoning models | The application sends `max_completion_tokens`, and the ledger settles reasoning as output (the larger value if a provider reports reasoning separately) |
+| The reasoning guide suggests reserving at least 25,000 tokens for reasoning and output when starting out | 5B uses 1,000 (`none`) and 4,000 (`low`). Truncation at `low` is therefore a real risk. It is measured, not assumed: a truncated reply is rejected, counted (A2, R) and stops the step, and the cap is not raised without a new approval |
+| Sampling parameters (`temperature`, `top_p`, `logprobs`) are not supported with reasoning effort other than `none` | The application sends none of them. The dry run asserts the exact set of request fields |
+| `developer` messages replace `system` messages for reasoning models | 5B sends `developer`; the documents stay in the `user` message |
+| Strict structured outputs: every property required, `additionalProperties: false`, a root object, limits on nesting and size. **Output keys follow the schema's property order.** A new schema adds latency to its first request | **Fixed in the preflight.** The analysis schema was built with `Map.of`, whose order changes between JVM runs (seen in one of eight runs). Each run could have sent a different field order, and the evaluation cache key includes the format, so a rerun could miss the cache and pay again. The order is now fixed, as the prompt describes it, and pinned by a golden-string test. The first request's extra latency falls in the schema check |
+| A structured-output refusal is returned in `message.refusal`, with no content | **Fixed in the preflight.** It used to be reported as "did not contain a message". It is now reported as "refused the request", so refusals can be counted. The refusal text is never logged or returned, and usage is still settled |
+| `store`: whether a completion is stored follows the project's settings when it is not sent (summarised, not quoted) | The application never sends `store`. The owner checks the project's data settings before 5B (protocol, section 9). Synthetic data only |
+| Rate limits from the first paid tier; free tier not supported | 49 requests are far below any limit. The project needs a paid tier |
+
+**Not verified, and why it does not matter here.** A community report says
+`gpt-6-luna` sometimes returns an extra message item with structured
+outputs. That report concerns the Responses API at effort `none`, not
+OpenAI's documentation. The application uses Chat Completions and reads
+`choices[0].message.content`. A malformed reply is rejected and counted
+(A1, R), so the schema check would show it.
 
 ## Limits of this recommendation
 

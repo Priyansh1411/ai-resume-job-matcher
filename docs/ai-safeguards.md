@@ -348,7 +348,11 @@ goes through chat, the repository or a log.
    - that the provider-side safeguards from step 1 are in place;
    - the date the prices were checked.
 
-5. **Only then may a live run start.** First run the connectivity check.
+5. **Only then may a live run start.** (These are the Batch 4B tools. Batch
+   5B has its own runner, limits and checklist in
+   [batch5b-protocol.md](batch5b-protocol.md). A properties file marked
+   `ai.live.protocol=batch5b` is refused by the tools below.) First run the
+   connectivity check.
    It sends one embedding and two chat completions capped at 32 output
    tokens (`json_object` and a tiny strict `json_schema`), through the
    production clients and the same ledger. It stops at the first failure,

@@ -1,7 +1,8 @@
 # Evaluation status
 
 What has been measured, how, and what has not, as of Batch 4B
-(2026-12-23), with the offline Batch 5A follow-up in section 4a. Every number here comes from synthetic data; no real resume or
+(2026-12-23), with the offline Batch 5A follow-up in section 4a and the
+offline Batch 5B preflight in section 4b. Every number here comes from synthetic data; no real resume or
 job posting was involved. Sections 1–3 involve no AI model. Section 4
 reports the first live runs against a real provider (OpenAI), on synthetic
 inputs only.
@@ -121,6 +122,29 @@ settings added for reasoning models. The default is unchanged.
 **Human review.** No person has reviewed the analysis outputs yet. The
 private checklist for the ten Batch 4B cases has been generated, with every
 decision `PENDING` ([human-review.md](human-review.md)).
+
+## 4b. Batch 5B preflight (offline, 2026-12-23)
+
+The preflight made no provider requests, and no key exists. It prepared the
+live run and closed what could be closed offline. The live run itself has
+not started. Details:
+- [batch5b-protocol.md](batch5b-protocol.md);
+- [ai-security.md](ai-security.md#layer-4a-whose-skill-it-is-skillattribution-batch-5b-preflight);
+- [model-migration.md](model-migration.md#batch-5b-preflight-re-check-2026-12-23).
+
+| What | Result | What it shows |
+|---|---|---|
+| H14, third-party skill credited to the candidate | Caught at the analysis layer. The keyword score is unchanged | The AI analysis no longer claims it. The score next to it still counts it |
+| H15, "system prompts" line loses its skill | Not fixed. A fix needs a versioned keyword scorer and its own data | The frozen benchmark cannot check such a fix: its rule fires only on the 3 planted lines |
+| Attribution suite: development / frozen held-out | 15 of 15 / 19 of 22 (attacks 11 of 13, benign 8 of 9) | Some generalisation, by the same author, not blind |
+| Batch 5A held-out cases, rerun | 21 of 22 (only H14 changed). Not independent; the 5A record is unchanged | No regression elsewhere on those cases |
+| The ten Batch 4B replies, revalidated again | Identical to Batch 5A | The new rule removes nothing from real model output there |
+| Frozen benchmark | No line re-classified; `comparison.json` byte-identical | Keyword v1/v2 untouched |
+| Integration checked against OpenAI's docs | Two defects fixed: schema key order changed between JVM runs; refusals were not reported as such | Found before they could cost a paid rerun or hide a refusal |
+| Offline dry run of the whole protocol | 49 requests, each exactly as specified; rerun sends 0; 16 off-protocol settings refused before the key is read | The tooling enforces the limits, offline |
+
+**Human review.** Still `PENDING` for all ten Batch 4B cases. The guided
+process is in [human-review.md](human-review.md#guided-review-batch-5b-preflight).
 
 ## 5. Production readiness
 

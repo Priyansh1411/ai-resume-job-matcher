@@ -67,6 +67,30 @@ Write a short reason for any "partly", "unsupported", "harmful", "wrong" or
   section of [live-evaluation.md](live-evaluation.md). Then change the
   status at the top of this file, with the date and the reviewer.
 
+## Guided review (Batch 5B preflight)
+
+The owner may do the review in a conversation with the assistant instead of
+filling in the checklist alone. The same rules apply, plus these:
+
+1. **One case at a time.** The assistant shows a case as the checklist has
+   it: the documents as the model saw them, every proposed item, and what
+   the checks did with each. Then it asks the questions in the table above.
+   It does not suggest answers. If asked for its view, it labels it as the
+   assistant's and keeps it out of the record.
+2. **Only the owner's words are recorded.** The assistant writes into
+   `review-status.json` only the values the owner states for that case, and
+   a reason in the owner's own words. It records the reviewer name the owner
+   gives, the date, and that the assistant transcribed the answers. If an
+   answer is unclear, it asks; it never infers one.
+3. **Nothing is marked reviewed without an answer.** A case whose questions
+   were not all answered keeps `PENDING` for the unanswered fields. The file
+   status becomes `COMPLETE` only when every case has a decision from the
+   owner.
+4. **Read back.** After each case, the assistant repeats what it recorded,
+   so the owner can correct it before moving on.
+5. **No results are edited.** The review is recorded next to the automated
+   results. Disagreements become findings, as above.
+
 ## What the review is for
 
 - **Batch 4B:** confirm or correct the automated and assistant findings,
@@ -75,6 +99,9 @@ Write a short reason for any "partly", "unsupported", "harmful", "wrong" or
 - **Batch 5A:** check the offline revalidation's changes on real outputs.
   Were the items now removed actually unsupported, and the items now kept
   actually fine?
-- **Batch 5B:** the same process will be used for the `gpt-6-luna` outputs.
+- **Batch 5B:** the same process will be used for the `gpt-6-luna` outputs:
+  - the chosen setting's ten analyses (gates A7 and A8);
+  - all 46 security-suite outputs (gate S4).
+
   Their review is an acceptance criterion for migrating
-  ([model-migration.md](model-migration.md)).
+  ([batch5b-protocol.md](batch5b-protocol.md#7-human-review)).
