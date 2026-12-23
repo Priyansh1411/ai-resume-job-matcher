@@ -29,6 +29,7 @@ whether the rules are good.
 | Frontend `npm test` | 38 of 38 pass | Plus `oxlint`, `tsc -b` and `vite build`, all passing |
 | Docker E2E (`e2e/run.sh`) | Batch 4: 222 unique scenarios, 219 PASS, 0 FAIL, 1 N/A, 2 INFO | Black-box, against a local mock provider. Not rerun in Batch 4B, which changed no application code |
 | Batch 5A, at its last PR | Backend: 601 tests in 93 classes, 0 failures, 0 errors, 0 skipped. Frontend: 50 of 50. Docker E2E: 228 scenarios, 225 PASS, 0 FAIL, 1 N/A, 2 INFO | Adds the security and grounding suite, credential-leak tests, reasoning-setting tests and frontend gating tests. The offline Batch 4B revalidation and review-checklist tools are excluded by name, like the live tools. Browser checks by hand ([testing-proposals.md](testing-proposals.md)) |
+| Batch 5B preflight | Backend: 662 tests in 96 classes, 0 failures, 0 errors, 0 skipped. Frontend: 50 of 50. Docker E2E: 228 scenarios, 225 PASS, 0 FAIL, 1 N/A, 2 INFO | Adds the attribution rule and suites, the schema-order and refusal tests, and the offline dry run of the Batch 5B protocol. The live runner `Batch5bLiveRun` is excluded by name |
 
 **Mock results say nothing about AI quality.** The AI tests use local mocks
 and test doubles. They check how the application handles replies: failures,
