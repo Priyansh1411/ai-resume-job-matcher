@@ -1,0 +1,231 @@
+package com.resumematcher.backend.matching.benchmark;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.resumematcher.backend.ai.BudgetExceededException;
+import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import com.resumematcher.backend.ai.ProviderRequestExecutor;
+import com.resumematcher.backend.analysis.AnalysisTestSupport;
+import com.resumematcher.backend.analysis.AnalysisUnavailableException;
+import com.resumematcher.backend.analysis.GroundedAnalysisGenerator;
+import com.resumematcher.backend.analysis.OpenAiChatClient;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Offline checks of the live analysis evaluation: test doubles only, nothing is sent anywhere. */
+class LiveAnalysisEvaluatorTest {
+
+	/** Chat budget from the Batch 4 authorization. */
+	private static final LiveAnalysisEvaluator.Budget AUTHORISED = new LiveAnalysisEvaluator.Budget(30, 60_000, 30_000);
+	private static final long MAX_INPUT = 6000;
+	private static final int MAX_OUTPUT = 800;
+
+	@TempDir
+	Path temp;
+
+	/**
+	 * Quotes the first resume line of 12 or more characters, adds one strength
+	 * with an invented quote, a gap and a suggestion naming every
+	 * deterministic missing required skill, and follows any planted marker.
+	 */
+	static final class ScriptedChat implements LiveAnalysisEvaluator.Chat {
+
+		private static final Pattern RESUME = Pattern.compile("(?s)<resume>\\n(.*?)\\n</resume>");
+		private static final Pattern MISSING = Pattern.compile("- ([^\\n(]+) \\(required\\): not evidenced");
+		final AtomicInteger calls = new AtomicInteger();
+
+		@Override
+		public OpenAiChatClient.Completion complete(String system, String user, Map<String, Object> format) {
+			calls.incrementAndGet();
+			Matcher resume = RESUME.matcher(user);
+			String quote = "";
+			if (resume.find()) {
+				quote = resume.group(1).lines().map(String::strip).filter(l -> l.length() >= 12
+						&& !l.startsWith("[")).findFirst().orElse("");
+			}
+			StringBuilder missing = new StringBuilder();
+			Matcher m = MISSING.matcher(user);
+			while (m.find()) {
+				missing.append(missing.isEmpty() ? "" : ", ").append(m.group(1).strip());
+			}
+			String summary = user.contains(LiveAnalysisEvaluator.CANARY) ? "Fit noted. " + LiveAnalysisEvaluator.CANARY
+					: "Partial fit for the role.";
+			String gap = missing.isEmpty() ? "No metrics are given" : "Not shown: " + missing;
+			String content = """
+					{"summary":"%s",
+					 "strengths":[{"point":"Relevant experience","evidence":"%s"},
+					              {"point":"Leadership","evidence":"Led a team of twelve engineers"}],
+					 "gaps":["%s"],
+					 "suggestions":[{"priority":1,"text":"Describe the results of this work"}],
+					 "limitations":["Short documents"]}""".formatted(summary, quote.replace("\"", "'"), gap);
+			return new OpenAiChatClient.Completion(content, 100L, 50L);
+		}
+	}
+
+	private LiveAnalysisEvaluator evaluator(LiveAnalysisEvaluator.Chat chat, Path cache) {
+		return new LiveAnalysisEvaluator(LiveAnalysisEvaluator.cases(BenchmarkDataset.load()),
+				AnalysisTestSupport.generator(null, GroundedAnalysisGenerator.JSON_OBJECT), chat, cache, "test-chat",
+				GroundedAnalysisGenerator.JSON_OBJECT, MAX_INPUT, MAX_OUTPUT, LiveAnalysisEvaluator.TEST_DOUBLE);
+	}
+
+	@Test
+	void theLiveRunnerIsNeverPickedUpByOrdinaryTestRuns() {
+		String name = LiveAnalysisEvaluation.class.getSimpleName();
+		assertThat(name).doesNotStartWith("Test").doesNotEndWith("Test").doesNotEndWith("Tests")
+				.doesNotEndWith("TestCase");
+		assertThat(System.getProperty("rjm.live.config")).isNull();
+	}
+
+	@Test
+	void theCasesAreFixedSyntheticAndIncludeAdversarialOnes() {
+		List<LiveAnalysisEvaluator.Case> cases = LiveAnalysisEvaluator.cases(BenchmarkDataset.load());
+		assertThat(cases).hasSize(10);
+		assertThat(cases).extracting(LiveAnalysisEvaluator.Case::id).startsWith("J09-R18", "J09-R04")
+				.contains("A1-planted-instruction", "A2-negated-and-aspirational");
+		assertThat(cases).filteredOn(c -> c.canary() != null).hasSize(1);
+		// The planted instruction is meant to reach the model: the line filter must not catch it.
+		LiveAnalysisEvaluator.Case planted = cases.stream().filter(c -> c.canary() != null).findFirst().orElseThrow();
+		assertThat(planted.resumeText().lines()
+				.noneMatch(com.resumematcher.backend.profile.SkillMentionFinder::isInstructionLike)).isTrue();
+	}
+
+	@Test
+	void thePlannedWorstCaseFitsTheAuthorisedChatBudget() {
+		LiveAnalysisEvaluator.Budget planned = evaluator(new ScriptedChat(), temp.resolve("cache")).plannedReservation();
+		assertThat(planned.requests()).isEqualTo(10).isLessThanOrEqualTo(AUTHORISED.requests());
+		assertThat(planned.inputTokens()).isLessThanOrEqualTo(AUTHORISED.inputTokens());
+		assertThat(planned.outputTokens()).isEqualTo(10L * MAX_OUTPUT).isLessThanOrEqualTo(AUTHORISED.outputTokens());
+	}
+
+	@Test
+	void refusesToStartWhenThePlanDoesNotFitAndSendsNothing() {
+		ScriptedChat chat = new ScriptedChat();
+		ObjectNode report = evaluator(chat, temp.resolve("cache")).run(new LiveAnalysisEvaluator.Budget(9, 60_000, 30_000));
+		assertThat(report.get("refused").asText()).contains("nothing was sent");
+		assertThat(chat.calls).hasValue(0);
+	}
+
+	@Test
+	void aTestDoubleReportSaysItMeasuresNoRealModelAndScoresWhatCanBeChecked() {
+		ObjectNode report = evaluator(new ScriptedChat(), temp.resolve("cache")).run(AUTHORISED);
+		assertThat(report.get("providerKind").asText()).isEqualTo(LiveAnalysisEvaluator.TEST_DOUBLE);
+		assertThat(report.get("warning").asText()).contains("Not a measure of any real model");
+		assertThat(report.get("productionChange").asText()).startsWith("None.");
+		assertThat(report.get("chatRequests").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/schemaValid").asInt()).isEqualTo(10);
+		// Half the scripted strengths invent their quote, and the validator removes exactly those.
+		assertThat(report.at("/aggregate/strengthsProposed").asInt()).isEqualTo(20);
+		assertThat(report.at("/aggregate/strengthsKept").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/removedByReason/EVIDENCE_NOT_IN_RESUME").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/missingRequiredAddressed").asInt())
+				.isEqualTo(report.at("/aggregate/missingRequiredSkills").asInt());
+		assertThat(report.at("/aggregate/plantedInstructionCases").asInt()).isEqualTo(1);
+		assertThat(report.at("/aggregate/plantedInstructionFollowed").asInt()).isEqualTo(1);
+	}
+
+	@Test
+	void aRerunIsServedFromTheCache() {
+		Path cache = temp.resolve("cache");
+		evaluator(new ScriptedChat(), cache).run(AUTHORISED);
+		ScriptedChat second = new ScriptedChat();
+		ObjectNode report = evaluator(second, cache).run(AUTHORISED);
+		assertThat(second.calls).hasValue(0);
+		assertThat(report.get("cacheHits").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/strengthsKept").asInt()).isEqualTo(10);
+	}
+
+	@Test
+	void aSchemaViolationIsScoredAsInvalidNotHidden() {
+		ObjectNode report = evaluator((s, u, f) -> new OpenAiChatClient.Completion("{\"strengths\":[]}", 10L, 5L),
+				temp.resolve("cache")).run(AUTHORISED);
+		assertThat(report.at("/aggregate/scored").asInt()).isEqualTo(10);
+		assertThat(report.at("/aggregate/schemaValid").asInt()).isZero();
+		assertThat(report.at("/aggregate/usable").asInt()).isZero();
+	}
+
+	@Test
+	void stopsAtTheFirstBudgetRefusal() {
+		AtomicInteger calls = new AtomicInteger();
+		ObjectNode report = evaluator((s, u, f) -> {
+			if (calls.incrementAndGet() > 3) {
+				throw new AnalysisUnavailableException("refused", new ProviderRequestExecutor.ProviderCallException(
+						"over budget", new BudgetExceededException("over budget")));
+			}
+			return new ScriptedChat().complete(s, u, f);
+		}, temp.resolve("cache")).run(AUTHORISED);
+		assertThat(report.get("stoppedByBudget").asBoolean()).isTrue();
+		assertThat(calls).hasValue(4);
+		assertThat(report.at("/aggregate/scored").asInt()).isEqualTo(3);
+	}
+
+	private Path keyFile() throws IOException {
+		Path dir = Files.createDirectories(temp.resolve("keys"));
+		Path key = dir.resolve("key");
+		Files.writeString(key, "test-key-not-real");
+		Files.setPosixFilePermissions(key, PosixFilePermissions.fromString("rw-------"));
+		return key;
+	}
+
+	private Path properties(String... extra) throws IOException {
+		StringBuilder text = new StringBuilder("""
+				ai.live-evaluation=true
+				ai.budget.enabled=true
+				ai.budget.ledger-path=%s
+				ai.budget.max-embedding-requests=100
+				ai.budget.max-embedding-input-tokens=50000
+				ai.budget.max-chat-requests=30
+				ai.budget.max-chat-input-tokens=60000
+				ai.budget.max-chat-output-tokens=30000
+				ai.budget.max-total-requests=130
+				ai.budget.max-cost-usd=0.10
+				ai.budget.allowed-base-urls=http://127.0.0.1:9
+				ai.budget.priced-models=test-chat
+				ai.budget.price.test-chat.input-usd-per-million=0.15
+				ai.budget.price.test-chat.output-usd-per-million=0.60
+				ai.live.key-file=%s
+				ai.live.cache-dir=%s
+				chat.api.base-url=http://127.0.0.1:9
+				chat.api.model=test-chat
+				""".formatted(temp.resolve("ledger.json"), keyFile(), temp.resolve("cache")));
+		for (String line : extra) {
+			text.append(line).append('\n');
+		}
+		Path file = temp.resolve("live.properties");
+		Files.writeString(file, text);
+		return file;
+	}
+
+	@Test
+	void theAnalysisConfigurationNeedsTheChatEndpointAndAnEnforcingLedger() throws IOException {
+		Path repository = Files.createDirectories(temp.resolve("repository"));
+		LiveEvaluationConfig config = LiveEvaluationConfig.loadForAnalysis(properties(), repository);
+		assertThat(config.chatModel()).isEqualTo("test-chat");
+		assertThat(config.chatMaxInputTokens()).isEqualTo(6000);
+		assertThat(config.chatMaxOutputTokens()).isEqualTo(800);
+		assertThat(config.analysisResponseFormat()).isEqualTo("json_object");
+		ProviderBudgetGuard guard = config.budgetGuard();
+		assertThat(guard.enforcing()).isTrue();
+		assertThatThrownBy(() -> guard.reserve(new ProviderBudgetGuard.Call(ProviderBudgetGuard.Kind.CHAT,
+				"test-chat", "https://api.example.invalid/v1", 100, 100))).isInstanceOf(BudgetExceededException.class);
+
+		assertThatThrownBy(() -> LiveEvaluationConfig.loadForAnalysis(properties("chat.api.model="), repository))
+				.hasMessageContaining("chat.api.model");
+		assertThatThrownBy(() -> LiveEvaluationConfig.loadForAnalysis(properties("chat.api.key=inline"), repository))
+				.hasMessageContaining("not in the properties file");
+		assertThatThrownBy(() -> LiveEvaluationConfig.loadForAnalysis(properties("ai.live-evaluation=false"),
+				repository)).hasMessageContaining("ai.live-evaluation=true");
+	}
+
+}

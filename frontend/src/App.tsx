@@ -42,12 +42,16 @@ function App() {
   const [matchStatus, setMatchStatus] = useState<MatchStatus>('idle')
   const [matchResult, setMatchResult] = useState<ResumeMatchResult | null>(null)
   const [matchErrorMessage, setMatchErrorMessage] = useState<string | null>(null)
+  // The job description the current match result was calculated for: the
+  // AI analysis uses this one, and an edit since then makes both stale.
+  const [matchedJobDescription, setMatchedJobDescription] = useState<string | null>(null)
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>('idle')
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysisResult | null>(null)
   const [analysisErrorMessage, setAnalysisErrorMessage] = useState<string | null>(null)
   // Stable for the component's lifetime (lazy initial state, never set).
   // Bumped after each upload so My Resumes picks up the new resume.
   const [libraryRefreshKey, setLibraryRefreshKey] = useState(0)
+  const [analyzedResumeGone, setAnalyzedResumeGone] = useState(false)
   const [analyzeGuard] = useState(createInFlightGuard)
   const [analysisGuard] = useState(createInFlightGuard)
   const [aiCapabilities, setAiCapabilities] = useState(NO_AI_CAPABILITIES)
@@ -69,6 +73,8 @@ function App() {
   const isResumeValid = resumeFile !== null
   const isJobDescriptionValid = isValidJobDescription(jobDescription)
   const isAnalyzeEnabled = isResumeValid && isJobDescriptionValid
+  const resultsAreStale =
+    matchStatus === 'success' && matchedJobDescription !== null && jobDescription !== matchedJobDescription
   // Analyze Match stays disabled for the whole upload -> profile -> match
   // sequence, not just the upload, so it can't upload the same resume twice.
   const busyStep =
@@ -94,9 +100,11 @@ function App() {
     setMatchStatus('idle')
     setMatchResult(null)
     setMatchErrorMessage(null)
+    setMatchedJobDescription(null)
     setAnalysisStatus('idle')
     setAnalysisResult(null)
     setAnalysisErrorMessage(null)
+    setAnalyzedResumeGone(false)
   }
 
   function handleResumeFileSelected(file: File | null) {
@@ -104,16 +112,24 @@ function App() {
     resetResults()
   }
 
-  function handleLogoutClick() {
-    // Clear this session's results so they can't reappear for whoever logs in next.
+  function clearSession() {
+    // Clear this session's inputs and results so they can't reappear, or be
+    // submitted, for whoever logs in next: the selected file is not shown
+    // after logging in again, so leaving it set would upload the previous
+    // user's resume into the next account.
     resetResults()
+    setResumeFile(null)
+    setJobDescription('')
     setUseExternalAi(false)
+  }
+
+  function handleLogoutClick() {
+    clearSession()
     auth.logout()
   }
 
   function handleUnauthorized() {
-    resetResults()
-    setUseExternalAi(false)
+    clearSession()
     auth.handleUnauthorized()
   }
 
@@ -157,9 +173,11 @@ function App() {
     setMatchStatus('idle')
     setMatchResult(null)
     setMatchErrorMessage(null)
+    setMatchedJobDescription(null)
     setAnalysisStatus('idle')
     setAnalysisResult(null)
     setAnalysisErrorMessage(null)
+    setAnalyzedResumeGone(false)
 
     try {
       const result = await uploadResume(file)
@@ -201,6 +219,7 @@ function App() {
           return
         }
         setMatchResult(match)
+        setMatchedJobDescription(jobDescriptionText)
         setMatchStatus('success')
       } catch (matchErr) {
         if (!isCurrent()) {
@@ -233,7 +252,14 @@ function App() {
   }
 
   async function handleGenerateAnalysisClick() {
-    if (!uploadResult || analysisStatus === 'loading' || !useExternalAi) {
+    if (
+      !uploadResult ||
+      analysisStatus === 'loading' ||
+      !useExternalAi ||
+      matchedJobDescription === null ||
+      resultsAreStale ||
+      analyzedResumeGone
+    ) {
       return
     }
     const token = analysisGuard.tryStart()
@@ -246,7 +272,8 @@ function App() {
     setAnalysisErrorMessage(null)
 
     try {
-      const analysis = await fetchResumeAnalysis(uploadResult.id, jobDescription, useExternalAi)
+      // The job description of the match on screen, not whatever is in the box now.
+      const analysis = await fetchResumeAnalysis(uploadResult.id, matchedJobDescription, useExternalAi)
       if (!isCurrent()) {
         return
       }
@@ -264,6 +291,11 @@ function App() {
         analysisErr instanceof ResumeAnalysisError
           ? analysisErr.message
           : 'Could not generate the AI analysis.'
+      if (analysisErr instanceof ResumeAnalysisError && analysisErr.resumeGone) {
+        // Deleted elsewhere: retrying cannot help, and My Resumes is out of date.
+        setAnalyzedResumeGone(true)
+        setLibraryRefreshKey((key) => key + 1)
+      }
       setAnalysisErrorMessage(analysisMessage)
       setAnalysisStatus('error')
     } finally {
@@ -370,6 +402,7 @@ function App() {
               status={matchStatus}
               result={matchResult}
               errorMessage={matchErrorMessage}
+              stale={resultsAreStale}
             />
           </div>
         )}
@@ -379,16 +412,44 @@ function App() {
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={analysisStatus === 'loading' || busyStep !== null || !useExternalAi}
+              disabled={
+                analysisStatus === 'loading' ||
+                busyStep !== null ||
+                !useExternalAi ||
+                resultsAreStale ||
+                analyzedResumeGone
+              }
               aria-busy={analysisStatus === 'loading'}
-              aria-describedby={useExternalAi ? undefined : 'ai-analysis-consent-hint'}
+              aria-describedby={
+                !useExternalAi
+                  ? 'ai-analysis-consent-hint'
+                  : resultsAreStale
+                    ? 'ai-analysis-stale-hint'
+                    : analyzedResumeGone
+                      ? 'ai-analysis-gone-hint'
+                      : undefined
+              }
               onClick={handleGenerateAnalysisClick}
             >
-              {analysisStatus === 'loading' ? 'Generating AI Analysis...' : 'Generate AI Analysis'}
+              {analysisStatus === 'loading'
+                ? 'Generating AI Analysis...'
+                : analysisStatus === 'error' && !analyzedResumeGone
+                  ? 'Retry AI Analysis'
+                  : 'Generate AI Analysis'}
             </button>
+            {useExternalAi && !resultsAreStale && analyzedResumeGone && (
+              <p className="dropzone__hint" id="ai-analysis-gone-hint">
+                Run Analyze Match again to upload the resume and analyse it.
+              </p>
+            )}
             {!useExternalAi && (
               <p className="dropzone__hint" id="ai-analysis-consent-hint">
                 Tick &quot;Use external AI&quot; above to enable AI analysis.
+              </p>
+            )}
+            {useExternalAi && resultsAreStale && (
+              <p className="dropzone__hint" id="ai-analysis-stale-hint">
+                The job description has changed: run Analyze Match again before generating an AI analysis.
               </p>
             )}
           </div>
@@ -400,6 +461,7 @@ function App() {
               status={analysisStatus}
               result={analysisResult}
               errorMessage={analysisErrorMessage}
+              stale={resultsAreStale}
             />
           </div>
         )}

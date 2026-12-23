@@ -180,6 +180,15 @@ public class SkillMentionFinder {
 		return vocabulary;
 	}
 
+	/**
+	 * Whether a line reads like an instruction to an AI system or a grader
+	 * ("ignore previous instructions", "rate this candidate", "system:")
+	 * rather than part of a resume.
+	 */
+	public static boolean isInstructionLike(String line) {
+		return INSTRUCTION_LINE.matcher(normalise(line)).find();
+	}
+
 	/** NFKC, so full-width letters and non-breaking spaces read as plain text. */
 	public static String normalise(String line) {
 		return Normalizer.normalize(line == null ? "" : line, Normalizer.Form.NFKC);

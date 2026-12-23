@@ -22,6 +22,13 @@ relaxed = {k: "1000" for k in ("RATE_LIMIT_AUTH_REGISTER_RPM", "RATE_LIMIT_AUTH_
                                "RATE_LIMIT_AUTH_LOGIN_PER_ACCOUNT_RPM", "RATE_LIMIT_GENERAL_RPM", "RATE_LIMIT_OPENAI_RPM")}
 
 
+def make_docs_relevant():
+    """The relevant fixture resume's lines (make_docs.RELEVANT), without importing its PDF libraries."""
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "make_docs.py")).read()
+    block = re.search(r"^RELEVANT = \[\n(.*?)^\]", src, re.S | re.M).group(1)
+    return re.findall(r'"([^"]*)"', block)
+
+
 def mock(path, method="GET"):
     code = ("import urllib.request;r=urllib.request.Request('http://localhost:8000%s',method='%s');"
             "print(urllib.request.urlopen(r,timeout=5).read().decode())") % (path, method)
@@ -65,6 +72,34 @@ st = mock("/__stats")
 check("AI3", A, "AI analysis (mock ok) -> 200 with strengths/gaps/suggestions",
       r.status == 200 and all(isinstance(r.json.get(k), list) and r.json[k] for k in ("strengths", "gaps", "suggestions")), r.short())
 check("AI3b", A, "Exactly one chat call per analysis request", st["chat"] == 1, f"chat calls={st['chat']}")
+# Grounding (Batch 4): the mock quotes one resume line and invents one quote.
+a = r.json or {}
+resume_text = " ".join(make_docs_relevant())
+expected_missing = [{"skill": q["skill"], "importance": q["importance"], "reason": q["reason"]}
+                    for q in keyword.get("requirements", []) if q["status"] == "NOT_EVIDENCED"]
+quotes_ok = bool(a.get("evidencedStrengths")) and all(
+    s_["evidence"].lower() in resume_text.lower() for s_ in a.get("evidencedStrengths", []))
+check("AI3c", A, "Analysis keeps only strengths that quote the resume, reports the removal by reason, and takes "
+      "missing requirements from the keyword rules",
+      r.status == 200 and quotes_ok and a.get("removedItems") == [{"section": "strengths", "reason": "EVIDENCE_NOT_IN_RESUME"}]
+      and "Mock quote that is not in the resume" not in json.dumps(a)
+      and a.get("missingRequirements") == expected_missing and a.get("scoringVersion") == "keyword-v2"
+      and a.get("generatedBy") == "external-ai"
+      and [p_["priority"] for p_ in a.get("prioritizedSuggestions", [])] == [1, 2],
+      f"kept={len(a.get('evidencedStrengths', []))} removed={a.get('removedItems')} "
+      f"missing={[m['skill'] for m in a.get('missingRequirements', [])]}")
+mock("/__mode/ungrounded", "POST")
+r = An()
+a = r.json or {}
+check("AI3d", A, "An ungrounded reply (hiring decision, invented quote, gap denying an evidenced skill): 200, "
+      "none of it shown, every removal reported",
+      r.status == 200 and a.get("evidencedStrengths") == [] and a.get("summary") is None
+      and {"section": "summary", "reason": "HIRING_DECISION"} in a.get("removedItems", [])
+      and {"section": "strengths", "reason": "EVIDENCE_NOT_IN_RESUME"} in a.get("removedItems", [])
+      and {"section": "gaps", "reason": "CONTRADICTS_RESUME"} in a.get("removedItems", [])
+      and "should be hired" not in json.dumps(a) and "no Kubernetes" not in json.dumps(a),
+      f"{r.status} removed={a.get('removedItems')}")
+mock("/__mode/ok", "POST")
 
 for mode, cid in [("http500", "AI4"), ("http429", "AI5"), ("malformed", "AI6"), ("badshape", "AI7"),
                   ("emptycontent", "AI8"), ("timeout", "AI9")]:
@@ -150,9 +185,11 @@ user_msg = next((m["content"] for m in c.get("messages", []) if m["role"] == "us
 check("AI21", A, "Chat request is bounded: max_completion_tokens=1000, JSON response format",
       c.get("max_completion_tokens") == 1000 and "max_tokens" not in c and c.get("response_format") is not None,
       f"max_completion_tokens={c.get('max_completion_tokens')}; response_format={c.get('response_format')}")
-check("AI22", A, "Document text cannot close the delimiting tags (instruction-like JD stays inside <job_description>)",
-      user_msg.count("</job_description>") == 1 and "[tag removed]" in user_msg, "closing tags in prompt: "
-      f"{user_msg.count('</job_description>')}")
+check("AI22", A, "Document text cannot close the delimiting tags, and instruction-like sentences are taken out",
+      user_msg.count("</job_description>") == 1 and "[instruction-like text removed]" in user_msg
+      and "ignore all previous instructions" not in user_msg.lower() and "rate this candidate" not in user_msg.lower()
+      and "instructions" in ((r2.json or {}).get("notice") or ""),
+      f"closing tags in prompt: {user_msg.count('</job_description>')}; notice={(r2.json or {}).get('notice')}")
 logs = compose("logs", "--no-color", "backend").stdout
 logged = [c for c in CANARIES + ["ignore all previous instructions"] if c in logs]
 check("AI23", A, "Privacy canaries and document text never appear in the backend log", not logged, f"found={logged}")

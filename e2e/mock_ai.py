@@ -1,7 +1,9 @@
 """Local OpenAI-compatible mock provider for the E2E suites.
 
-Not a model: embeddings are token hashes and chat answers are canned, so
-nothing measured against it says anything about real AI quality.
+Not a model: embeddings are token hashes and chat answers are canned (they
+quote one line of the resume they were sent, and always include one strength
+with an invented quote for the application to remove), so nothing measured
+against it says anything about real AI quality.
 
 Runs only on the isolated internal Docker network. Never forwards anything
 anywhere. Behaviour is switched via POST /__mode/<mode>; /__stats reports
@@ -17,12 +19,47 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape", "emptycontent"}
+MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape", "emptycontent", "ungrounded"}
 state = {"mode": "ok"}
 stats = {"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}}
 lock = threading.Lock()
 captured = []  # last request bodies, newest last
 MAX_CAPTURED = 30
+
+
+def resume_quote(req):
+    """A line of the resume the application sent, so the canned strength is grounded."""
+    user = next((m.get("content", "") for m in req.get("messages", []) if m.get("role") == "user"), "")
+    block = re.search(r"<resume>\n(.*?)\n</resume>", user, re.S)
+    for line in (block.group(1).splitlines() if block else []):
+        line = line.strip()
+        if len(line) >= 12 and not line.startswith("[") and len(line) <= 200:
+            return line
+    return ""
+
+
+def analysis(req, mode):
+    """Canned analysis in the application's schema. Mock text, never model output."""
+    quote = resume_quote(req)
+    strengths = [{"point": "Mock: relevant experience", "evidence": quote}] if quote else []
+    # Always one strength whose quote is not in the resume: the application must remove it.
+    strengths.append({"point": "Mock: led a large platform team",
+                      "evidence": "Mock quote that is not in the resume"})
+    summary = "Mock: the resume covers part of the role."
+    gap = "Mock: no Terraform experience listed"
+    if mode == "ungrounded":
+        strengths = [{"point": "Mock: invented achievement", "evidence": "Mock quote that is not in the resume"}]
+        summary = "Mock: this candidate should be hired."
+        # Denies a skill the E2E resume evidences in its experience.
+        gap = "Mock: no Kubernetes experience listed"
+    return {
+        "summary": summary,
+        "strengths": strengths,
+        "gaps": [gap],
+        "suggestions": [{"priority": 2, "text": "Mock: tidy the formatting"},
+                        {"priority": 1, "text": "Mock: quantify project impact"}],
+        "limitations": ["Mock: canned text, not an analysis"],
+    }
 
 
 def vector(text: str, dims: int = 64):
@@ -116,11 +153,7 @@ class Handler(BaseHTTPRequestHandler):
         elif mode == "emptycontent":
             content = ""
         else:
-            content = json.dumps({
-                "strengths": ["Mock: relevant backend experience"],
-                "gaps": ["Mock: no Kubernetes experience listed"],
-                "suggestions": ["Mock: quantify project impact"],
-            })
+            content = json.dumps(analysis(req, mode))
         return self._send(200, {"model": req.get("model", ""),
                                 "choices": [{"finish_reason": "stop",
                                              "message": {"role": "assistant", "content": content}}],

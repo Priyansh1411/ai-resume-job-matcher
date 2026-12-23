@@ -69,23 +69,31 @@ r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
 check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",
       r.status == 200 and r.json == before_profile, r.short())
 r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
-# The default keyword rules changed in Batch 4 (keyword-v2), so values may
-# differ by design; every field the previous release returned must still be
-# there with the same JSON type, and new fields are additive.
+# The default keyword rules changed in Batch 4 (keyword-v2). Against a baseline
+# from before that, values may differ by design: every field the previous
+# release returned must still be there with the same JSON type, and new fields
+# are additive. Against a baseline that already uses keyword-v2, the result
+# must be identical.
+baseline_rules = "v2" if before_match.get("scoringVersion") == "keyword-v2" else "v1"
 same_shape = r.status == 200 and isinstance(r.json, dict) and all(
     k in r.json and type(r.json[k]) is type(v) for k, v in before_match.items() if v is not None)
+identical = r.status == 200 and isinstance(r.json, dict) and all(
+    r.json.get(k, object()) == v for k, v in before_match.items())
 added = sorted(set(r.json or {}) - set(before_match)) if isinstance(r.json, dict) else []
-check("UP9a", AREA, "Match response after the upgrade keeps every previous field and type (default keyword-v2)",
-      same_shape and (r.json or {}).get("scoringVersion") == "keyword-v2",
-      f"{r.status}; fields added by this version: {added}; scoringVersion={(r.json or {}).get('scoringVersion')}")
-# The original rules stay selectable: with them the result is exactly the previous release's.
-os.environ["MATCHING_KEYWORD_VERSION"] = "v1"
+check("UP9a", AREA, "Match response after the upgrade keeps every previous field and type (default keyword-v2; "
+      "identical if the previous release already used it)",
+      same_shape and (r.json or {}).get("scoringVersion") == "keyword-v2" and (baseline_rules == "v1" or identical),
+      f"{r.status}; previous rules={baseline_rules}; fields added by this version: {added}; "
+      f"scoringVersion={(r.json or {}).get('scoringVersion')}")
+# The previous release's rules stay selectable: with them the result is exactly the previous release's.
+os.environ["MATCHING_KEYWORD_VERSION"] = baseline_rules
 compose("up", "-d", "--no-deps", "--force-recreate", "backend")
 wait_healthy()
 r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
 unchanged = r.status == 200 and isinstance(r.json, dict) and all(r.json.get(k, object()) == v for k, v in before_match.items())
-check("UP9", AREA, "With MATCHING_KEYWORD_VERSION=v1 the match result is unchanged (every previous field identical)",
-      unchanged and r.json.get("scoringVersion") == "keyword-v1",
+check("UP9", AREA, f"With the previous release's rules (MATCHING_KEYWORD_VERSION={baseline_rules}) the match result "
+      "is unchanged (every previous field identical)",
+      unchanged and r.json.get("scoringVersion") == "keyword-" + baseline_rules,
       f"{r.status}; scoringVersion={(r.json or {}).get('scoringVersion')}")
 os.environ["MATCHING_KEYWORD_VERSION"] = "v2"
 compose("up", "-d", "--no-deps", "--force-recreate", "backend")

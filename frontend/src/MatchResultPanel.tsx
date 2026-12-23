@@ -1,10 +1,57 @@
 import type { ResumeMatchResult } from './resumeMatchApi'
 import { describeMatchingMode } from './aiCapabilities'
+import {
+  NOT_EVIDENCED_CAVEAT,
+  SCORE_INTERPRETATION,
+  SIMILARITY_INTERPRETATION,
+  describeCoverage,
+  describeRequirementReason,
+  describeRequirementStatus,
+  describeScoringVersion,
+  requirementCoverage,
+} from './matchExplanation'
+import type { RequirementEvidence } from './matchExplanation'
 
 type MatchResultPanelProps = {
   status: 'loading' | 'success' | 'error'
   result: ResumeMatchResult | null
   errorMessage: string | null
+  // The job description was edited after this result was calculated.
+  stale?: boolean
+}
+
+function RequirementList({ requirements }: { requirements: RequirementEvidence[] }) {
+  return (
+    <ul className="requirement-list">
+      {requirements.map((requirement) => {
+        const reason = describeRequirementReason(requirement.status === 'EVIDENCED' ? null : requirement.reason)
+        return (
+          <li
+            className={`requirement requirement--${requirement.status.toLowerCase().replace('_', '-')}`}
+            key={`${requirement.importance}:${requirement.skill}`}
+          >
+            <span className="requirement__skill">{requirement.skill}</span>{' '}
+            <span className="requirement__importance">
+              {requirement.importance === 'REQUIRED' ? 'Required' : 'Preferred'}
+            </span>
+            <span className="requirement__status">
+              {describeRequirementStatus(requirement.status)}
+              {reason && requirement.status === 'NOT_EVIDENCED' ? ` - ${reason}` : ''}
+            </span>
+            {requirement.evidence.length > 0 && (
+              <ul className="requirement__evidence" aria-label={`From your resume, about ${requirement.skill}`}>
+                {requirement.evidence.map((line) => (
+                  <li key={line}>
+                    <q>{line}</q>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
 }
 
 type SkillChipListProps = {
@@ -29,7 +76,7 @@ function SkillChipList({ skills, missing, emptyMessage }: SkillChipListProps) {
   )
 }
 
-function MatchResultPanel({ status, result, errorMessage }: MatchResultPanelProps) {
+function MatchResultPanel({ status, result, errorMessage, stale = false }: MatchResultPanelProps) {
   if (status === 'loading') {
     return (
       <div className="status-panel" role="status">
@@ -39,15 +86,35 @@ function MatchResultPanel({ status, result, errorMessage }: MatchResultPanelProp
   }
 
   if (status === 'success' && result) {
+    const coverage = requirementCoverage(result)
+    const rules = describeScoringVersion(result.scoringVersion)
+    const similarity = result.semanticSimilarityPercentage
     return (
       <div className="status-panel status-panel--success" role="status">
         <p className="status-panel__title">Match Results</p>
-        <p className="match-score">{result.matchScorePercentage}% match</p>
+        {stale && (
+          <p className="match-notice match-notice--stale" role="note">
+            You have changed the job description since this result. Run Analyze Match again to update it.
+          </p>
+        )}
+        <p className="match-score">{result.matchScorePercentage}% skill coverage</p>
+        <p className="match-interpretation">{SCORE_INTERPRETATION}</p>
         <p className="match-mode">{describeMatchingMode(result.matchingMode)}</p>
+        {rules && <p className="match-mode">{rules}</p>}
         {result.notice && (
           <p className="match-notice" role="note">
             {result.notice}
           </p>
+        )}
+        <ul className="match-coverage">
+          <li>{describeCoverage('Required skills', coverage.required, coverage.evidenceBased)}</li>
+          <li>{describeCoverage('Preferred skills', coverage.preferred, coverage.evidenceBased)}</li>
+        </ul>
+        {typeof similarity === 'number' && (
+          <div className="match-similarity">
+            <p className="match-similarity__value">Semantic similarity: {similarity}% (uncalibrated)</p>
+            <p className="match-interpretation">{SIMILARITY_INTERPRETATION}</p>
+          </div>
         )}
 
         <div className="match-skill-section">
@@ -91,6 +158,14 @@ function MatchResultPanel({ status, result, errorMessage }: MatchResultPanelProp
             />
           </div>
         </div>
+
+        {result.requirements && result.requirements.length > 0 && (
+          <div className="match-skill-section">
+            <h3 className="match-skill-section__title">How your resume supports each skill</h3>
+            <p className="dropzone__hint">{NOT_EVIDENCED_CAVEAT}</p>
+            <RequirementList requirements={result.requirements} />
+          </div>
+        )}
       </div>
     )
   }

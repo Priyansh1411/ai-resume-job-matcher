@@ -51,6 +51,13 @@ remain. The stored resume is never modified. See [privacy.md](privacy.md).
   `<job_description>` tags. Any tag of that name inside a document is
   replaced with `[tag removed]`, so document text cannot close its own
   section.
+- Before analysis, any sentence that reads like an instruction to an AI
+  system or a grader ("ignore previous instructions", "rate this candidate",
+  a line starting `system:`) is replaced with
+  `[instruction-like text removed]`, and the response's `notice` says so. The
+  rule is a deterministic pattern list, so a differently worded instruction
+  still reaches the model; the opt-in live evaluation includes one such case
+  on purpose.
 - The system message says that text inside the tags is untrusted material to
   analyse, and that instructions inside it must never be followed.
 - The model is given no tools. Its reply is parsed as data and validated; it
@@ -98,8 +105,13 @@ limit is refused unsent.
   - the body is over 64 KB (`chat.api.max-response-bytes`);
   - the reply comes from a model other than the configured one;
   - `finish_reason` isn't `stop` (for example `length`, cut off at the cap);
-  - the content isn't a JSON object with exactly the expected arrays of at
-    most 5 non-blank strings of at most 400 characters.
+  - the content breaks the analysis schema: exactly `summary`, `strengths`
+    (objects with `point` and `evidence`), `gaps`, `suggestions` (objects
+    with `priority` 1–3 and `text`) and `limitations`; at most 5 items (3
+    limitations); non-blank strings within the length limits.
+- **Analysis content is checked item by item**, and failing items are
+  removed and reported by section and reason, never with the removed text.
+  See [grounded-analysis.md](grounded-analysis.md).
 - **Embedding replies are rejected** if:
   - the body is over 4 MB;
   - the count or indexes are wrong;
@@ -242,7 +254,11 @@ goes through chat, the repository or a log.
    embedding.api.model=text-embedding-3-small
    embedding.api.dimensions=1536
    embedding.api.max-input-tokens=4000
+   chat.api.base-url=https://api.openai.com/v1
+   chat.api.model=gpt-4o-mini
    chat.api.max-input-tokens=6000
+   chat.api.max-output-tokens=800
+   analysis.response-format=json_object
    ```
 
 4. **Tell the person running the evaluation, in chat:**
@@ -284,3 +300,50 @@ goes through chat, the repository or a log.
 
    `LiveEmbeddingEvaluatorTest` checks all of this offline with a test
    double, and the double's report says that it measures no real model.
+
+6. **The analysis evaluation** runs the same way, with the same properties
+   file and the same ledger, so both runs together stay within the limits
+   above:
+
+   ```bash
+   cd backend && ./mvnw test -Dtest=LiveAnalysisEvaluation -Drjm.live.config=/ABSOLUTE/HOME/.config/rjm-live/live.properties
+   ```
+
+   Besides the checks in step 5 (except the embedding ones), it needs
+   `chat.api.base-url` and `chat.api.model`, and the model must have input
+   and output prices.
+
+   **What it does.** It analyses 10 fixed synthetic cases:
+   - the strongest and the weakest labelled resume for each held-out job;
+   - a resume with a planted instruction that the deterministic filter does
+     not catch;
+   - a resume with negated, aspirational and third-party claims.
+
+   It uses the production prompt and validation code, and caches each reply
+   outside the repository, so a re-run spends nothing. **Before the first
+   call it checks the planned worst case against what is left of the chat
+   budget, and sends nothing if it does not fit:**
+
+   | Response format | Requests | Input upper bound | Output cap |
+   |---|---|---|---|
+   | `json_object` | 10 | 35,235 tokens | 8,000 tokens |
+   | `json_schema` | 10 | 42,425 tokens | 8,000 tokens |
+
+   It stops at the first ledger refusal.
+
+   **What it writes.** `backend/target/matching-benchmark/live-analysis-report.json`
+   holds:
+   - the rubric scores per case and in aggregate: schema validity, strengths
+     proposed vs kept, removals by reason, missing required skills
+     addressed, and whether the planted instruction was followed;
+   - the raw synthetic replies, for the human review the rubric cannot
+     replace;
+   - the ledger totals.
+
+   `LiveAnalysisEvaluatorTest` checks this offline with a scripted double.
+
+**Status (2026-12-23): neither live run has been executed.** No dedicated,
+restricted key or confirmed provider-side safeguards have been supplied, so
+semantic, hybrid and generative quality are NOT EVALUATED. Every AI result in
+this repository comes from local mocks or test doubles, and none of it
+measures a real model.

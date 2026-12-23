@@ -39,3 +39,6 @@ This project is currently in development. Features and structure are subject to 
 - [Deployment](docs/deployment.md): configuration, the trusted proxy, security headers, logout and token revocation
 - [Resume data](docs/privacy.md): what is processed, kept and deleted, and known gaps
 - [Matching](docs/matching-benchmark.md): how resumes are scored, what the scores mean, and the offline benchmark
+- [External AI safeguards](docs/ai-safeguards.md): consent, data minimisation, limits, the budget guard, and the opt-in live evaluations
+- [Grounded AI analysis](docs/grounded-analysis.md): what the AI is asked for, what the server checks, and what it cannot
+- [Evaluation status](docs/evaluation-status.md): what has been measured, what has not, and why the project is not production-ready
