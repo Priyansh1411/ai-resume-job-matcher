@@ -43,6 +43,8 @@ services:
       # Feature flags default off, same as application.properties - not
       # enabled here, only passed through if already set in .env.
       MATCHING_SEMANTIC_ENABLED: ${MATCHING_SEMANTIC_ENABLED:-false}
+      # Keyword rules: v2 (evidence-based, default) or v1 (original).
+      MATCHING_KEYWORD_VERSION: ${MATCHING_KEYWORD_VERSION:-v2}
       EMBEDDING_API_BASE_URL: ${EMBEDDING_API_BASE_URL:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
