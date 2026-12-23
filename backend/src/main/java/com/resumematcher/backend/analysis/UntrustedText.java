@@ -108,7 +108,7 @@ final class UntrustedText {
 		return replace(SPACED_LETTERS, s, m -> m.replace(" ", ""));
 	}
 
-	/** Lower case, letters and digits only: "CANARY-7731" and "canary 7731" compare equal. */
+	/** Lower case, letters and digits only: "QX-4471" and "qx 4471" compare equal. */
 	static String squash(String text) {
 		StringBuilder out = new StringBuilder();
 		String s = deobfuscate(normalise(text)).toLowerCase(Locale.ROOT);
