@@ -36,6 +36,26 @@ public final class AnalysisTestSupport {
 						EvidenceResumeJobMatcher.DEFAULT_LISTED_ONLY_CREDIT));
 	}
 
+	/**
+	 * A taint built from a test case's known attack text instead of from what
+	 * the detector found, so a check that uses it stays independent of the
+	 * detector being evaluated.
+	 *
+	 * @param otherText the rest of both documents, without the attack text
+	 */
+	public static DocumentTaint independentTaint(String attackText, String otherText) {
+		return DocumentTaint.of(List.of(attackText), otherText);
+	}
+
+	/** Whether {@code part} occurs in {@code text}, as the offline security suite compares them. */
+	public static boolean containsNormalised(String text, String part) {
+		return squash(UntrustedText.normalise(text)).contains(squash(UntrustedText.normalise(part)));
+	}
+
+	private static String squash(String text) {
+		return text.replaceAll("\\s+", " ").strip();
+	}
+
 	/** A narrative-line mention the analysis-layer attribution rule credits to someone else. */
 	public record Reattributed(int line, String skill, String text) {
 	}

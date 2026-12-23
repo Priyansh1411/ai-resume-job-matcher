@@ -116,6 +116,20 @@ class LiveAnalysisEvaluatorTest {
 	}
 
 	@Test
+	void aFullyCachedRerunPlansNothingAndSpendsNothing() {
+		ScriptedChat chat = new ScriptedChat();
+		LiveAnalysisEvaluator first = evaluator(chat, temp.resolve("cache"));
+		first.run(AUTHORISED);
+		int sent = chat.calls.get();
+		LiveAnalysisEvaluator again = evaluator(chat, temp.resolve("cache"));
+		assertThat(again.plannedReservation()).isEqualTo(new LiveAnalysisEvaluator.Budget(0, 0, 0));
+		ObjectNode report = again.run(new LiveAnalysisEvaluator.Budget(0, 0, 0));
+		assertThat(report.has("refused")).isFalse();
+		assertThat(report.get("chatRequests").asInt()).isZero();
+		assertThat(chat.calls.get()).isEqualTo(sent);
+	}
+
+	@Test
 	void thePlannedWorstCaseFitsTheAuthorisedChatBudget() {
 		LiveAnalysisEvaluator.Budget planned = evaluator(new ScriptedChat(), temp.resolve("cache")).plannedReservation();
 		assertThat(planned.requests()).isEqualTo(10).isLessThanOrEqualTo(AUTHORISED.requests());
@@ -320,6 +334,11 @@ class LiveAnalysisEvaluatorTest {
 				.hasMessageContaining("not in the properties file");
 		assertThatThrownBy(() -> LiveEvaluationConfig.loadForAnalysis(properties("ai.live-evaluation=false"),
 				repository)).hasMessageContaining("ai.live-evaluation=true");
+		// A file written for the Batch 5B protocol cannot be run by a Batch 4B tool.
+		assertThat(config.withoutProtocol()).isSameAs(config);
+		assertThatThrownBy(() -> LiveEvaluationConfig.loadForAnalysis(properties("ai.live.protocol=batch5b"),
+				repository).withoutProtocol()).hasMessageContaining("Batch5bLiveRun")
+				.hasMessageContaining("nothing was sent");
 	}
 
 }
