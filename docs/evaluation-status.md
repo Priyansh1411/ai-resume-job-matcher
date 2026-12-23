@@ -112,12 +112,26 @@ stays as measured. Details: [ai-security.md](ai-security.md).
 None of this measures a real model with the Batch 5A prompt. That is the
 Batch 5B live run, which needs separate approval.
 
+**Model lifecycle.** `gpt-4o-mini`, the model behind section 4, shuts down
+on 2027-01-14. [model-migration.md](model-migration.md) recommends
+`gpt-6-luna`, subject to the Batch 5B criteria. It also describes the opt-in
+settings added for reasoning models. The default is unchanged.
+
+**Human review.** No person has reviewed the analysis outputs yet. The
+private checklist for the ten Batch 4B cases has been generated, with every
+decision `PENDING` ([human-review.md](human-review.md)).
+
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
 - **Thin live AI evidence.** There is one live run, on synthetic data,
   with one model per task, and no human review yet (section 4).
+- **The chat model is deprecated.** `gpt-4o-mini` shuts down on 2027-01-14.
+  After that date AI analysis fails safely (a generic 503) until a validated
+  replacement is configured ([model-migration.md](model-migration.md)).
+- **No automated rendered-UI tests.** Browser flows are checked by hand
+  ([testing-proposals.md](testing-proposals.md)).
 - **Prompt injection is not contained.** In the one live test (Batch 4B),
   the model followed an instruction planted in a resume, and the output
   checks did not catch it. Batch 5A added layered mitigations, tested

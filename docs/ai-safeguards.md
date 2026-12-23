@@ -105,6 +105,16 @@ For analysis, the job description may use up to half of the space left after
 the fixed prompt parts, and the resume the rest. A request still over the
 limit is refused unsent.
 
+Reasoning models need two opt-in settings, both off by default:
+- `CHAT_API_REASONING_EFFORT` is sent as `reasoning_effort`;
+- `CHAT_API_INSTRUCTION_ROLE=developer` sends the trusted rules as a
+  developer message.
+
+Their reasoning tokens count toward `max_completion_tokens` and are billed
+as output. With the budget guard on, an uncapped output
+(`CHAT_API_OUTPUT_TOKEN_PARAMETER=none`) is refused. See
+[model-migration.md](model-migration.md).
+
 ## Output limits and reply validation
 
 - **Output cap.** `CHAT_API_MAX_OUTPUT_TOKENS`, default **1000**, is sent as
