@@ -57,6 +57,7 @@ class Batch5bLiveRun {
 			throw new IllegalStateException("A Batch 5B run needs " + Batch5bProtocol.PROPERTY + "="
 					+ Batch5bProtocol.NAME + "; nothing was sent");
 		}
+		Batch5bProtocol.checkLocations(config);
 		if (!(config.budgetGuard() instanceof LedgerBudgetGuard ledger)) {
 			throw new IllegalStateException("A Batch 5B run needs the ledger budget guard");
 		}
@@ -101,6 +102,7 @@ class Batch5bLiveRun {
 			throw new IllegalStateException("A Batch 5B run needs " + Batch5bProtocol.PROPERTY + "="
 					+ Batch5bProtocol.NAME + "; nothing was sent");
 		}
+		Batch5bProtocol.checkLocations(config);
 		ProviderBudgetGuard guard = config.budgetGuard();
 		if (!(guard instanceof LedgerBudgetGuard ledger)) {
 			throw new IllegalStateException("A Batch 5B run needs the ledger budget guard");

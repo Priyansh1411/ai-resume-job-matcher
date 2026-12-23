@@ -291,6 +291,20 @@ class Batch5bDryRunTest {
 	}
 
 	@Test
+	void aLedgerInsideTheRepositoryIsRefusedBeforeItIsCreated() throws IOException {
+		Path inside = REPOSITORY.resolve("backend/target/batch5b-should-not-exist/ledger.json");
+		Map<String, String> settings = settings("none");
+		settings.put("ai.budget.ledger-path", inside.toString());
+		Path file = write(settings, "not a key");
+		assertThatThrownBy(() -> Batch5bLiveRun.checkOnly(file, Step.SCHEMA_CHECK, REPOSITORY))
+				.hasMessageContaining("ledger-path must be an absolute path outside the repository");
+		assertThatThrownBy(() -> Batch5bLiveRun.execute(file, Step.SCHEMA_CHECK, REPOSITORY, true))
+				.hasMessageContaining("nothing was sent");
+		assertThat(inside.getParent()).doesNotExist();
+		assertThat(received).isEmpty();
+	}
+
+	@Test
 	void aLoopbackEndpointIsRefusedOutsideTheDryRun() throws IOException {
 		Path file = write(settings("none"), "not a key");
 		assertThatThrownBy(() -> Batch5bLiveRun.execute(file, Step.SCHEMA_CHECK, REPOSITORY, false))

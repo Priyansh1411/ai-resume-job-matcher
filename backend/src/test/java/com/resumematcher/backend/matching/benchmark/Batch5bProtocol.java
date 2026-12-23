@@ -102,6 +102,34 @@ final class Batch5bProtocol {
 	}
 
 	/**
+	 * Checked before the ledger is opened, since opening it creates its file:
+	 * the protocol name, and a ledger and report directory outside the
+	 * repository.
+	 */
+	static void checkLocations(LiveEvaluationConfig config) {
+		List<String> problems = new ArrayList<>();
+		expect(problems, config, PROPERTY, NAME);
+		locations(problems, config);
+		if (!problems.isEmpty()) {
+			throw new IllegalStateException("Batch 5B protocol refuses to start; nothing was sent: "
+					+ String.join("; ", problems));
+		}
+	}
+
+	private static void locations(List<String> problems, LiveEvaluationConfig config) {
+		String ledger = config.property("ai.budget.ledger-path");
+		if (ledger.isEmpty() || !Path.of(ledger).isAbsolute()
+				|| Path.of(ledger).normalize().startsWith(config.repositoryRoot())) {
+			problems.add("ai.budget.ledger-path must be an absolute path outside the repository");
+		}
+		try {
+			config.reportDir();
+		} catch (IllegalStateException e) {
+			problems.add(e.getMessage());
+		}
+	}
+
+	/**
 	 * @param dryRun  true only for the offline dry run, whose endpoint must be
 	 *                a loopback server; otherwise it must be {@value #OPENAI_BASE_URL}
 	 * @param used    the ledger's totals before this run
@@ -126,7 +154,7 @@ final class Batch5bProtocol {
 		String effort = config.property("chat.api.reasoning-effort");
 		if (!step.efforts.contains(effort)) {
 			problems.add("chat.api.reasoning-effort must be one of " + new java.util.TreeSet<>(step.efforts)
-					+ " for the " + step + " step (it is never left to the model's default)");
+					+ " for the " + step.id + " step (it is never left to the model's default)");
 		} else {
 			expect(problems, config, "chat.api.max-output-tokens", String.valueOf(OUTPUT_CAP.get(effort)));
 		}
@@ -146,16 +174,7 @@ final class Batch5bProtocol {
 		expect(problems, config, "ai.budget.priced-models", MODEL);
 		samePrice(problems, config, "ai.budget.price." + MODEL + ".input-usd-per-million", INPUT_USD_PER_MILLION);
 		samePrice(problems, config, "ai.budget.price." + MODEL + ".output-usd-per-million", OUTPUT_USD_PER_MILLION);
-		String ledger = config.property("ai.budget.ledger-path");
-		if (ledger.isEmpty() || !Path.of(ledger).isAbsolute()
-				|| Path.of(ledger).normalize().startsWith(config.repositoryRoot())) {
-			problems.add("ai.budget.ledger-path must be an absolute path outside the repository");
-		}
-		try {
-			config.reportDir();
-		} catch (IllegalStateException e) {
-			problems.add(e.getMessage());
-		}
+		locations(problems, config);
 		if (step == Step.SCHEMA_CHECK && used.totalRequests() != 0) {
 			problems.add("the schema check starts the run and needs a new, empty ledger (this one already has "
 					+ used.totalRequests() + " attempts)");
