@@ -13,6 +13,8 @@ import type { ResumeProfileResult } from './resumeProfileApi'
 import { ResumeMatchError, fetchResumeMatch } from './resumeMatchApi'
 import type { ResumeMatchResult } from './resumeMatchApi'
 import AiAnalysisPanel from './AiAnalysisPanel'
+import MyResumesPanel from './MyResumesPanel'
+import PrivacyNotice from './PrivacyNotice'
 import { ResumeAnalysisError, fetchResumeAnalysis } from './resumeAnalysisApi'
 import type { ResumeAnalysisResult } from './resumeAnalysisApi'
 import { UnauthorizedError } from './apiClient'
@@ -42,6 +44,8 @@ function App() {
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysisResult | null>(null)
   const [analysisErrorMessage, setAnalysisErrorMessage] = useState<string | null>(null)
   // Stable for the component's lifetime (lazy initial state, never set).
+  // Bumped after each upload so My Resumes picks up the new resume.
+  const [libraryRefreshKey, setLibraryRefreshKey] = useState(0)
   const [analyzeGuard] = useState(createInFlightGuard)
   const [analysisGuard] = useState(createInFlightGuard)
 
@@ -94,6 +98,13 @@ function App() {
     auth.handleUnauthorized()
   }
 
+  function handleResumeDeleted(resumeId: string) {
+    // The results on screen describe a resume that no longer exists.
+    if (uploadResult?.id === resumeId) {
+      resetResults()
+    }
+  }
+
   async function handleAnalyzeClick() {
     if (!isAnalyzeEnabled || !resumeFile) {
       return
@@ -132,6 +143,7 @@ function App() {
       }
       setUploadResult(result)
       setUploadStatus('success')
+      setLibraryRefreshKey((key) => key + 1)
 
       setProfileStatus('loading')
       try {
@@ -351,6 +363,21 @@ function App() {
             />
           </div>
         )}
+
+        {auth.isAuthenticated && (
+          <div className="status-panel-wrapper">
+            <MyResumesPanel
+              refreshKey={libraryRefreshKey}
+              actionsDisabled={busyStep !== null || analysisStatus === 'loading'}
+              onUnauthorized={handleUnauthorized}
+              onDeleted={handleResumeDeleted}
+            />
+          </div>
+        )}
+
+        <div className="status-panel-wrapper">
+          <PrivacyNotice />
+        </div>
 
         <section
           className="how-it-works"

@@ -33,3 +33,8 @@ The main goal of this application is to help users quickly see how well their re
 ## Project Status
 
 This project is currently in development. Features and structure are subject to change.
+
+## Documentation
+
+- [Deployment](docs/deployment.md): configuration, the trusted proxy, security headers, logout and token revocation
+- [Resume data](docs/privacy.md): what is processed, kept and deleted, and known gaps

@@ -269,9 +269,14 @@ check("I5", "isolation", "Owner B can read own profile", r.status == 200, r.shor
 for meth in ("PUT", "DELETE", "PATCH"):
     r = request(meth, f"/api/resumes/{rid_rel}/profile", token=tok_b)
     check(f"I6{meth[0]}", "isolation", f"{meth} on another user's resume not possible (no write API)", r.status in (404, 405), r.short())
-r = request("GET", "/api/resumes", token=tok_a)
-record("I7", "isolation", "Resume list/history endpoint", "N/A" if r.status in (404, 405) else "INFO",
-       "no list/history endpoint is implemented: " + r.short())
+ra = request("GET", "/api/resumes", token=tok_a)
+rb_list = request("GET", "/api/resumes", token=tok_b)
+listed_a = {x["id"] for x in ra.json.get("resumes", [])} if ra.status == 200 else set()
+listed_b = {x["id"] for x in rb_list.json.get("resumes", [])} if rb_list.status == 200 else set()
+check("I7", "isolation", "Resume list shows only the caller's own resumes",
+      ra.status == 200 and rb_list.status == 200 and rid_b not in listed_a and rid_b in listed_b
+      and not (listed_a & listed_b) and set(ids.values()) <= listed_a,
+      f"A lists {len(listed_a)} (B's resume included: {rid_b in listed_a}), B lists {len(listed_b)}, overlap {len(listed_a & listed_b)}")
 
 state.update({"ids": ids, "rid_b": rid_b, "sub_a": sub_a})
 save_state(state)

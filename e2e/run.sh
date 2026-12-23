@@ -19,7 +19,7 @@ WORK=${E2E_WORK:-${TMPDIR:-/tmp}/rjm-e2e-work}
 WORK=${WORK%/}
 PROJECT=rjm-e2e
 BASELINE_REF=${E2E_BASELINE_REF:-main}
-ALL_SUITES=(upgrade ratelimit api security persistence ai)
+ALL_SUITES=(upgrade ratelimit api security persistence ai privacy)
 
 compose() { "$WORK/compose.sh" "$@"; }
 

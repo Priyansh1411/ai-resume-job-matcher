@@ -15,8 +15,9 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Enforces per-client rate limits on the resume API. Applies to every
- * /api/resumes/** request (health endpoints are never touched), with a stricter,
+ * Enforces per-client rate limits on the resume API. Applies to /api/resumes
+ * itself (the caller's resume list) and every /api/resumes/** request (health
+ * endpoints are never touched), with a stricter,
  * additional budget on the two endpoints that call OpenAI (/match, /analysis).
  *
  * <p>Not a {@code @Component}: it's registered explicitly via
@@ -26,7 +27,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-	private static final String RESUME_API_PREFIX = "/api/resumes/";
+	private static final String RESUME_API_ROOT = "/api/resumes";
+	private static final String RESUME_API_PREFIX = RESUME_API_ROOT + "/";
 	private static final Pattern OPENAI_TIER_PATH = Pattern.compile("^/api/resumes/[^/]+/(match|analysis)$");
 
 	private final RateLimiterService rateLimiterService;
@@ -42,7 +44,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
 			FilterChain filterChain) throws ServletException, IOException {
 		String path = request.getRequestURI();
-		if (!path.startsWith(RESUME_API_PREFIX)) {
+		if (!path.equals(RESUME_API_ROOT) && !path.startsWith(RESUME_API_PREFIX)) {
 			filterChain.doFilter(request, response);
 			return;
 		}

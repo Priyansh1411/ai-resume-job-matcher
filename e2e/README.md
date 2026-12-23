@@ -41,6 +41,7 @@ Needs Docker with Compose 2.24 or later, `python3` and `git`. Results go to
 | `security` | Job description limits (Unicode, whitespace), resource existence not disclosed, token edge cases, security headers, request ids, no secrets in logs |
 | `persistence` | Backend and MySQL restarts, two backend instances, database outage (fail closed), concurrent logout, revocation cleanup |
 | `ai` | Semantic-match fallback and AI-analysis errors for every mock failure mode; generic messages; diagnostics only in logs |
+| `privacy` | Listing and deleting one's own resumes: ownership, what the list exposes, rows removed from MySQL, concurrent deletes, no uploaded file left on disk, rate limiting of the list |
 
 Each scenario records PASS/FAIL (or INFO/N/A/BLOCKED with a reason) and the
 evidence it saw, never a token or password.
@@ -65,3 +66,7 @@ console and network panel:
 10. No Content Security Policy violations appear in the console.
 11. A deep link (`/some/deep/link`) serves the app.
 12. Log Out clears every result and the stored token, and the old token gets 401 from the API.
+13. The privacy notice shows logged out and logged in; My Resumes only when logged in, with its empty state for a new account.
+14. After Analyze Match, My Resumes lists the upload with its local upload time; its Delete buttons are disabled while an analysis runs.
+15. Delete asks for confirmation; Cancel sends nothing; a double click on "Yes, Delete" sends one DELETE and clears on-screen results for that resume.
+16. A resume deleted in another tab gives "This resume no longer exists…" and the list reloads; a failed list load offers Try Again.

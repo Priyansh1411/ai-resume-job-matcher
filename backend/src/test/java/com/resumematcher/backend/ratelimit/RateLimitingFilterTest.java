@@ -117,6 +117,35 @@ class RateLimitingFilterTest {
 	}
 
 	@Test
+	void coversTheResumeListAndDeleteEndpoints() throws Exception {
+		// GET /api/resumes is the API root itself, not under /api/resumes/ - it
+		// must still draw on the general budget like every other resume endpoint.
+		RateLimitingFilter filter = newFilter(2, 10);
+
+		MockHttpServletResponse list = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("GET", "/api/resumes", "192.168.1.1"), list, new MockFilterChain());
+		MockHttpServletResponse delete = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("DELETE", "/api/resumes/r1", "192.168.1.1"), delete, new MockFilterChain());
+		MockHttpServletResponse third = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("GET", "/api/resumes", "192.168.1.1"), third, new MockFilterChain());
+
+		assertThat(list.getStatus()).isEqualTo(200);
+		assertThat(delete.getStatus()).isEqualTo(200);
+		assertThat(third.getStatus()).isEqualTo(429);
+	}
+
+	@Test
+	void doesNotTreatOtherPathsWithTheSamePrefixAsTheResumeApi() throws Exception {
+		RateLimitingFilter filter = newFilter(1, 1);
+
+		for (int i = 0; i < 3; i++) {
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			filter.doFilter(resumeRequest("GET", "/api/resumesX", "192.168.1.1"), response, new MockFilterChain());
+			assertThat(response.getStatus()).isEqualTo(200);
+		}
+	}
+
+	@Test
 	void skipsHealthEndpointsEntirely() throws Exception {
 		RateLimitingFilter filter = newFilter(1, 1);
 
