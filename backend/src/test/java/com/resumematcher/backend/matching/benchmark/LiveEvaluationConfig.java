@@ -1,0 +1,157 @@
+package com.resumematcher.backend.matching.benchmark;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.Properties;
+import java.util.Set;
+
+import com.resumematcher.backend.ai.ProviderBudgetConfiguration;
+import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import org.springframework.core.env.PropertiesPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+
+/**
+ * Configuration for a live (paid) evaluation run, read from one properties
+ * file named on the command line. Fails closed: the run needs
+ * {@code ai.live-evaluation=true}, an enforcing budget ledger, a dedicated key
+ * file readable only by its owner and kept outside the repository, and a
+ * cache outside the repository. The key is read only from that file, never
+ * from the environment or a {@code .env} file, and is never logged or written
+ * to a report. See docs/ai-safeguards.md, "Unblocking a live run".
+ */
+final class LiveEvaluationConfig {
+
+	private static final Set<PosixFilePermission> NOT_ALLOWED = Set.of(PosixFilePermission.GROUP_READ,
+			PosixFilePermission.GROUP_WRITE, PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_READ,
+			PosixFilePermission.OTHERS_WRITE, PosixFilePermission.OTHERS_EXECUTE);
+
+	private final Properties properties;
+	private final Path keyFile;
+	private final Path cacheDir;
+
+	private LiveEvaluationConfig(Properties properties, Path keyFile, Path cacheDir) {
+		this.properties = properties;
+		this.keyFile = keyFile;
+		this.cacheDir = cacheDir;
+	}
+
+	static LiveEvaluationConfig load(Path propertiesFile, Path repositoryRoot) {
+		Properties properties = new Properties();
+		try (Reader reader = Files.newBufferedReader(propertiesFile)) {
+			properties.load(reader);
+		} catch (IOException e) {
+			throw new IllegalStateException("Could not read the live evaluation properties file", e);
+		}
+		if (!"true".equals(properties.getProperty("ai.live-evaluation"))) {
+			throw new IllegalStateException("A live evaluation needs ai.live-evaluation=true");
+		}
+		if (!"true".equals(properties.getProperty("ai.budget.enabled"))) {
+			throw new IllegalStateException("A live evaluation needs ai.budget.enabled=true");
+		}
+		if (properties.stringPropertyNames().stream().anyMatch(k -> k.endsWith(".api.key"))) {
+			throw new IllegalStateException("Put the key in ai.live.key-file, not in the properties file");
+		}
+		Path root = repositoryRoot.toAbsolutePath().normalize();
+		Path key = absolute(properties, "ai.live.key-file");
+		if (key.startsWith(root)) {
+			throw new IllegalStateException("The key file must be outside the repository");
+		}
+		if (!Files.isRegularFile(key, LinkOption.NOFOLLOW_LINKS)) {
+			throw new IllegalStateException("The key file must be a regular file (not a link)");
+		}
+		try {
+			Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(key, LinkOption.NOFOLLOW_LINKS);
+			if (permissions.stream().anyMatch(NOT_ALLOWED::contains)) {
+				throw new IllegalStateException("The key file must be readable only by its owner (chmod 600)");
+			}
+		} catch (IOException | UnsupportedOperationException e) {
+			throw new IllegalStateException("Could not check the key file's permissions", e);
+		}
+		Path cache = absolute(properties, "ai.live.cache-dir");
+		if (cache.startsWith(root)) {
+			throw new IllegalStateException("The embedding cache must be outside the repository");
+		}
+		for (String required : new String[] {"embedding.api.base-url", "embedding.api.model"}) {
+			if (properties.getProperty(required, "").isBlank()) {
+				throw new IllegalStateException("A live evaluation needs " + required);
+			}
+		}
+		if (dimensions(properties) <= 0) {
+			throw new IllegalStateException("A live evaluation needs embedding.api.dimensions > 0");
+		}
+		return new LiveEvaluationConfig(properties, key, cache);
+	}
+
+	/** The enforcing ledger guard - built by the production configuration, so its checks apply unchanged. */
+	ProviderBudgetGuard budgetGuard() {
+		StandardEnvironment environment = new StandardEnvironment();
+		environment.getPropertySources().addFirst(new PropertiesPropertySource("live-evaluation", properties));
+		ProviderBudgetGuard guard = new ProviderBudgetConfiguration().providerBudgetGuard(environment);
+		if (!guard.enforcing()) {
+			throw new IllegalStateException("The budget guard is not enforcing");
+		}
+		return guard;
+	}
+
+	String readKey() {
+		try {
+			String key = Files.readString(keyFile).strip();
+			if (key.isEmpty() || key.contains("\n") || key.contains(" ")) {
+				throw new IllegalStateException("The key file must hold exactly one key");
+			}
+			return key;
+		} catch (IOException e) {
+			throw new IllegalStateException("Could not read the key file", e);
+		}
+	}
+
+	String baseUrl() {
+		return properties.getProperty("embedding.api.base-url").strip();
+	}
+
+	String model() {
+		return properties.getProperty("embedding.api.model").strip();
+	}
+
+	int dimensions() {
+		return dimensions(properties);
+	}
+
+	long maxInputTokens() {
+		return Long.parseLong(properties.getProperty("embedding.api.max-input-tokens", "4000").strip());
+	}
+
+	int batchSize() {
+		return Integer.parseInt(properties.getProperty("ai.live.embedding-batch-size", "16").strip());
+	}
+
+	/** One attempt per request unless the file says otherwise: a retry spends budget. */
+	int maxAttempts() {
+		return Integer.parseInt(properties.getProperty("ai.provider.max-attempts", "1").strip());
+	}
+
+	Path cacheDir() {
+		return cacheDir;
+	}
+
+	private static int dimensions(Properties properties) {
+		try {
+			return Integer.parseInt(properties.getProperty("embedding.api.dimensions", "0").strip());
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	private static Path absolute(Properties properties, String key) {
+		String value = properties.getProperty(key, "").strip();
+		if (value.isEmpty() || !Path.of(value).isAbsolute()) {
+			throw new IllegalStateException(key + " must be an absolute path");
+		}
+		return Path.of(value).normalize();
+	}
+
+}
