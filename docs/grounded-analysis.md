@@ -123,7 +123,7 @@ The response says which parts are checked:
 |---|---|
 | Validator, generator, prompt bounds | Unit and integration tests, offline (see `AnalysisOutputValidatorTest`, `GroundedAnalysisGeneratorTest`, `ResumeAnalysisControllerIntegrationTest`) |
 | End-to-end behaviour | Docker E2E against a local mock that quotes the resume and invents one quote (AI3c, AI3d) |
-| Generative quality of a real model | **One live run** (Batch 4B, `gpt-4o-mini`, `json_object`, 10 synthetic cases); see [live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini). Human review pending |
+| Generative quality of a real model | **One live run** (Batch 4B, `gpt-4o-mini`, `json_object`, 10 synthetic cases); see [live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini). Human review pending ([human-review.md](human-review.md)) |
 | Batch 5A rules | Offline only: a security and grounding suite (24 dev cases, 22 frozen held-out cases, 20 of 22 meeting expectations), and the ten Batch 4B replies revalidated with no provider calls ([ai-security.md](ai-security.md#offline-revalidation-of-the-batch-4b-replies)). No live run with the Batch 5A prompt yet |
 
 Mock and test-double results check the application's handling of replies.

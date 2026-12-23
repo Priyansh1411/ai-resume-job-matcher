@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 
@@ -161,6 +163,27 @@ final class LiveEvaluationConfig {
 
 	String chatModel() {
 		return properties.getProperty("chat.api.model").strip();
+	}
+
+	/** Blank (not sent) unless the run sets it; see docs/model-migration.md. */
+	String chatReasoningEffort() {
+		return properties.getProperty("chat.api.reasoning-effort", "").strip();
+	}
+
+	String chatInstructionRole() {
+		return properties.getProperty("chat.api.instruction-role", "system").strip();
+	}
+
+	/** The non-default chat request settings, for reports and cache keys; blank when none. */
+	String chatSettings() {
+		List<String> parts = new ArrayList<>();
+		if (!chatReasoningEffort().isEmpty()) {
+			parts.add("reasoning_effort=" + chatReasoningEffort());
+		}
+		if (!"system".equals(chatInstructionRole())) {
+			parts.add("role=" + chatInstructionRole());
+		}
+		return String.join(",", parts);
 	}
 
 	String chatOutputTokenParameter() {

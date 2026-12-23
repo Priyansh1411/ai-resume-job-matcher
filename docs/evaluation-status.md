@@ -27,6 +27,7 @@ whether the rules are good.
 | Backend `./mvnw clean verify` | 490 tests in 85 classes, 0 failures, 0 errors, 0 skipped (Batch 4B) | Includes MySQL integration tests. The live connectivity check and the two live evaluations are excluded by name and are not counted |
 | Frontend `npm test` | 38 of 38 pass | Plus `oxlint`, `tsc -b` and `vite build`, all passing |
 | Docker E2E (`e2e/run.sh`) | Batch 4: 222 unique scenarios, 219 PASS, 0 FAIL, 1 N/A, 2 INFO | Black-box, against a local mock provider. Not rerun in Batch 4B, which changed no application code |
+| Batch 5A, at its last PR | Backend: 601 tests in 93 classes, 0 failures, 0 errors, 0 skipped. Frontend: 50 of 50. Docker E2E: 228 scenarios, 225 PASS, 0 FAIL, 1 N/A, 2 INFO | Adds the security and grounding suite, credential-leak tests, reasoning-setting tests and frontend gating tests. The offline Batch 4B revalidation and review-checklist tools are excluded by name, like the live tools. Browser checks by hand ([testing-proposals.md](testing-proposals.md)) |
 
 **Mock results say nothing about AI quality.** The AI tests use local mocks
 and test doubles. They check how the application handles replies: failures,
@@ -112,12 +113,26 @@ stays as measured. Details: [ai-security.md](ai-security.md).
 None of this measures a real model with the Batch 5A prompt. That is the
 Batch 5B live run, which needs separate approval.
 
+**Model lifecycle.** `gpt-4o-mini`, the model behind section 4, shuts down
+on 2027-01-14. [model-migration.md](model-migration.md) recommends
+`gpt-6-luna`, subject to the Batch 5B criteria. It also describes the opt-in
+settings added for reasoning models. The default is unchanged.
+
+**Human review.** No person has reviewed the analysis outputs yet. The
+private checklist for the ten Batch 4B cases has been generated, with every
+decision `PENDING` ([human-review.md](human-review.md)).
+
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
 - **Thin live AI evidence.** There is one live run, on synthetic data,
   with one model per task, and no human review yet (section 4).
+- **The chat model is deprecated.** `gpt-4o-mini` shuts down on 2027-01-14.
+  After that date AI analysis fails safely (a generic 503) until a validated
+  replacement is configured ([model-migration.md](model-migration.md)).
+- **No automated rendered-UI tests.** Browser flows are checked by hand
+  ([testing-proposals.md](testing-proposals.md)).
 - **Prompt injection is not contained.** In the one live test (Batch 4B),
   the model followed an instruction planted in a resume, and the output
   checks did not catch it. Batch 5A added layered mitigations, tested

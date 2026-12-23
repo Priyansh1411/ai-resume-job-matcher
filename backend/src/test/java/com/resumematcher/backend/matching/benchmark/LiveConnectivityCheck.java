@@ -69,7 +69,8 @@ class LiveConnectivityCheck {
 				config.model(), config.maxInputTokens(), config.dimensions(), 20, 4 * 1024 * 1024,
 				config.maxAttempts(), guard, new OpenAiMetrics(new SimpleMeterRegistry()));
 		OpenAiChatClient chat = new OpenAiChatClient(config.chatBaseUrl(), key, config.chatModel(),
-				config.chatOutputTokenParameter(), CHAT_OUTPUT_CAP, config.chatMaxInputTokens(), 30, 65536,
+				config.chatOutputTokenParameter(), config.chatReasoningEffort(), config.chatInstructionRole(),
+				CHAT_OUTPUT_CAP, config.chatMaxInputTokens(), 30, 65536,
 				config.maxAttempts(), guard, new OpenAiMetrics(new SimpleMeterRegistry()));
 
 		ObjectNode report = mapper.createObjectNode();

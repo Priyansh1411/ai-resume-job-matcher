@@ -230,6 +230,36 @@ check("AI27", A, "A strength claiming experience with skills the resume only lis
       f"{r.status} removed={a.get('removedItems')}")
 mock("/__reset", "POST")
 
+# --- Batch 5A: reasoning-model settings reach the provider as configured ------------------
+REASONING = {"MATCHING_SEMANTIC_ENABLED": "true", "ANALYSIS_ENABLED": "true", "ANALYSIS_RESPONSE_FORMAT": "json_schema",
+             "CHAT_API_REASONING_EFFORT": "low", "CHAT_API_INSTRUCTION_ROLE": "developer"}
+recreate_backend(relaxed | REASONING)
+mock("/__reset", "POST")
+r = An()
+sent = mock("/__requests")["requests"]
+chat_body = next((json.loads(x["body"]) for x in sent if x["kind"] == "chat"), {})
+roles = [m_["role"] for m_ in chat_body.get("messages", [])]
+fmt = chat_body.get("response_format", {})
+check("AI28", A, "Opt-in reasoning settings (docs/model-migration.md) are sent as configured: reasoning_effort, "
+      "the trusted rules as a developer message, documents as the user message, the strict schema and the "
+      "output cap",
+      r.status == 200 and chat_body.get("reasoning_effort") == "low" and roles == ["developer", "user"]
+      and fmt.get("type") == "json_schema" and fmt.get("json_schema", {}).get("strict") is True
+      and chat_body.get("max_completion_tokens") == 1000 and "temperature" not in chat_body,
+      f"{r.status} effort={chat_body.get('reasoning_effort')} roles={roles} format={fmt.get('type')}")
+recreate_backend(relaxed | {"ANALYSIS_RESPONSE_FORMAT": "json_object", "CHAT_API_REASONING_EFFORT": "",
+                            "CHAT_API_INSTRUCTION_ROLE": "system"})
+mock("/__reset", "POST")
+r = An()
+sent = mock("/__requests")["requests"]
+chat_body = next((json.loads(x["body"]) for x in sent if x["kind"] == "chat"), {})
+check("AI29", A, "By default no reasoning_effort is sent and the rules go in a system message (requests unchanged)",
+      r.status == 200 and "reasoning_effort" not in chat_body
+      and [m_["role"] for m_ in chat_body.get("messages", [])] == ["system", "user"]
+      and chat_body.get("response_format") == {"type": "json_object"},
+      f"{r.status} keys={sorted(chat_body)}")
+mock("/__reset", "POST")
+
 # --- Batch 5A: a malformed key is refused before anything is sent or logged ---------------
 # A space inside the key: the JDK would send it, but it is not a single token.
 # (A newline cannot be passed through a compose env file; the backend tests

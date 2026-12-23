@@ -43,3 +43,7 @@ This project is currently in development. Features and structure are subject to 
 - [Grounded AI analysis](docs/grounded-analysis.md): what the AI is asked for, what the server checks, and what it cannot
 - [Evaluation status](docs/evaluation-status.md): what has been measured, what has not, and why the project is not production-ready
 - [Live AI evaluation](docs/live-evaluation.md): the Batch 4B runs against a real provider on synthetic data: semantic and hybrid ranking, grounded analysis, cost and limitations
+- [AI security](docs/ai-security.md): prompt-injection mitigations, grounding checks and credential handling (Batch 5A), and their limits
+- [Model migration](docs/model-migration.md): `gpt-4o-mini` shuts down on 2027-01-14; the recommended replacement, opt-in settings for reasoning models, and the Batch 5B plan
+- [Human review](docs/human-review.md): how the AI outputs are reviewed by a person (pending)
+- [Test and scanning proposals](docs/testing-proposals.md): browser, component and dependency-scanning tools that need approval

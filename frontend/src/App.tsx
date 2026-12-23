@@ -3,6 +3,7 @@ import ResumeUploadCard from './ResumeUploadCard'
 import JobDescriptionCard from './JobDescriptionCard'
 import { isJobDescriptionValid as isValidJobDescription } from './jobDescriptionRules'
 import { createInFlightGuard } from './inFlightGuard'
+import { analysisGate, CLEARED_INPUTS, resultsAreStale as isStale, resultsSurviveDeletion } from './analysisGate'
 import UploadStatusPanel from './UploadStatusPanel'
 import ResumeProfilePanel from './ResumeProfilePanel'
 import MatchResultPanel from './MatchResultPanel'
@@ -73,8 +74,7 @@ function App() {
   const isResumeValid = resumeFile !== null
   const isJobDescriptionValid = isValidJobDescription(jobDescription)
   const isAnalyzeEnabled = isResumeValid && isJobDescriptionValid
-  const resultsAreStale =
-    matchStatus === 'success' && matchedJobDescription !== null && jobDescription !== matchedJobDescription
+  const resultsAreStale = isStale({ matchStatus, matchedJobDescription, jobDescription })
   // Analyze Match stays disabled for the whole upload -> profile -> match
   // sequence, not just the upload, so it can't upload the same resume twice.
   const busyStep =
@@ -85,6 +85,16 @@ function App() {
         : matchStatus === 'loading'
           ? 'matching'
           : null
+  const gate = analysisGate({
+    hasUpload: uploadResult !== null,
+    matchStatus,
+    matchedJobDescription,
+    jobDescription,
+    analysisStatus,
+    useExternalAi,
+    analyzedResumeGone,
+    busy: busyStep !== null,
+  })
 
   function resetResults() {
     // Anything still in flight belongs to the previous file or session: let it
@@ -118,9 +128,9 @@ function App() {
     // after logging in again, so leaving it set would upload the previous
     // user's resume into the next account.
     resetResults()
-    setResumeFile(null)
-    setJobDescription('')
-    setUseExternalAi(false)
+    setResumeFile(CLEARED_INPUTS.resumeFile)
+    setJobDescription(CLEARED_INPUTS.jobDescription)
+    setUseExternalAi(CLEARED_INPUTS.useExternalAi)
   }
 
   function handleLogoutClick() {
@@ -135,7 +145,7 @@ function App() {
 
   function handleResumeDeleted(resumeId: string) {
     // The results on screen describe a resume that no longer exists.
-    if (uploadResult?.id === resumeId) {
+    if (!resultsSurviveDeletion(uploadResult?.id, resumeId)) {
       resetResults()
     }
   }
@@ -252,14 +262,7 @@ function App() {
   }
 
   async function handleGenerateAnalysisClick() {
-    if (
-      !uploadResult ||
-      analysisStatus === 'loading' ||
-      !useExternalAi ||
-      matchedJobDescription === null ||
-      resultsAreStale ||
-      analyzedResumeGone
-    ) {
+    if (!gate.enabled || !uploadResult || matchedJobDescription === null) {
       return
     }
     const token = analysisGuard.tryStart()
@@ -412,42 +415,24 @@ function App() {
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={
-                analysisStatus === 'loading' ||
-                busyStep !== null ||
-                !useExternalAi ||
-                resultsAreStale ||
-                analyzedResumeGone
-              }
+              disabled={!gate.enabled}
               aria-busy={analysisStatus === 'loading'}
-              aria-describedby={
-                !useExternalAi
-                  ? 'ai-analysis-consent-hint'
-                  : resultsAreStale
-                    ? 'ai-analysis-stale-hint'
-                    : analyzedResumeGone
-                      ? 'ai-analysis-gone-hint'
-                      : undefined
-              }
+              aria-describedby={gate.hint ? `ai-analysis-${gate.hint}-hint` : undefined}
               onClick={handleGenerateAnalysisClick}
             >
-              {analysisStatus === 'loading'
-                ? 'Generating AI Analysis...'
-                : analysisStatus === 'error' && !analyzedResumeGone
-                  ? 'Retry AI Analysis'
-                  : 'Generate AI Analysis'}
+              {gate.label}
             </button>
-            {useExternalAi && !resultsAreStale && analyzedResumeGone && (
+            {gate.hint === 'gone' && (
               <p className="dropzone__hint" id="ai-analysis-gone-hint">
                 Run Analyze Match again to upload the resume and analyse it.
               </p>
             )}
-            {!useExternalAi && (
+            {gate.hint === 'consent' && (
               <p className="dropzone__hint" id="ai-analysis-consent-hint">
                 Tick &quot;Use external AI&quot; above to enable AI analysis.
               </p>
             )}
-            {useExternalAi && resultsAreStale && (
+            {gate.hint === 'stale' && (
               <p className="dropzone__hint" id="ai-analysis-stale-hint">
                 The job description has changed: run Analyze Match again before generating an AI analysis.
               </p>

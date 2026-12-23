@@ -38,6 +38,15 @@ import org.springframework.stereotype.Component;
  * <p>The key and base URL are checked before anything is built from them
  * ({@link ProviderCredentials}): a missing or malformed key, or an invalid
  * URL, is refused with a fixed message and nothing is sent or reserved.
+ *
+ * <p>For reasoning models (see docs/model-migration.md), two opt-in settings,
+ * both off by default so requests are unchanged:
+ * {@code chat.api.reasoning-effort} is sent as {@code reasoning_effort}, and
+ * {@code chat.api.instruction-role} sends the trusted instructions as a
+ * {@code developer} rather than {@code system} message. Reasoning tokens are
+ * read from the usage and settled conservatively. With the budget guard
+ * enforcing, an uncapped output ({@code output-token-parameter=none}) is
+ * refused, since the ledger's upper bound would not hold.
  */
 @Component
 public class OpenAiChatClient {
@@ -45,12 +54,17 @@ public class OpenAiChatClient {
 	private static final Logger log = LoggerFactory.getLogger(OpenAiChatClient.class);
 
 	static final Map<String, Object> JSON_OBJECT_FORMAT = Map.of("type", "json_object");
+	/** The values the Chat Completions API documents for {@code reasoning_effort} (checked 2026-12-23). */
+	static final List<String> REASONING_EFFORTS = List.of("none", "minimal", "low", "medium", "high", "xhigh", "max");
+	static final List<String> INSTRUCTION_ROLES = List.of("system", "developer");
 
 	private final String baseUrl;
 	private final String apiKey;
 	private final ProviderCredentials.Problem keyProblem;
 	private final String model;
 	private final String outputTokenParameter;
+	private final String reasoningEffort;
+	private final String instructionRole;
 	private final int maxOutputTokens;
 	private final long maxInputTokens;
 	private final ProviderRequestExecutor executor;
@@ -59,8 +73,16 @@ public class OpenAiChatClient {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final OpenAiMetrics openAiMetrics;
 
-	/** The provider's reply: its message content and, when reported, its usage. */
-	public record Completion(String content, Long inputTokens, Long outputTokens) {
+	/**
+	 * The provider's reply: its message content and, when reported, its usage.
+	 * {@code outputTokens} includes reasoning tokens; {@code reasoningTokens}
+	 * is the part of it the provider reports as reasoning, or null.
+	 */
+	public record Completion(String content, Long inputTokens, Long outputTokens, Long reasoningTokens) {
+
+		public Completion(String content, Long inputTokens, Long outputTokens) {
+			this(content, inputTokens, outputTokens, null);
+		}
 	}
 
 	@Autowired
@@ -69,6 +91,8 @@ public class OpenAiChatClient {
 			@Value("${chat.api.key:}") String apiKey,
 			@Value("${chat.api.model:gpt-4o-mini}") String model,
 			@Value("${chat.api.output-token-parameter:max_completion_tokens}") String outputTokenParameter,
+			@Value("${chat.api.reasoning-effort:}") String reasoningEffort,
+			@Value("${chat.api.instruction-role:system}") String instructionRole,
 			@Value("${chat.api.max-output-tokens:1000}") int maxOutputTokens,
 			@Value("${chat.api.max-input-tokens:8000}") long maxInputTokens,
 			@Value("${chat.api.timeout-seconds:30}") int timeoutSeconds,
@@ -79,6 +103,14 @@ public class OpenAiChatClient {
 		if (!List.of("max_completion_tokens", "max_tokens", "none").contains(outputTokenParameter)) {
 			throw new IllegalStateException(
 					"chat.api.output-token-parameter must be max_completion_tokens, max_tokens or none");
+		}
+		String effort = reasoningEffort == null ? "" : reasoningEffort.strip();
+		if (!effort.isEmpty() && !REASONING_EFFORTS.contains(effort)) {
+			throw new IllegalStateException("chat.api.reasoning-effort must be blank or one of " + REASONING_EFFORTS);
+		}
+		String role = instructionRole == null ? "" : instructionRole.strip();
+		if (!INSTRUCTION_ROLES.contains(role)) {
+			throw new IllegalStateException("chat.api.instruction-role must be system or developer");
 		}
 		if (maxOutputTokens < 1) {
 			throw new IllegalStateException("chat.api.max-output-tokens must be positive");
@@ -98,6 +130,8 @@ public class OpenAiChatClient {
 		}
 		this.model = model;
 		this.outputTokenParameter = outputTokenParameter;
+		this.reasoningEffort = effort;
+		this.instructionRole = role;
 		this.maxOutputTokens = maxOutputTokens;
 		this.maxInputTokens = maxInputTokens;
 		this.budgetGuard = budgetGuard;
@@ -107,9 +141,17 @@ public class OpenAiChatClient {
 		this.openAiMetrics = openAiMetrics;
 	}
 
+	/** As before the reasoning options existed: no reasoning effort, a system message. */
+	public OpenAiChatClient(String baseUrl, String apiKey, String model, String outputTokenParameter,
+			int maxOutputTokens, long maxInputTokens, int timeoutSeconds, int maxResponseBytes, int maxAttempts,
+			ProviderBudgetGuard budgetGuard, OpenAiMetrics openAiMetrics) {
+		this(baseUrl, apiKey, model, outputTokenParameter, "", "system", maxOutputTokens, maxInputTokens,
+				timeoutSeconds, maxResponseBytes, maxAttempts, budgetGuard, openAiMetrics);
+	}
+
 	/** Defaults for everything but the endpoint - used by focused tests. */
 	public OpenAiChatClient(String baseUrl, String apiKey, String model, OpenAiMetrics openAiMetrics) {
-		this(baseUrl, apiKey, model, "max_completion_tokens", 1000, 8000, 30, 65536, 1,
+		this(baseUrl, apiKey, model, "max_completion_tokens", "", "system", 1000, 8000, 30, 65536, 1,
 				ProviderBudgetGuard.UNLIMITED, openAiMetrics);
 	}
 
@@ -152,6 +194,12 @@ public class OpenAiChatClient {
 			throw new AnalysisUnavailableException(
 					"Chat completion API key is malformed: it must be a single token of printable ASCII characters");
 		}
+		if ("none".equals(outputTokenParameter) && budgetGuard.enforcing()) {
+			// Without a cap the provider's output, reasoning included, is unbounded,
+			// so the reservation would not be an upper bound.
+			throw new AnalysisUnavailableException(
+					"Chat completion output must be capped while the provider budget guard is enforcing");
+		}
 		String requestJson;
 		String responseFormatJson;
 		try {
@@ -159,11 +207,14 @@ public class OpenAiChatClient {
 			Map<String, Object> requestBody = new LinkedHashMap<>();
 			requestBody.put("model", model);
 			requestBody.put("messages", List.of(
-					Map.of("role", "system", "content", systemPrompt),
+					Map.of("role", instructionRole, "content", systemPrompt),
 					Map.of("role", "user", "content", userPrompt)));
 			requestBody.put("response_format", responseFormat);
 			if (!"none".equals(outputTokenParameter)) {
 				requestBody.put(outputTokenParameter, maxOutputTokens);
+			}
+			if (!reasoningEffort.isEmpty()) {
+				requestBody.put("reasoning_effort", reasoningEffort);
 			}
 			requestJson = objectMapper.writeValueAsString(requestBody);
 		} catch (IOException e) {
@@ -201,8 +252,10 @@ public class OpenAiChatClient {
 		Long inputTokens = usage.path("prompt_tokens").canConvertToLong() ? usage.path("prompt_tokens").asLong() : null;
 		Long outputTokens = usage.path("completion_tokens").canConvertToLong()
 				? usage.path("completion_tokens").asLong() : null;
+		JsonNode reasoningNode = usage.at("/completion_tokens_details/reasoning_tokens");
+		Long reasoningTokens = reasoningNode.canConvertToLong() ? reasoningNode.asLong() : null;
 		if (inputTokens != null && outputTokens != null) {
-			response.reservation().settle(inputTokens, outputTokens);
+			response.reservation().settle(inputTokens, settledOutputTokens(outputTokens, reasoningTokens));
 		} else {
 			response.reservation().settleUnknown();
 		}
@@ -221,7 +274,18 @@ public class OpenAiChatClient {
 		if (!contentNode.isTextual() || contentNode.asText().isBlank()) {
 			throw new AnalysisUnavailableException("Chat completion API response did not contain a message");
 		}
-		return new Completion(contentNode.asText(), inputTokens, outputTokens);
+		return new Completion(contentNode.asText(), inputTokens, outputTokens, reasoningTokens);
+	}
+
+	/**
+	 * The output tokens to settle. OpenAI documents {@code completion_tokens}
+	 * as including reasoning tokens; if a provider ever reports more reasoning
+	 * tokens than that, it evidently counts them separately, and the sum is
+	 * settled: over-counting is safe, under-counting is not.
+	 */
+	static long settledOutputTokens(long completionTokens, Long reasoningTokens) {
+		return reasoningTokens != null && reasoningTokens > completionTokens
+				? completionTokens + reasoningTokens : completionTokens;
 	}
 
 }
