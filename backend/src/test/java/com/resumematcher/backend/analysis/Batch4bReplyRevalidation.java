@@ -161,7 +161,7 @@ class Batch4bReplyRevalidation {
 		Files.setPosixFilePermissions(detailPath, PosixFilePermissions.fromString("rw-------"));
 	}
 
-	private static Context context(ResumeSkillAnalyzer analyzer, String shown, DocumentTaint taint) {
+	static Context context(ResumeSkillAnalyzer analyzer, String shown, DocumentTaint taint) {
 		ResumeSkillAnalyzer.Analysis analysis = analyzer.analyze(shown);
 		Set<String> evidenced = new java.util.HashSet<>();
 		analysis.bySkill().values().stream().filter(e -> e.support() == ResumeSkillAnalyzer.Support.EVIDENCED)
