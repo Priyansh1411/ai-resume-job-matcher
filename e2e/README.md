@@ -40,7 +40,7 @@ Needs Docker with Compose 2.24 or later, `python3` and `git`. Results go to
 | `api` | Registration, authentication, upload/parsing, job descriptions, matching, cross-user isolation |
 | `security` | Job description limits (Unicode, whitespace), resource existence not disclosed, token edge cases, security headers, request ids, no secrets in logs |
 | `persistence` | Backend and MySQL restarts, two backend instances, database outage (fail closed), concurrent logout, revocation cleanup |
-| `ai` | Semantic-match fallback and AI-analysis errors for every mock failure mode; generic messages; diagnostics only in logs |
+| `ai` | Semantic-match fallback and AI-analysis errors for every mock failure mode; generic messages; diagnostics only in logs; opt-in required before anything reaches the provider; output cap and prompt delimiting in the captured request; privacy canaries absent from provider requests and logs |
 | `privacy` | Listing and deleting one's own resumes: ownership, what the list exposes, rows removed from MySQL, concurrent deletes, no uploaded file left on disk, rate limiting of the list |
 
 Each scenario records PASS/FAIL (or INFO/N/A/BLOCKED with a reason) and the
@@ -58,14 +58,14 @@ console and network panel:
 2. Registration lands on the upload view.
 3. With the mock in `slow` mode, two clicks on Analyze Match in the same task (`b.click(); b.click()` from the console) send exactly one upload, one profile and one match request.
 4. Analyze Match stays disabled through "Uploading Resume...", "Reading Resume..." and "Calculating Match...".
-5. A semantic score renders (mock).
-6. A double click on Generate AI Analysis sends one request and shows the loading state.
+5. "Use external AI" is shown, unticked. Without it, Analyze Match shows the keyword score labelled "no external AI", and Generate AI Analysis is disabled with a hint. With it ticked, a semantic score renders (mock) labelled uncalibrated.
+6. With the opt-in ticked, a double click on Generate AI Analysis sends one request and shows the loading state.
 7. Mock `http500`: the analysis shows "AI analysis is temporarily unavailable. Please try again later." and nothing from the provider.
-8. Mock `http500`: Analyze Match still shows the keyword score, without an error.
+8. Mock `http500`, opt-in ticked: Analyze Match still shows the keyword score, without an error, with the "Semantic matching was unavailable" notice.
 9. A 5000-character job description enables Analyze Match; 5001, or 99 characters padded with spaces, does not.
 10. No Content Security Policy violations appear in the console.
 11. A deep link (`/some/deep/link`) serves the app.
-12. Log Out clears every result and the stored token, and the old token gets 401 from the API.
+12. Log Out clears every result, the stored token and the external-AI opt-in, and the old token gets 401 from the API.
 13. The privacy notice shows logged out and logged in; My Resumes only when logged in, with its empty state for a new account.
 14. After Analyze Match, My Resumes lists the upload with its local upload time; its Delete buttons are disabled while an analysis runs.
 15. Delete asks for confirmation; Cancel sends nothing; a double click on "Yes, Delete" sends one DELETE and clears on-screen results for that resume.
