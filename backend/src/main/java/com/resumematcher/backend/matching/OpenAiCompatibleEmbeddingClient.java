@@ -2,9 +2,6 @@ package com.resumematcher.backend.matching;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,9 +10,13 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import com.resumematcher.backend.ai.ProviderRequestExecutor;
+import com.resumematcher.backend.ai.TokenEstimates;
 import com.resumematcher.backend.observability.OpenAiMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,12 @@ import org.springframework.stereotype.Component;
  * response: {"data": [{"embedding": [...], "index": ...}]}). Endpoint, key, and
  * model are entirely configuration-driven so no provider-specific logic lives here
  * or in any matcher that depends on this interface.
+ *
+ * <p>Every input must fit {@code embedding.api.max-input-tokens} (an upper
+ * bound, see {@link TokenEstimates}); callers bound their text first. Every
+ * returned vector is validated - present, finite, non-zero, and the same
+ * dimension as the others (and as {@code embedding.api.dimensions} when set) -
+ * so a bad vector fails here instead of producing a meaningless similarity.
  */
 @Component
 public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
@@ -34,35 +41,68 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 	private final String baseUrl;
 	private final String apiKey;
 	private final String model;
-	private final HttpClient httpClient;
-	private final ObjectMapper objectMapper;
+	private final long maxInputTokens;
+	private final int expectedDimensions;
+	private final ProviderRequestExecutor executor;
+	private final ProviderRequestExecutor.Settings settings;
+	private final ProviderBudgetGuard budgetGuard;
+	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final OpenAiMetrics openAiMetrics;
 
+	@Autowired
 	public OpenAiCompatibleEmbeddingClient(
 			@Value("${embedding.api.base-url:}") String baseUrl,
 			@Value("${embedding.api.key:}") String apiKey,
 			@Value("${embedding.api.model:text-embedding-3-small}") String model,
+			@Value("${embedding.api.max-input-tokens:4000}") long maxInputTokens,
+			@Value("${embedding.api.dimensions:0}") int expectedDimensions,
+			@Value("${embedding.api.timeout-seconds:10}") int timeoutSeconds,
+			@Value("${embedding.api.max-response-bytes:4194304}") int maxResponseBytes,
+			@Value("${ai.provider.max-attempts:2}") int maxAttempts,
+			ProviderBudgetGuard budgetGuard,
 			OpenAiMetrics openAiMetrics) {
 		this.baseUrl = baseUrl;
 		this.apiKey = apiKey;
 		this.model = model;
-		this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-		this.objectMapper = new ObjectMapper();
+		this.maxInputTokens = maxInputTokens;
+		this.expectedDimensions = expectedDimensions;
+		this.budgetGuard = budgetGuard;
+		this.executor = new ProviderRequestExecutor(Duration.ofSeconds(5), budgetGuard);
+		this.settings = new ProviderRequestExecutor.Settings(maxAttempts, Duration.ofSeconds(timeoutSeconds),
+				maxResponseBytes, Duration.ofMillis(500));
 		this.openAiMetrics = openAiMetrics;
+	}
+
+	/** Defaults for everything but the endpoint - used by focused tests. */
+	public OpenAiCompatibleEmbeddingClient(String baseUrl, String apiKey, String model, OpenAiMetrics openAiMetrics) {
+		this(baseUrl, apiKey, model, 4000, 0, 10, 4194304, 1, ProviderBudgetGuard.UNLIMITED, openAiMetrics);
+	}
+
+	@Override
+	public long maxInputTokens() {
+		return maxInputTokens;
 	}
 
 	@Override
 	public float[] embed(String text) {
-		JsonNode dataNode = parseDataArray(requestEmbeddings(text));
-		if (dataNode.isEmpty()) {
-			throw new EmbeddingException("Embedding API response did not contain an embedding array");
-		}
-		return toVector(dataNode.get(0).path("embedding"));
+		return embed(List.of(text)).get(0);
 	}
 
 	@Override
 	public List<float[]> embed(List<String> texts) {
-		JsonNode dataNode = parseDataArray(requestEmbeddings(texts));
+		if (texts.isEmpty()) {
+			throw new EmbeddingException("No input to embed");
+		}
+		for (String text : texts) {
+			if (text == null || text.isBlank()) {
+				throw new EmbeddingException("Embedding input is empty");
+			}
+			if (TokenEstimates.upperBound(text) > maxInputTokens) {
+				throw new EmbeddingException("Embedding input exceeds the configured limit");
+			}
+		}
+		Object input = texts.size() == 1 ? texts.get(0) : texts;
+		JsonNode dataNode = parseDataArray(requestEmbeddings(input, TokenEstimates.embeddingInputUpperBound(texts)));
 		if (dataNode.size() != texts.size()) {
 			throw new EmbeddingException(
 					"Embedding API returned " + dataNode.size() + " embeddings for " + texts.size() + " inputs");
@@ -70,22 +110,28 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 
 		// The API doesn't guarantee response order matches request order, so each
 		// entry is placed by its own "index" field rather than array position.
+		// A single-input reply may omit the index.
 		float[][] embeddings = new float[texts.size()][];
 		for (JsonNode entry : dataNode) {
-			int index = entry.path("index").asInt(-1);
+			int index = texts.size() == 1 && !entry.has("index") ? 0 : entry.path("index").asInt(-1);
 			if (index < 0 || index >= embeddings.length || embeddings[index] != null) {
 				throw new EmbeddingException("Embedding API response contained an invalid or duplicate index");
 			}
 			embeddings[index] = toVector(entry.path("embedding"));
 		}
-
+		int dimensions = embeddings[0].length;
+		for (float[] embedding : embeddings) {
+			if (embedding.length != dimensions || (expectedDimensions > 0 && embedding.length != expectedDimensions)) {
+				throw new EmbeddingException("Embedding API returned vectors of an unexpected dimension");
+			}
+		}
 		return new ArrayList<>(List.of(embeddings));
 	}
 
-	private String requestEmbeddings(Object input) {
+	private String requestEmbeddings(Object input, long inputUpperBound) {
 		Instant start = Instant.now();
 		try {
-			String result = callEmbeddingApi(input);
+			String result = callEmbeddingApi(input, inputUpperBound);
 			openAiMetrics.recordEmbeddingCall(Duration.between(start, Instant.now()), true);
 			return result;
 		} catch (EmbeddingException e) {
@@ -95,35 +141,47 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 		}
 	}
 
-	private String callEmbeddingApi(Object input) {
+	private String callEmbeddingApi(Object input, long inputUpperBound) {
 		if (baseUrl == null || baseUrl.isBlank()) {
 			throw new EmbeddingException("Embedding API base URL is not configured");
 		}
-
-		HttpResponse<String> response;
+		String requestJson;
 		try {
-			String requestJson = objectMapper.writeValueAsString(Map.of("model", model, "input", input));
-
-			HttpRequest request = HttpRequest.newBuilder()
-					.uri(URI.create(baseUrl + "/embeddings"))
-					.header("Content-Type", "application/json")
-					.header("Authorization", "Bearer " + apiKey)
-					.timeout(Duration.ofSeconds(10))
-					.POST(HttpRequest.BodyPublishers.ofString(requestJson))
-					.build();
-
-			response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+			requestJson = objectMapper.writeValueAsString(Map.of("model", model, "input", input));
 		} catch (IOException e) {
-			throw new EmbeddingException("Failed to call embedding API", e);
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new EmbeddingException("Embedding request was interrupted", e);
+			throw new EmbeddingException("Embedding request could not be serialised", e);
 		}
 
-		if (response.statusCode() != 200) {
-			throw new EmbeddingException("Embedding API returned status " + response.statusCode());
+		ProviderRequestExecutor.Response response;
+		try {
+			response = executor.post(
+					new ProviderBudgetGuard.Call(ProviderBudgetGuard.Kind.EMBEDDING, model, baseUrl, inputUpperBound, 0),
+					URI.create(baseUrl + "/embeddings"), apiKey, requestJson, settings);
+		} catch (ProviderRequestExecutor.ProviderCallException e) {
+			throw new EmbeddingException(e.getMessage(), e);
 		}
 
+		if (response.status() != 200) {
+			response.reservation().settleUnknown();
+			throw new EmbeddingException("Embedding API returned status " + response.status());
+		}
+		JsonNode root;
+		try {
+			root = objectMapper.readTree(response.body());
+		} catch (IOException e) {
+			response.reservation().settleUnknown();
+			throw new EmbeddingException("Embedding API returned an unparseable response", e);
+		}
+		JsonNode promptTokens = root.path("usage").path("prompt_tokens");
+		if (promptTokens.canConvertToLong()) {
+			response.reservation().settle(promptTokens.asLong(), 0);
+		} else {
+			response.reservation().settleUnknown();
+		}
+		String returnedModel = root.path("model").asText("");
+		if (returnedModel.isEmpty() ? budgetGuard.enforcing() : !returnedModel.startsWith(model)) {
+			throw new EmbeddingException("Embedding API answered with an unexpected model");
+		}
 		return response.body();
 	}
 
@@ -146,8 +204,21 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 			throw new EmbeddingException("Embedding API response did not contain an embedding array");
 		}
 		float[] embedding = new float[embeddingNode.size()];
+		double squaredNorm = 0;
 		for (int i = 0; i < embeddingNode.size(); i++) {
-			embedding[i] = (float) embeddingNode.get(i).asDouble();
+			JsonNode value = embeddingNode.get(i);
+			if (!value.isNumber()) {
+				throw new EmbeddingException("Embedding API returned a non-numeric vector component");
+			}
+			float component = (float) value.asDouble();
+			if (!Float.isFinite(component)) {
+				throw new EmbeddingException("Embedding API returned a non-finite vector component");
+			}
+			embedding[i] = component;
+			squaredNorm += (double) component * component;
+		}
+		if (squaredNorm == 0) {
+			throw new EmbeddingException("Embedding API returned a zero vector");
 		}
 		return embedding;
 	}
