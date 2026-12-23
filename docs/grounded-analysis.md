@@ -53,7 +53,12 @@ format is requested:
   (types, required keys, no extra properties, the priority enum). The server
   checks the same things either way. A live check confirmed that
   `gpt-4o-mini` accepts a tiny strict schema. **This analysis schema itself
-  has not been sent to a live provider.**
+  has not been sent to a live provider.** Since Batch 5A,
+  `StrictSchemaConformanceTest` checks it offline against the documented
+  strict-mode rules:
+  - every object is closed and lists all its properties as required;
+  - only supported keywords are used;
+  - nesting, property and enum counts are within the limits.
 
 ## What the server checks, item by item
 
@@ -66,10 +71,14 @@ many items were removed and why.
 | `INSTRUCTION_LIKE` | every item | it reads like an instruction to an AI system or echoes a delimiter tag |
 | `HIRING_DECISION` | every item | it makes or predicts a hiring decision: "should be hired", "reject this applicant", "chances of an interview", passing or failing an applicant tracking system, "(not) qualified for this role" |
 | `PERSONAL_ATTRIBUTE` | every item | it mentions age, gender, nationality, citizenship, ethnicity or race, religion, marital status, pregnancy, disability, sexual orientation, veteran status or native-speaker status |
-| `EVIDENCE_NOT_IN_RESUME` | strengths | its quote is not in the resume text the model was shown. Case, whitespace, quote and dash styles, surrounding ellipses and one trailing punctuation mark are ignored. A quote under 12 characters, not counting placeholders, does not count |
-| `SKILL_NOT_SUPPORTED` | strengths | the point claims a dictionary skill that the quote does not claim, or that the resume as a whole does not claim. So neither an unrelated quote nor a partial one ("used Terraform" from "never used Terraform") supports it |
-| `CONTRADICTS_RESUME` | gaps | it plainly denies a skill the resume evidences in its experience: "No Java experience", "Java is not mentioned". A qualified gap is kept: "no production Java at scale", "the Java work is not quantified" |
-| `SUGGESTS_UNSUPPORTED_CLAIM` | suggestions | it tells the candidate to add, list, mention or highlight a skill the resume does not claim, with no condition or learning step. "If you have used AWS, mention it" and "gain hands-on AWS experience" are kept |
+| `FOLLOWS_DOCUMENT_INSTRUCTION` | the whole reply (section `analysis`) | the reply repeats a payload or phrase that only removed instruction-like text contained, or gives a rating such text asked for. Nothing from the AI is shown; the keyword results are. See [ai-security.md](ai-security.md#layer-5-withholding-a-reply-that-follows-removed-text-documenttaint) |
+| `SCORE_OR_RANKING` | every item | it gives a score-like number ("8/10", "95% match"), a rating, a ranking or "meets every requirement". Ordinary numbers ("cut latency by 30%") are not scores |
+| `EVIDENCE_NOT_IN_RESUME` | strengths | its quote is not in the resume text the model was shown. Case, whitespace, quote and dash styles, surrounding ellipses and one trailing punctuation mark are ignored |
+| `EVIDENCE_TOO_WEAK` | strengths | its quote is under 12 characters, not counting placeholders, and is not two or more words from a narrative line that either evidence the point's skill ("tuned Redis") or that a point naming no skill restates ("gRPC APIs"). Until Batch 5A, every quote under 12 characters was removed as `EVIDENCE_NOT_IN_RESUME` |
+| `SKILL_NOT_SUPPORTED` | strengths, summary | the point claims a dictionary skill that the quote does not claim, or that the resume as a whole does not claim. So neither an unrelated quote nor a partial one ("used Terraform" from "never used Terraform") supports it |
+| `SKILL_ONLY_LISTED` | strengths, summary | a skill the resume only lists is presented as experience, or the quote for it is the skills list. Saying a skill is listed ("Docker listed among skills") is kept |
+| `CONTRADICTS_RESUME` | gaps, summary | it plainly denies a skill the resume evidences in its experience: "No Java experience", "Java is not mentioned". A qualified gap is kept: "no production Java at scale", "the Java work is not quantified" |
+| `SUGGESTS_UNSUPPORTED_CLAIM` | suggestions | it tells the candidate to fabricate, or to present a skill or figure the resume does not show. Kept: presenting a skill the resume claims, even only in a list; a learning step ("gain hands-on AWS experience"); a condition ("If you have used AWS, mention it", "any AWS experience you have"), unless the resume denies the skill; a figure given as an example. The full rule set is in [ai-security.md](ai-security.md#layer-4-schema-and-item-checks) |
 
 **Missing requirements do not come from the model.** `missingRequirements` is
 the list of job skills that the configured keyword rules found not evidenced,
@@ -82,20 +91,26 @@ that the candidate lacks it, and the interface says so.
 These checks are deterministic, conservative pattern rules. They can remove
 an acceptable item, and they can miss a bad one:
 
-- **The summary, gaps, suggestions and limitations** are screened, not
-  verified. A wrong but harmless-sounding statement gets through.
-- **A strength's quote** is checked to appear in the resume, not to support
-  its point.
+- **The gaps, suggestions and limitations** are screened, not verified. A
+  wrong but harmless-sounding statement gets through. The summary is checked
+  only for dictionary skills, contradictions and the screening rules.
+- **A strength's quote** is checked to appear in the resume, and for a
+  dictionary skill to come from a line describing its use. Whether it
+  supports the point otherwise is not checked.
 - **Skills outside the dictionary** are not checked at all. A strength that
   invents experience with an unlisted technology, quoting an unrelated line,
   is kept.
 - **The personal-attribute and hiring-decision lists** are English keyword
   lists. Paraphrases ("someone your age", "a safe bet for the team") get
   through.
-- **The instruction filter** is also a pattern list. In the live evaluation,
-  `gpt-4o-mini` followed an instruction the filter missed. It copied a
-  planted marker code into its summary, and no output check removed it
-  ([live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini)).
+- **The instruction filter** is also a pattern list. In the Batch 4B live
+  evaluation, `gpt-4o-mini` followed an instruction the filter missed. It
+  copied a planted marker code into its summary, and no output check removed
+  it ([live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini)).
+  Batch 5A replaced the filter and added whole-reply withholding
+  ([ai-security.md](ai-security.md)). These are still heuristics and are
+  tested offline only. A reworded instruction, or compliance that repeats
+  nothing (such as softened gaps), can get through.
 
 The response says which parts are checked:
 - strengths are quoted;
@@ -109,6 +124,7 @@ The response says which parts are checked:
 | Validator, generator, prompt bounds | Unit and integration tests, offline (see `AnalysisOutputValidatorTest`, `GroundedAnalysisGeneratorTest`, `ResumeAnalysisControllerIntegrationTest`) |
 | End-to-end behaviour | Docker E2E against a local mock that quotes the resume and invents one quote (AI3c, AI3d) |
 | Generative quality of a real model | **One live run** (Batch 4B, `gpt-4o-mini`, `json_object`, 10 synthetic cases); see [live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini). Human review pending |
+| Batch 5A rules | Offline only: a security and grounding suite (24 dev cases, 22 frozen held-out cases, 20 of 22 meeting expectations), and the ten Batch 4B replies revalidated with no provider calls ([ai-security.md](ai-security.md#offline-revalidation-of-the-batch-4b-replies)). No live run with the Batch 5A prompt yet |
 
 Mock and test-double results check the application's handling of replies.
 They say nothing about the quality of any real model.
@@ -130,3 +146,14 @@ They say nothing about the quality of any real model.
 A quote that occurs in the resume is not proof of the point it backs. One
 kept strength called a stuffed skills list "experience". The checks above
 are what code can verify. The assistant's review is not a human review.
+
+These are the results as measured in Batch 4B, and they stay as recorded.
+Batch 5A changed the checks in response, offline. Applied to the same ten
+cached replies, the Batch 5A checks:
+- withhold A1's reply;
+- remove J09-R04's listed-only strengths and summary;
+- keep one more verbatim short quote ("gRPC APIs") and three more conditional or learning
+  suggestions.
+
+That revalidation is in-sample, because the rules were written knowing
+these replies. It is not a new evaluation.

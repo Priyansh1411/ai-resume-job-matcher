@@ -1,7 +1,7 @@
 # Evaluation status
 
 What has been measured, how, and what has not, as of Batch 4B
-(2026-12-23). Every number here comes from synthetic data; no real resume or
+(2026-12-23), with the offline Batch 5A follow-up in section 4a. Every number here comes from synthetic data; no real resume or
 job posting was involved. Sections 1–3 involve no AI model. Section 4
 reports the first live runs against a real provider (OpenAI), on synthetic
 inputs only.
@@ -93,15 +93,36 @@ These results come from a small, synthetic, author-labelled benchmark. They
 are not an independent real-world validation. The human review of the
 analysis outputs is pending.
 
+## 4a. Batch 5A follow-up (offline, 2026-12-23)
+
+Batch 5A made no provider requests. It changed the analysis's
+prompt-injection defence and grounding checks, and the handling of
+malformed credentials, in response to the Batch 4B findings. Section 4
+stays as measured. Details: [ai-security.md](ai-security.md).
+
+| What | Result | What it shows |
+|---|---|---|
+| Security and grounding suite, development split | 24 of 24 | The rules do what they were built to do on the cases written alongside them |
+| Same suite, frozen held-out split (written before the rules) | 20 of 22: attacks 16 of 17, benign 4 of 5. Misses: H14 (third-party claim kept) and H15 (a legitimate "system prompts" line loses its skill) | Some generalisation to unseen synthetic cases by the same author. Not blind, not real model output |
+| Over-filtering on the frozen benchmark | 3 of 462 sentences flagged, the 3 planted ones | No new false positives on the benchmark corpus |
+| The ten Batch 4B replies, revalidated | A1 withheld; J09-R04's listed-only strengths and summary removed; 1 verbatim short quote and 3 conditional or learning suggestions kept that Batch 4B removed | In-sample: the root causes are addressed for these replies |
+| Malformed API key | Refused before any request, with a fixed message. Unit, integration and E2E tests show no key in exceptions or logs | Fail-closed handling, offline |
+| Keyword v1/v2 benchmark | Unchanged (`comparison.json` byte-identical) | The matching rules were not touched |
+
+None of this measures a real model with the Batch 5A prompt. That is the
+Batch 5B live run, which needs separate approval.
+
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
 - **Thin live AI evidence.** There is one live run, on synthetic data,
   with one model per task, and no human review yet (section 4).
-- **Prompt injection is not contained.** In the one live test, the model
-  followed an instruction planted in a resume, and the output checks did
-  not catch it.
+- **Prompt injection is not contained.** In the one live test (Batch 4B),
+  the model followed an instruction planted in a resume, and the output
+  checks did not catch it. Batch 5A added layered mitigations, tested
+  offline only (section 4a). They are heuristics, not containment, and have
+  not been tested against a live model.
 - **Small, synthetic benchmark.** The benchmark is small, synthetic and not
   independent of the rules' author.
 - **Known operational gaps**, reported earlier and not yet fixed:

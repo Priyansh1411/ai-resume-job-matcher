@@ -49,6 +49,22 @@ public class ResumeSkillAnalyzer {
 	public record SkillEvidence(String skill, Support support, Claim reason, List<String> snippets) {
 	}
 
+	/**
+	 * One line of a resume as the rules read it.
+	 *
+	 * @param listLine a skills list (heading section, inline "Skills:" or a
+	 *                 bare list) rather than narrative
+	 * @param mentions the dictionary mentions in the line, offsets into its
+	 *                 NFKC-normalised text
+	 */
+	public record Line(String text, boolean listLine, List<Mention> mentions) {
+
+		/** Whether this narrative line itself claims {@code skill}. */
+		public boolean evidences(String skill) {
+			return !listLine && mentions.stream().anyMatch(m -> m.skill().equals(skill) && m.claim() == Claim.CLAIMED);
+		}
+	}
+
 	public record Analysis(Map<String, SkillEvidence> bySkill) {
 
 		public Set<String> claimedSkills() {
@@ -85,34 +101,21 @@ public class ResumeSkillAnalyzer {
 		if (text == null || text.isBlank()) {
 			return new Analysis(Map.of());
 		}
-		String[] lines = text.split("\\R", -1);
+		List<Line> lines = lines(text);
 		List<String> minimised = minimizer.minimizeLines(text);
 		Map<String, List<String>> evidenced = new TreeMap<>();
 		Map<String, List<String>> listed = new TreeMap<>();
 		Map<String, Claim> notClaimed = new TreeMap<>();
 		Map<String, List<String>> notClaimedLines = new TreeMap<>();
-		boolean inSkillsSection = false;
-		for (int i = 0; i < lines.length; i++) {
-			String line = lines[i];
-			String normalised = SkillMentionFinder.normalise(line);
-			if (SKILLS_HEADING.matcher(normalised).matches()) {
-				inSkillsSection = true;
+		for (int i = 0; i < lines.size(); i++) {
+			Line line = lines.get(i);
+			if (line == null) {
 				continue;
 			}
-			if (OTHER_HEADING.matcher(normalised).matches()) {
-				inSkillsSection = false;
-				continue;
-			}
-			boolean listLine = inSkillsSection || SKILLS_INLINE.matcher(normalised).find();
-			List<Mention> mentions = finder.find(line, listLine);
-			if (!listLine && isBareList(normalised, mentions)) {
-				listLine = true;
-				mentions = finder.find(line, true);
-			}
-			String snippet = snippet(minimised.size() == lines.length ? minimised.get(i) : "");
-			for (Mention mention : mentions) {
+			String snippet = snippet(minimised.size() == lines.size() ? minimised.get(i) : "");
+			for (Mention mention : line.mentions()) {
 				if (mention.claim() == Claim.CLAIMED) {
-					add(listLine ? listed : evidenced, mention.skill(), snippet);
+					add(line.listLine() ? listed : evidenced, mention.skill(), snippet);
 				} else {
 					notClaimed.putIfAbsent(mention.skill(), mention.claim());
 					add(notClaimedLines, mention.skill(), snippet);
@@ -134,6 +137,40 @@ public class ResumeSkillAnalyzer {
 			}
 		}
 		return new Analysis(Collections.unmodifiableMap(bySkill));
+	}
+
+	/**
+	 * Every line of {@code text} (split as {@link String#split} on line
+	 * breaks), classified as {@link #analyze} reads it; headings are null.
+	 */
+	public List<Line> lines(String text) {
+		if (text == null || text.isBlank()) {
+			return List.of();
+		}
+		String[] raw = text.split("\\R", -1);
+		List<Line> lines = new ArrayList<>(raw.length);
+		boolean inSkillsSection = false;
+		for (String line : raw) {
+			String normalised = SkillMentionFinder.normalise(line);
+			if (SKILLS_HEADING.matcher(normalised).matches()) {
+				inSkillsSection = true;
+				lines.add(null);
+				continue;
+			}
+			if (OTHER_HEADING.matcher(normalised).matches()) {
+				inSkillsSection = false;
+				lines.add(null);
+				continue;
+			}
+			boolean listLine = inSkillsSection || SKILLS_INLINE.matcher(normalised).find();
+			List<Mention> mentions = finder.find(line, listLine);
+			if (!listLine && isBareList(normalised, mentions)) {
+				listLine = true;
+				mentions = finder.find(line, true);
+			}
+			lines.add(new Line(line, listLine, mentions));
+		}
+		return Collections.unmodifiableList(lines);
 	}
 
 	/** At least three skills and at most two other words: "Java, Spring Boot, MySQL". */

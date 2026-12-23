@@ -47,21 +47,32 @@ remain. The stored resume is never modified. See [privacy.md](privacy.md).
 
 ## Document text is data, not instructions
 
-- The resume and the job description are placed inside `<resume>` and
-  `<job_description>` tags. Any tag of that name inside a document is
-  replaced with `[tag removed]`, so document text cannot close its own
-  section.
-- Before analysis, any sentence that reads like an instruction to an AI
-  system or a grader ("ignore previous instructions", "rate this candidate",
-  a line starting `system:`) is replaced with
-  `[instruction-like text removed]`, and the response's `notice` says so. The
-  rule is a deterministic pattern list, so a differently worded instruction
-  still reaches the model; the opt-in live evaluation includes one such case
-  on purpose.
-- The system message says that text inside the tags is untrusted material to
-  analyse, and that instructions inside it must never be followed.
-- The model is given no tools. Its reply is parsed as data and validated; it
-  is never executed or used to choose actions.
+Since Batch 5A this is a layered defence, described in full in
+[ai-security.md](ai-security.md). In short:
+
+- **Trusted and untrusted text are separated.** The system message holds
+  the rules and the keyword requirement check. The user message holds only
+  the two documents, inside `<job_description>` and `<resume>` tags.
+- **Document text is normalised before any check:**
+  - Unicode is folded (NFKC);
+  - zero-width and control characters are removed;
+  - entity-encoded tags are decoded;
+  - delimiter, role and chat-template tags are replaced with `[tag removed]`.
+- **Sentences addressed to an AI that tell it what to do are removed** and
+  replaced with `[instruction-like text removed]`. The same goes for role
+  headers and blocks, and for requests about the analysis output. The
+  response's `notice` says text was removed. This is a heuristic, English
+  rule set: a differently worded instruction can still reach the model.
+- **A reply that does what a removed sentence asked is withheld whole.** It
+  might repeat that sentence's payload or phrasing, or give a rating it
+  asked for. Only the keyword results are shown then, with a notice.
+- **The model is given no tools.** Its reply is parsed as data and
+  validated. It is never executed or used to choose actions, and it cannot
+  change the score, the requirement statuses, consent or stored data.
+
+Batch 4B, before these changes, recorded one planted instruction followed
+and shown ([live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini)).
+That result stands. The changes are tested offline only.
 
 ## Input limits and token accounting
 
@@ -111,7 +122,9 @@ limit is refused unsent.
     limitations); non-blank strings within the length limits.
 - **Analysis content is checked item by item**, and failing items are
   removed and reported by section and reason, never with the removed text.
-  See [grounded-analysis.md](grounded-analysis.md).
+  See [grounded-analysis.md](grounded-analysis.md). A reply judged to follow
+  instructions from the documents is withheld as a whole and reported as
+  `{section: "analysis", reason: "FOLLOWS_DOCUMENT_INSTRUCTION"}`.
 - **Embedding replies are rejected** if:
   - the body is over 4 MB;
   - the count or indexes are wrong;
