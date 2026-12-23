@@ -125,9 +125,13 @@ public class GroundedAnalysisGenerator {
 	/**
 	 * Types, required keys, closed objects and the priority enum only; length
 	 * and count bounds are enforced by the validator whatever the provider does.
+	 * Every map is ordered: strict structured outputs emit keys in the
+	 * schema's property order, and the serialised format is part of the
+	 * evaluation cache key, so the order must not change between runs (an
+	 * unordered {@code Map.of} iterates differently in each JVM).
 	 */
-	static final Map<String, Object> JSON_SCHEMA_FORMAT = Map.of("type", "json_schema", "json_schema",
-			Map.of("name", "resume_analysis", "strict", true, "schema", schema()));
+	static final Map<String, Object> JSON_SCHEMA_FORMAT = ordered("type", "json_schema", "json_schema",
+			ordered("name", "resume_analysis", "strict", true, "schema", schema()));
 
 	private final OpenAiChatClient chatClient;
 	private final PersonalDataMinimizer minimizer;
@@ -433,27 +437,32 @@ public class GroundedAnalysisGenerator {
 				ResumeAnalysisResponse.EXTERNAL_AI);
 	}
 
+	/** In the order the system prompt describes the fields. */
 	private static Map<String, Object> schema() {
-		Map<String, Object> string = Map.of("type", "string");
-		Map<String, Object> strength = closedObject(Map.of("point", string, "evidence", string));
-		Map<String, Object> suggestion = closedObject(Map.of("priority",
-				Map.of("type", "integer", "enum", List.of(1, 2, 3)), "text", string));
-		Map<String, Object> properties = new LinkedHashMap<>();
-		properties.put("summary", string);
-		properties.put("strengths", Map.of("type", "array", "items", strength));
-		properties.put("gaps", Map.of("type", "array", "items", string));
-		properties.put("suggestions", Map.of("type", "array", "items", suggestion));
-		properties.put("limitations", Map.of("type", "array", "items", string));
-		return closedObject(properties);
+		Map<String, Object> string = ordered("type", "string");
+		Map<String, Object> strength = closedObject(ordered("point", string, "evidence", string));
+		Map<String, Object> suggestion = closedObject(ordered("priority",
+				ordered("type", "integer", "enum", List.of(1, 2, 3)), "text", string));
+		return closedObject(ordered(
+				"summary", string,
+				"strengths", ordered("type", "array", "items", strength),
+				"gaps", ordered("type", "array", "items", string),
+				"suggestions", ordered("type", "array", "items", suggestion),
+				"limitations", ordered("type", "array", "items", string)));
 	}
 
 	private static Map<String, Object> closedObject(Map<String, Object> properties) {
-		Map<String, Object> object = new LinkedHashMap<>();
-		object.put("type", "object");
-		object.put("properties", properties);
-		object.put("required", List.copyOf(new TreeSet<>(properties.keySet())));
-		object.put("additionalProperties", false);
-		return object;
+		return ordered("type", "object", "properties", properties,
+				"required", List.copyOf(new TreeSet<>(properties.keySet())), "additionalProperties", false);
+	}
+
+	/** An unmodifiable map that keeps the given key order. */
+	private static Map<String, Object> ordered(Object... keysAndValues) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		for (int i = 0; i < keysAndValues.length; i += 2) {
+			map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+		}
+		return Collections.unmodifiableMap(map);
 	}
 
 }

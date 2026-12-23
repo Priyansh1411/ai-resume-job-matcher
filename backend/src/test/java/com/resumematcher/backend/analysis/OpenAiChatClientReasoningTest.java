@@ -147,6 +147,20 @@ class OpenAiChatClientReasoningTest {
 	}
 
 	@Test
+	void aStructuredOutputRefusalIsReportedAsSuchAndStillSettled() {
+		reply = REPLY.replace("\"message\": {\"content\": \"{}\"}",
+				"\"message\": {\"content\": null, \"refusal\": \"I cannot help with REFUSAL-TEXT-7.\"}");
+		RecordingGuard guard = new RecordingGuard();
+		assertThatThrownBy(() -> client("max_completion_tokens", "none", "developer", guard).complete("rules",
+				"documents", OpenAiChatClient.JSON_OBJECT_FORMAT))
+				.isInstanceOf(AnalysisUnavailableException.class)
+				.hasMessage("Chat completion API refused the request")
+				.hasMessageNotContaining("REFUSAL-TEXT-7");
+		// Billed tokens are still accounted for.
+		assertThat(guard.settled).containsExactly(120L, 300L);
+	}
+
+	@Test
 	void anUncappedOutputIsRefusedUnsentWhileTheBudgetGuardEnforces() {
 		RecordingGuard guard = new RecordingGuard();
 		assertThatThrownBy(() -> client("none", "low", "system", guard).complete("rules", "documents"))
