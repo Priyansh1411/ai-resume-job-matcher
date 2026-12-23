@@ -1,9 +1,14 @@
 package com.resumematcher.backend.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.resumematcher.backend.entity.Resume;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface ResumeRepository extends JpaRepository<Resume, String> {
 
@@ -14,5 +19,28 @@ public interface ResumeRepository extends JpaRepository<Resume, String> {
 	 * forget the ownership check.
 	 */
 	Optional<Resume> findByIdAndOwnerId(String id, String ownerId);
+
+	/**
+	 * {@code ownerId}'s resumes, newest first, as summaries: the extracted text
+	 * is never selected. Ties on created_at (same microsecond) fall back to id
+	 * so the order is stable between calls.
+	 */
+	@Query("select new com.resumematcher.backend.repository.ResumeSummary("
+			+ "r.id, r.originalFilename, r.contentType, r.fileSizeBytes, r.processingStatus, r.createdAt) "
+			+ "from Resume r where r.ownerId = :ownerId order by r.createdAt desc, r.id desc")
+	List<ResumeSummary> findSummariesByOwnerId(@Param("ownerId") String ownerId, Limit limit);
+
+	long countByOwnerId(String ownerId);
+
+	/**
+	 * Deletes the resume only if it belongs to {@code ownerId}, in one
+	 * statement - so there's no window between an ownership check and the
+	 * delete - and returns how many rows went (0 or 1). Its profile and skills
+	 * go with it in the same statement: resume_profiles and resume_skills
+	 * reference resumes ON DELETE CASCADE (V2, V3 migrations).
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("delete from Resume r where r.id = :id and r.ownerId = :ownerId")
+	int deleteByIdAndOwnerId(@Param("id") String id, @Param("ownerId") String ownerId);
 
 }
