@@ -1,6 +1,8 @@
-"""Upgrade from the previous release (baseline ref, schema V1-V5) to this
-version (V6) on a database that already holds data, through the real stack.
-Also the token transition: tokens issued before the upgrade carry no "iss"."""
+"""Upgrade from the previous release (E2E_BASELINE_REF) to this version on a
+database that already holds data, through the real stack: every migration
+applies, existing rows and sessions survive. When the baseline predates
+durable revocation (V6), also the token transition: its tokens carry no
+"iss" and its logouts were only in memory."""
 import os
 import subprocess
 import sys
@@ -21,9 +23,12 @@ compose("up", "-d", "--no-deps", "--wait", "mysql")
 os.environ["E2E_BACKEND_TAG"] = "main"
 compose("up", "-d", "--no-deps", "--force-recreate", "backend")
 check("UP1", AREA, "Previous release starts on a fresh database", wait_healthy(), "GET /api/health 200")
-versions = [v[0] for v in mysql("SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank")]
-check("UP2", AREA, "Previous release is at schema V5 (no revoked_tokens)", versions[-1] == "5"
-      and not mysql("SHOW TABLES LIKE 'revoked_tokens'"), f"applied versions: {versions}")
+baseline_history = mysql("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank")
+# Before V6 the previous release kept logouts in memory and issued no "iss".
+legacy = not mysql("SHOW TABLES LIKE 'revoked_tokens'")
+check("UP2", AREA, "Previous release's migrations all applied", bool(baseline_history)
+      and all(ok == "1" for _, ok in baseline_history),
+      f"applied versions: {[v for v, _ in baseline_history]}; durable revocation: {not legacy}")
 
 email_keep, email_out = unique_email("upgrade-keep"), unique_email("upgrade-out")
 tok_keep = register(email_keep, PW).json["token"]
@@ -33,19 +38,24 @@ rid = up.json["id"]
 before_profile = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep).json
 before_match = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep).json
 logout_before = request("POST", "/api/auth/logout", token=tok_out)
-check("UP3", AREA, "Old tokens carry no issuer claim", "iss" not in claims_of(tok_keep),
-      f"claims: {sorted(claims_of(tok_keep))}")
+if legacy:
+    check("UP3", AREA, "Old tokens carry no issuer claim", "iss" not in claims_of(tok_keep),
+          f"claims: {sorted(claims_of(tok_keep))}")
+else:
+    record("UP3", AREA, "Old tokens carry no issuer claim", "N/A",
+           f"the baseline already issues iss: claims {sorted(claims_of(tok_keep))}")
 counts_before = mysql("SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM resumes),"
                       "(SELECT COUNT(*) FROM resume_profiles),(SELECT COUNT(*) FROM resume_skills)")[0]
 
 # Upgrade: replace the backend with this version, same database.
 os.environ["E2E_BACKEND_TAG"] = "new"
 compose("up", "-d", "--no-deps", "--force-recreate", "backend")
-check("UP4", AREA, "This version starts on the V5 database", wait_healthy(), "GET /api/health 200")
+check("UP4", AREA, "This version starts on the previous release's database", wait_healthy(), "GET /api/health 200")
 history = mysql("SELECT version, success FROM flyway_schema_history ORDER BY installed_rank")
-check("UP5", AREA, "Flyway applied V6 successfully, V1-V5 untouched",
-      [v for v, _ in history] == ["1", "2", "3", "4", "5", "6"] and all(s == "1" for _, s in history),
-      f"history: {history}")
+versions = [v for v, _ in history]
+check("UP5", AREA, "Flyway applied every new migration successfully, earlier ones untouched",
+      history[:len(baseline_history)] == baseline_history and all(ok == "1" for _, ok in history)
+      and int(versions[-1]) >= 6, f"history: {history}")
 cols = mysql("SELECT COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() "
              "AND TABLE_NAME = 'revoked_tokens' AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY ORDINAL_POSITION")
 check("UP6", AREA, "revoked_tokens created with (issuer, token_id) primary key",
@@ -56,7 +66,7 @@ check("UP7", AREA, "Existing rows unchanged by the migration", counts_before == 
       f"users/resumes/profiles/skills before={counts_before} after={counts_after}")
 
 r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
-check("UP8", AREA, "Pre-upgrade token (no iss) still accepted - no forced logout",
+check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",
       r.status == 200 and r.json == before_profile, r.short())
 r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
 check("UP9", AREA, "Match result identical after the upgrade", r.status == 200 and r.json == before_match, r.short())
@@ -65,11 +75,15 @@ check("UP10", AREA, "Login after upgrade issues a token with the issuer claim",
       r.status == 200 and claims_of(r.json["token"]).get("iss") == "resume-matcher-backend",
       f"{r.status} iss={claims_of(r.json['token']).get('iss') if r.status == 200 else None}")
 r = request("GET", f"/api/resumes/{rid}/profile", token=tok_out)
-record("UP11", AREA, "Token logged out BEFORE the upgrade (in-memory revocation, documented transition)",
-       "INFO", f"logout before upgrade={logout_before.status}; after upgrade the token gets {r.status} "
-               f"({'accepted again until it expires, as after any restart of the old version' if r.status == 404 else 'rejected'})")
+if legacy:
+    record("UP11", AREA, "Token logged out BEFORE the upgrade (in-memory revocation, documented transition)",
+           "INFO", f"logout before upgrade={logout_before.status}; after upgrade the token gets {r.status} "
+                   f"({'accepted again until it expires, as after any restart of the old version' if r.status == 404 else 'rejected'})")
+else:
+    check("UP11", AREA, "Token logged out before the upgrade stays rejected after it",
+          logout_before.status == 204 and r.status == 401, f"logout before={logout_before.status}, after upgrade={r.status}")
 r1 = request("POST", "/api/auth/logout", token=tok_keep)
 time.sleep(0.2)
 r2 = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
-check("UP12", AREA, "A legacy (no iss) token can be logged out durably", r1.status == 204 and r2.status == 401,
+check("UP12", AREA, "A pre-upgrade token can be logged out durably", r1.status == 204 and r2.status == 401,
       f"logout={r1.status}, then profile={r2.status}")
