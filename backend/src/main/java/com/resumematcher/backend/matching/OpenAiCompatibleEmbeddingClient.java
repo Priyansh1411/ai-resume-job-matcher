@@ -11,6 +11,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.resumematcher.backend.ai.ProviderBudgetGuard;
+import com.resumematcher.backend.ai.ProviderCredentials;
 import com.resumematcher.backend.ai.ProviderRequestExecutor;
 import com.resumematcher.backend.ai.TokenEstimates;
 import com.resumematcher.backend.observability.OpenAiMetrics;
@@ -32,6 +33,10 @@ import org.springframework.stereotype.Component;
  * returned vector is validated - present, finite, non-zero, and the same
  * dimension as the others (and as {@code embedding.api.dimensions} when set) -
  * so a bad vector fails here instead of producing a meaningless similarity.
+ *
+ * <p>The key and base URL are checked before anything is built from them
+ * ({@link ProviderCredentials}): a missing or malformed key, or an invalid
+ * URL, is refused with a fixed message and nothing is sent or reserved.
  */
 @Component
 public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
@@ -40,6 +45,7 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 
 	private final String baseUrl;
 	private final String apiKey;
+	private final ProviderCredentials.Problem keyProblem;
 	private final String model;
 	private final long maxInputTokens;
 	private final int expectedDimensions;
@@ -62,7 +68,18 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 			ProviderBudgetGuard budgetGuard,
 			OpenAiMetrics openAiMetrics) {
 		this.baseUrl = baseUrl;
-		this.apiKey = apiKey;
+		this.apiKey = ProviderCredentials.normalise(apiKey);
+		this.keyProblem = ProviderCredentials.check(apiKey).orElse(null);
+		if (baseUrl != null && !baseUrl.isBlank()) {
+			// Reported once, without the value; every request is then refused.
+			if (keyProblem == ProviderCredentials.Problem.MALFORMED) {
+				log.warn("embedding.api.key is malformed (it must be a single token of printable ASCII characters); "
+						+ "semantic matching will fall back to keyword matching until it is fixed");
+			}
+			if (!ProviderCredentials.isValidBaseUrl(baseUrl)) {
+				log.warn("embedding.api.base-url is not a valid http(s) URL; semantic matching will fall back");
+			}
+		}
 		this.model = model;
 		this.maxInputTokens = maxInputTokens;
 		this.expectedDimensions = expectedDimensions;
@@ -145,6 +162,16 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 		if (baseUrl == null || baseUrl.isBlank()) {
 			throw new EmbeddingException("Embedding API base URL is not configured");
 		}
+		if (!ProviderCredentials.isValidBaseUrl(baseUrl)) {
+			throw new EmbeddingException("Embedding API base URL is not a valid URL");
+		}
+		if (keyProblem == ProviderCredentials.Problem.MISSING) {
+			throw new EmbeddingException("Embedding API key is not configured");
+		}
+		if (keyProblem == ProviderCredentials.Problem.MALFORMED) {
+			throw new EmbeddingException(
+					"Embedding API key is malformed: it must be a single token of printable ASCII characters");
+		}
 		String requestJson;
 		try {
 			requestJson = objectMapper.writeValueAsString(Map.of("model", model, "input", input));
@@ -170,7 +197,8 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 			root = objectMapper.readTree(response.body());
 		} catch (IOException e) {
 			response.reservation().settleUnknown();
-			throw new EmbeddingException("Embedding API returned an unparseable response", e);
+			// Not the cause: a parser's message can quote the provider's body.
+			throw new EmbeddingException("Embedding API returned an unparseable response");
 		}
 		JsonNode promptTokens = root.path("usage").path("prompt_tokens");
 		if (promptTokens.canConvertToLong()) {
@@ -190,7 +218,7 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
 		try {
 			dataNode = objectMapper.readTree(responseBody).path("data");
 		} catch (IOException e) {
-			throw new EmbeddingException("Embedding API returned an unparseable response", e);
+			throw new EmbeddingException("Embedding API returned an unparseable response");
 		}
 
 		if (!dataNode.isArray()) {

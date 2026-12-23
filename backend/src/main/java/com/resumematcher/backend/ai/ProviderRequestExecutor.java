@@ -37,7 +37,10 @@ import java.util.concurrent.TimeoutException;
  * including failed ones, stays counted against the budget.
  *
  * <p>Diagnostics in thrown exceptions are fixed strings plus at most a status
- * code: never the request, the response body or the key.
+ * code: never the request, the response body or the key. The request is
+ * built before any budget is reserved, and a failure to build it (the JDK's
+ * header check quotes the rejected value, i.e. the bearer key) is reported
+ * without that exception as a cause.
  */
 public class ProviderRequestExecutor {
 
@@ -68,6 +71,10 @@ public class ProviderRequestExecutor {
 		public ProviderCallException(String message, Throwable cause) {
 			super(message, cause);
 		}
+
+		public ProviderCallException(String message) {
+			super(message);
+		}
 	}
 
 	private final HttpClient httpClient;
@@ -79,6 +86,7 @@ public class ProviderRequestExecutor {
 	}
 
 	public Response post(ProviderBudgetGuard.Call call, URI uri, String apiKey, String jsonBody, Settings settings) {
+		HttpRequest request = request(uri, apiKey, jsonBody, settings);
 		for (int attempt = 1; ; attempt++) {
 			ProviderBudgetGuard.Reservation reservation;
 			try {
@@ -86,13 +94,6 @@ public class ProviderRequestExecutor {
 			} catch (BudgetExceededException e) {
 				throw new ProviderCallException(e.getMessage(), e);
 			}
-			HttpRequest request = HttpRequest.newBuilder()
-					.uri(uri)
-					.header("Content-Type", "application/json")
-					.header("Authorization", "Bearer " + apiKey)
-					.timeout(settings.requestTimeout())
-					.POST(HttpRequest.BodyPublishers.ofString(jsonBody))
-					.build();
 			try {
 				HttpResponse<byte[]> response = exchange(request, settings);
 				String body = new String(response.body(), StandardCharsets.UTF_8);
@@ -123,6 +124,24 @@ public class ProviderRequestExecutor {
 				Thread.currentThread().interrupt();
 				throw new ProviderCallException("Provider request was interrupted", e);
 			}
+		}
+	}
+
+	private static HttpRequest request(URI uri, String apiKey, String jsonBody, Settings settings) {
+		if (ProviderCredentials.check(apiKey).isPresent()) {
+			throw new ProviderCallException("Provider request could not be built from the configured key and base URL");
+		}
+		try {
+			return HttpRequest.newBuilder()
+					.uri(uri)
+					.header("Content-Type", "application/json")
+					.header("Authorization", "Bearer " + ProviderCredentials.normalise(apiKey))
+					.timeout(settings.requestTimeout())
+					.POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+					.build();
+		} catch (IllegalArgumentException | IllegalStateException e) {
+			// Deliberately not the cause: its message can quote the header value.
+			throw new ProviderCallException("Provider request could not be built from the configured key and base URL");
 		}
 	}
 
