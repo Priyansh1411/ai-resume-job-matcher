@@ -39,7 +39,32 @@ final class LiveEvaluationConfig {
 		this.cacheDir = cacheDir;
 	}
 
+	/** For the embedding evaluation: also needs the embedding endpoint, model and dimensions. */
 	static LiveEvaluationConfig load(Path propertiesFile, Path repositoryRoot) {
+		LiveEvaluationConfig config = loadCommon(propertiesFile, repositoryRoot);
+		for (String required : new String[] {"embedding.api.base-url", "embedding.api.model"}) {
+			if (config.properties.getProperty(required, "").isBlank()) {
+				throw new IllegalStateException("A live evaluation needs " + required);
+			}
+		}
+		if (dimensions(config.properties) <= 0) {
+			throw new IllegalStateException("A live evaluation needs embedding.api.dimensions > 0");
+		}
+		return config;
+	}
+
+	/** For the analysis evaluation: also needs the chat endpoint and model. */
+	static LiveEvaluationConfig loadForAnalysis(Path propertiesFile, Path repositoryRoot) {
+		LiveEvaluationConfig config = loadCommon(propertiesFile, repositoryRoot);
+		for (String required : new String[] {"chat.api.base-url", "chat.api.model"}) {
+			if (config.properties.getProperty(required, "").isBlank()) {
+				throw new IllegalStateException("A live evaluation needs " + required);
+			}
+		}
+		return config;
+	}
+
+	private static LiveEvaluationConfig loadCommon(Path propertiesFile, Path repositoryRoot) {
 		Properties properties = new Properties();
 		try (Reader reader = Files.newBufferedReader(propertiesFile)) {
 			properties.load(reader);
@@ -73,15 +98,7 @@ final class LiveEvaluationConfig {
 		}
 		Path cache = absolute(properties, "ai.live.cache-dir");
 		if (cache.startsWith(root)) {
-			throw new IllegalStateException("The embedding cache must be outside the repository");
-		}
-		for (String required : new String[] {"embedding.api.base-url", "embedding.api.model"}) {
-			if (properties.getProperty(required, "").isBlank()) {
-				throw new IllegalStateException("A live evaluation needs " + required);
-			}
-		}
-		if (dimensions(properties) <= 0) {
-			throw new IllegalStateException("A live evaluation needs embedding.api.dimensions > 0");
+			throw new IllegalStateException("The cache must be outside the repository");
 		}
 		return new LiveEvaluationConfig(properties, key, cache);
 	}
@@ -136,6 +153,31 @@ final class LiveEvaluationConfig {
 
 	Path cacheDir() {
 		return cacheDir;
+	}
+
+	String chatBaseUrl() {
+		return properties.getProperty("chat.api.base-url").strip();
+	}
+
+	String chatModel() {
+		return properties.getProperty("chat.api.model").strip();
+	}
+
+	String chatOutputTokenParameter() {
+		return properties.getProperty("chat.api.output-token-parameter", "max_completion_tokens").strip();
+	}
+
+	long chatMaxInputTokens() {
+		return Long.parseLong(properties.getProperty("chat.api.max-input-tokens", "6000").strip());
+	}
+
+	int chatMaxOutputTokens() {
+		return Integer.parseInt(properties.getProperty("chat.api.max-output-tokens", "800").strip());
+	}
+
+	/** json_object unless the file says json_schema. */
+	String analysisResponseFormat() {
+		return properties.getProperty("analysis.response-format", "json_object").strip();
 	}
 
 	private static int dimensions(Properties properties) {
