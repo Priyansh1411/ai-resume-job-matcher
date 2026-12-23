@@ -31,7 +31,8 @@ public class ResumeMatchController {
 	@PostMapping("/api/resumes/{resumeId}/match")
 	public ResponseEntity<ResumeMatchResponse> matchResume(@PathVariable String resumeId,
 			@Valid @RequestBody ResumeMatchRequest request) {
-		MatchResult result = resumeJobMatchService.matchResumeToJobDescription(resumeId, request.jobDescription());
+		MatchResult result = resumeJobMatchService.matchResumeToJobDescription(resumeId, request.jobDescription(),
+				request.externalAiRequested());
 
 		ResumeMatchResponse response = new ResumeMatchResponse(
 				result.matchScorePercentage(),
@@ -40,7 +41,9 @@ public class ResumeMatchController {
 				result.matchedRequiredSkills(),
 				result.missingRequiredSkills(),
 				result.matchedPreferredSkills(),
-				result.missingPreferredSkills()
+				result.missingPreferredSkills(),
+				result.mode().name(),
+				result.notice()
 		);
 
 		return ResponseEntity.ok(response);

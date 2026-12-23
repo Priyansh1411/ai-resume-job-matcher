@@ -35,7 +35,16 @@ public class ResumeJobMatchService {
 		this.resumeProcessingMetrics = resumeProcessingMetrics;
 	}
 
+	/** Keyword matching only: nothing is sent to an external AI provider. */
 	public MatchResult matchResumeToJobDescription(String resumeId, String jobDescriptionText) {
+		return matchResumeToJobDescription(resumeId, jobDescriptionText, false);
+	}
+
+	/**
+	 * @param useExternalAi the user opted in to semantic matching for this
+	 *                      request; it only takes effect if the server has it enabled
+	 */
+	public MatchResult matchResumeToJobDescription(String resumeId, String jobDescriptionText, boolean useExternalAi) {
 		Instant start = Instant.now();
 		try {
 			// Ownership before processing-status: a caller who doesn't own this resume
@@ -57,7 +66,8 @@ public class ResumeJobMatchService {
 					.map(ResumeSkill::getSkillName)
 					.collect(Collectors.toSet());
 
-			return resumeJobMatcher.match(resumeSkillNames, resume.getExtractedText(), jobDescriptionText);
+			return resumeJobMatcher.match(resumeSkillNames, resume.getExtractedText(), jobDescriptionText,
+					useExternalAi);
 		} finally {
 			resumeProcessingMetrics.recordMatchingDuration(Duration.between(start, Instant.now()));
 		}

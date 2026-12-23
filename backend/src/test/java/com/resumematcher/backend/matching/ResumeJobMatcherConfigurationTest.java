@@ -2,6 +2,9 @@ package com.resumematcher.backend.matching;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import com.resumematcher.backend.observability.OpenAiMetrics;
 import com.resumematcher.backend.profile.SkillDictionary;
 import com.resumematcher.backend.profile.SkillKeywordMatcher;
@@ -25,13 +28,25 @@ class ResumeJobMatcherConfigurationTest {
 	}
 
 	@Test
-	void wrapsAFallbackAroundTheEmbeddingMatcherWhenSemanticMatchingIsEnabled() {
-		EmbeddingClient stubEmbeddingClient = text -> new float[] { 1f, 0f };
+	void usesTheProviderOnlyWithConsentAndFallsBackWhenItFails() {
+		AtomicInteger calls = new AtomicInteger();
+		EmbeddingClient failingEmbeddingClient = text -> {
+			calls.incrementAndGet();
+			throw new EmbeddingException("provider down");
+		};
 
 		ResumeJobMatcher result =
-				configuration.resumeJobMatcher(true, keywordResumeJobMatcher, stubEmbeddingClient, openAiMetrics);
+				configuration.resumeJobMatcher(true, keywordResumeJobMatcher, failingEmbeddingClient, openAiMetrics);
 
-		assertThat(result).isInstanceOf(FallbackResumeJobMatcher.class);
+		assertThat(result).isInstanceOf(ConsentAwareResumeJobMatcher.class);
+		Set<String> skills = Set.of("Java");
+		String jd = "Requirements: Java and Docker";
+		assertThat(result.match(skills, "Java developer", jd).mode()).isEqualTo(MatchingMode.KEYWORD);
+		assertThat(result.match(skills, "Java developer", jd, false).mode()).isEqualTo(MatchingMode.KEYWORD);
+		assertThat(calls).hasValue(0);
+
+		assertThat(result.match(skills, "Java developer", jd, true).mode()).isEqualTo(MatchingMode.KEYWORD_FALLBACK);
+		assertThat(calls).hasPositiveValue();
 	}
 
 }

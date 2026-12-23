@@ -50,7 +50,9 @@ class FallbackResumeJobMatcherTest {
 
 		MatchResult result = matcher.match(Set.of("java"), "resume text", "job text");
 
-		assertThat(result).isSameAs(fallbackResult);
+		// The fallback is reported, not silent (Batch 4): same breakdown, explicit mode and notice.
+		assertThat(result).isEqualTo(fallbackResult.withMode(MatchingMode.KEYWORD_FALLBACK,
+				FallbackResumeJobMatcher.FALLBACK_NOTICE));
 	}
 
 	@Test

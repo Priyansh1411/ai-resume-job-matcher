@@ -11,6 +11,9 @@ public class FallbackResumeJobMatcher implements ResumeJobMatcher {
 	private static final Logger log = LoggerFactory.getLogger(FallbackResumeJobMatcher.class);
 
 	private final ResumeJobMatcher primaryMatcher;
+	static final String FALLBACK_NOTICE =
+			"Semantic matching was unavailable, so this is the keyword score.";
+
 	private final ResumeJobMatcher fallbackMatcher;
 	private final OpenAiMetrics openAiMetrics;
 
@@ -32,7 +35,8 @@ public class FallbackResumeJobMatcher implements ResumeJobMatcher {
 			String reason = e.getCause() != null ? e.getCause().getClass().getSimpleName() : "unspecified";
 			log.warn("Semantic matching failed, falling back to keyword matching. Reason: {}", e.getMessage());
 			openAiMetrics.recordSemanticFallback(reason);
-			return fallbackMatcher.match(resumeSkills, resumeText, jobDescriptionText);
+			return fallbackMatcher.match(resumeSkills, resumeText, jobDescriptionText)
+					.withMode(MatchingMode.KEYWORD_FALLBACK, FALLBACK_NOTICE);
 		}
 	}
 
