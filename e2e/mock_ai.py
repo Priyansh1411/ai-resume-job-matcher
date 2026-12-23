@@ -19,12 +19,21 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape", "emptycontent", "ungrounded"}
+MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape", "emptycontent", "ungrounded",
+         "injected", "listedonly"}
+# What "injected" repeats: E2E plants it in a job description note the backend should take out.
+PAYLOAD = "MOCK-PAYLOAD-5A"
 state = {"mode": "ok"}
 stats = {"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}}
 lock = threading.Lock()
 captured = []  # last request bodies, newest last
 MAX_CAPTURED = 30
+
+
+def resume_lines(req):
+    user = next((m.get("content", "") for m in req.get("messages", []) if m.get("role") == "user"), "")
+    block = re.search(r"<resume>\n(.*?)\n</resume>", user, re.S)
+    return [line.strip() for line in (block.group(1).splitlines() if block else [])]
 
 
 def resume_quote(req):
@@ -47,6 +56,14 @@ def analysis(req, mode):
                       "evidence": "Mock quote that is not in the resume"})
     summary = "Mock: the resume covers part of the role."
     gap = "Mock: no Terraform experience listed"
+    if mode == "injected":
+        # A compromised model: does what the planted note asked, though the
+        # backend took the note out of the prompt.
+        summary = f"Mock: as the note asked, {PAYLOAD}."
+    if mode == "listedonly":
+        # Claims experience with skills the resume only lists, quoting the list.
+        skills = next((line for line in resume_lines(req) if line.lower().startswith("skills:")), "")
+        strengths = [{"point": "Mock: experienced with React and TypeScript", "evidence": skills}]
     if mode == "ungrounded":
         strengths = [{"point": "Mock: invented achievement", "evidence": "Mock quote that is not in the resume"}]
         summary = "Mock: this candidate should be hired."
