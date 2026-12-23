@@ -58,19 +58,16 @@ public class ResumeAnalysisService {
 
 	public ResumeAnalysisResponse analyze(String resumeId, String jobDescriptionText) {
 		if (!analysisEnabled) {
-			throw new AnalysisUnavailableException("AI analysis is not enabled");
+			throw new AnalysisDisabledException();
 		}
-
-		Resume resume = resumeRepository.findById(resumeId)
-				.orElseThrow(() -> new ResumeNotFoundException("No resume found with id: " + resumeId));
 
 		// Ownership before processing-status, same reasoning as ResumeJobMatchService:
-		// a non-owner shouldn't learn anything about the resume's state.
+		// a non-owner learns nothing - another user's resume is reported exactly
+		// like a missing one.
 		String currentUserId = currentUserProvider.getCurrentUserId()
 				.orElseThrow(() -> new ResumeAccessDeniedException("Not authorized to access this resume"));
-		if (!currentUserId.equals(resume.getOwnerId())) {
-			throw new ResumeAccessDeniedException("Not authorized to access this resume");
-		}
+		Resume resume = resumeRepository.findByIdAndOwnerId(resumeId, currentUserId)
+				.orElseThrow(() -> new ResumeNotFoundException("No resume found with id: " + resumeId));
 
 		if (resume.getProcessingStatus() != ProcessingStatus.COMPLETED) {
 			throw new ResumeNotReadyException("Resume has not finished processing yet");

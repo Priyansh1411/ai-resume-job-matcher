@@ -11,8 +11,11 @@ import com.resumematcher.backend.testsupport.SyntheticDocuments;
 import com.resumematcher.backend.testsupport.TestAuthSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -25,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 @Transactional
 @TestPropertySource(properties = "analysis.enabled=true")
 class ResumeAnalysisControllerIntegrationTest extends AbstractMySqlIntegrationTest {
@@ -68,7 +72,7 @@ class ResumeAnalysisControllerIntegrationTest extends AbstractMySqlIntegrationTe
 	}
 
 	@Test
-	void returnsServiceUnavailableEndToEndWhenTheProviderFails() throws Exception {
+	void returnsServiceUnavailableEndToEndWhenTheProviderFails(CapturedOutput output) throws Exception {
 		when(chatClient.complete(anyString(), anyString()))
 				.thenThrow(new AnalysisUnavailableException("provider unreachable"));
 
@@ -76,11 +80,22 @@ class ResumeAnalysisControllerIntegrationTest extends AbstractMySqlIntegrationTe
 		String jobDescription = "We are looking for a backend engineer experienced with Java, "
 				+ "Kubernetes and AWS to help build and operate our cloud platform at scale.";
 
-		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/analysis")
+		var result = mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/analysis")
 						.header("Authorization", authHeader)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + jobDescription + "\"}"))
-				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable());
+				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("AI analysis is temporarily unavailable. Please try again later."))
+				.andReturn();
+
+		// The internal reason never reaches the client, only the server log -
+		// on a line carrying the same request id the client was given.
+		assertThat(result.getResponse().getContentAsString()).doesNotContain("provider unreachable");
+		String requestId = result.getResponse().getHeader("X-Request-Id");
+		assertThat(requestId).isNotBlank();
+		assertThat(output.getOut()).containsPattern(
+				"\\[" + requestId + "\\].*AI analysis unavailable: provider unreachable");
 	}
 
 	@Test
@@ -97,7 +112,9 @@ class ResumeAnalysisControllerIntegrationTest extends AbstractMySqlIntegrationTe
 						.header("Authorization", otherUserAuthHeader)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + jobDescription + "\"}"))
-				.andExpect(MockMvcResultMatchers.status().isForbidden());
+				// 404, not 403: another user's resume is indistinguishable from a missing one.
+				.andExpect(MockMvcResultMatchers.status().isNotFound())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("No resume found with id: " + resumeId));
 	}
 
 	private String uploadSyntheticResume(String authorizationHeader) throws Exception {

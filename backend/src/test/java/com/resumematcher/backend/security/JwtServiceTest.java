@@ -113,4 +113,58 @@ class JwtServiceTest {
 		assertThat(claims).isEmpty();
 	}
 
+	@Test
+	void signedTokensCarryTheConfiguredIssuer() {
+		JwtService customIssuer = new JwtService(SECRET, 24, "custom-issuer");
+		String token = customIssuer.generateToken("user-1");
+
+		SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+		String issuerClaim = Jwts.parser().verifyWith(key).build().parseSignedClaims(token).getPayload().getIssuer();
+
+		assertThat(issuerClaim).isEqualTo("custom-issuer");
+		assertThat(customIssuer.validateAndGetClaims(token).orElseThrow().issuer()).isEqualTo("custom-issuer");
+	}
+
+	@Test
+	void rejectsAValidlySignedTokenFromADifferentIssuer() {
+		// Same signing key, different issuer - e.g. another environment that
+		// (wrongly) shares the secret. Must not authenticate here.
+		String token = new JwtService(SECRET, 24, "some-other-deployment").generateToken("user-1");
+
+		assertThat(jwtService.validateAndGetClaims(token)).isEmpty();
+	}
+
+	@Test
+	void acceptsALegacyTokenWithoutAnIssuerAndAttributesItToThisIssuer() {
+		// Tokens signed before the "iss" claim was introduced stay valid until
+		// their natural expiry instead of every session being logged out on upgrade.
+		SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+		String legacyToken = Jwts.builder()
+				.subject("user-1")
+				.id("legacy-token-id")
+				.issuedAt(new Date())
+				.expiration(new Date(System.currentTimeMillis() + 60_000))
+				.signWith(key)
+				.compact();
+
+		JwtClaims claims = jwtService.validateAndGetClaims(legacyToken).orElseThrow();
+
+		assertThat(claims.issuer()).isEqualTo(JwtService.DEFAULT_ISSUER);
+		assertThat(claims.tokenId()).isEqualTo("legacy-token-id");
+	}
+
+	@Test
+	void rejectsATokenWhoseIdCouldNotBeStoredAsARevocation() {
+		SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+		String token = Jwts.builder()
+				.issuer(JwtService.DEFAULT_ISSUER)
+				.subject("user-1")
+				.id("x".repeat(65))
+				.expiration(new Date(System.currentTimeMillis() + 60_000))
+				.signWith(key)
+				.compact();
+
+		assertThat(jwtService.validateAndGetClaims(token)).isEmpty();
+	}
+
 }

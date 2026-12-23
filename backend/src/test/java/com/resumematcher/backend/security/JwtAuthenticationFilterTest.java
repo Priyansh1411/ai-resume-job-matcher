@@ -2,8 +2,15 @@ package com.resumematcher.backend.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.Map;
+
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -12,7 +19,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 class JwtAuthenticationFilterTest {
 
 	private final JwtService jwtService = new JwtService("test-only-jwt-signing-secret-must-be-at-least-32-bytes", 24);
-	private final TokenRevocationService tokenRevocationService = new TokenRevocationService();
+	private final InMemoryRevokedTokenStore revokedTokenStore = new InMemoryRevokedTokenStore();
+	private final TokenRevocationService tokenRevocationService = InMemoryRevokedTokenStore.service(revokedTokenStore);
 	private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtService, tokenRevocationService);
 
 	@AfterEach
@@ -69,7 +77,7 @@ class JwtAuthenticationFilterTest {
 	void leavesTheSecurityContextEmptyWhenTheTokenHasBeenRevoked() throws Exception {
 		String token = jwtService.generateToken("user-1");
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
-		tokenRevocationService.revoke(claims.tokenId(), claims.expiresAt());
+		tokenRevocationService.revoke(claims);
 
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
 		request.addHeader("Authorization", "Bearer " + token);
@@ -83,7 +91,7 @@ class JwtAuthenticationFilterTest {
 	void doesNotRejectTheRequestEvenWithARevokedToken() throws Exception {
 		String token = jwtService.generateToken("user-1");
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
-		tokenRevocationService.revoke(claims.tokenId(), claims.expiresAt());
+		tokenRevocationService.revoke(claims);
 
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
 		request.addHeader("Authorization", "Bearer " + token);
@@ -104,7 +112,8 @@ class JwtAuthenticationFilterTest {
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
 
 		// A different token's id is revoked - must not affect this one.
-		tokenRevocationService.revoke("some-other-token-id", claims.expiresAt());
+		tokenRevocationService.revoke(
+				new JwtClaims(claims.userId(), "some-other-token-id", claims.issuer(), claims.expiresAt()));
 
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
 		request.addHeader("Authorization", "Bearer " + token);
@@ -113,6 +122,75 @@ class JwtAuthenticationFilterTest {
 
 		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
 		assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isEqualTo("user-1");
+	}
+
+	@Test
+	void rejectsADifferentlyEncodedCopyOfARevokedToken() throws Exception {
+		// Revocation is keyed on the verified jti, not on the serialized token:
+		// re-signing the very same claims with a different (equally valid) header
+		// produces a different token string, which must be rejected all the same.
+		String token = jwtService.generateToken("user-1");
+		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
+		tokenRevocationService.revoke(claims);
+
+		String reEncoded = Jwts.builder()
+				.header().add(Map.of("typ", "JWT", "kid", "re-encoded")).and()
+				.issuer(claims.issuer())
+				.subject(claims.userId())
+				.id(claims.tokenId())
+				.issuedAt(new Date())
+				.expiration(Date.from(claims.expiresAt()))
+				.signWith(Keys.hmacShaKeyFor(
+						"test-only-jwt-signing-secret-must-be-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)))
+				.compact();
+		assertThat(reEncoded).isNotEqualTo(token);
+		assertThat(jwtService.validateAndGetClaims(reEncoded)).isPresent();
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
+		request.addHeader("Authorization", "Bearer " + reEncoded);
+
+		filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+	}
+
+	@Test
+	void answers503AndStopsTheChainWhenTheRevocationStatusCannotBeDetermined() throws Exception {
+		String token = jwtService.generateToken("user-1");
+		revokedTokenStore.failWith(new DataAccessResourceFailureException("database unreachable"));
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
+		request.addHeader("Authorization", "Bearer " + token);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		// Fails closed: never authenticated, the request goes no further, and the
+		// client is told it's a temporary outage - not that its session ended.
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		assertThat(chain.getRequest()).isNull();
+		assertThat(response.getStatus()).isEqualTo(503);
+		assertThat(response.getContentType()).startsWith("application/json");
+		assertThat(response.getContentAsString())
+				.isEqualTo("{\"error\":\"Authentication is temporarily unavailable. Please try again shortly.\"}");
+		assertThat(response.getContentAsString()).doesNotContain("database unreachable");
+	}
+
+	@Test
+	void anInvalidTokenIsRejectedWithoutConsultingTheRevocationStore() throws Exception {
+		revokedTokenStore.failWith(new DataAccessResourceFailureException("database unreachable"));
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
+		request.addHeader("Authorization", "Bearer not-a-real-token");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+
+		filter.doFilter(request, response, new MockFilterChain());
+
+		// Only validly signed tokens ever reach the store, so an outage can't be
+		// triggered (or probed) with garbage tokens: the chain just continues
+		// unauthenticated, as for any invalid token.
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
 	}
 
 }

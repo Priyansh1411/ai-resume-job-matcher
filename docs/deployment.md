@@ -87,6 +87,92 @@ A real single-VM production deployment would typically put nginx behind port
 separate reverse proxy) - that's outside the scope of this local validation
 setup.
 
+## Client IP addresses and the trusted proxy
+
+The auth and API rate limits are keyed by client IP. Behind nginx, every TCP
+connection the backend sees comes from nginx, so the backend has to learn the
+real client address from `X-Forwarded-For` - but only when nginx sent it.
+Otherwise anyone could pick their own "IP" and get a fresh rate-limit budget
+per request.
+
+- **nginx** (`frontend/nginx.conf`) *overwrites* `X-Forwarded-For` and
+  `X-Real-IP` with the address of the TCP peer that connected to it, and
+  `X-Forwarded-Proto` with its own scheme. It strips any client-supplied
+  `X-Forwarded-Host`, `X-Forwarded-Port`, `X-Forwarded-Server`,
+  `X-Forwarded-Prefix` and `Forwarded`. Nothing a client sends in these
+  headers reaches the backend.
+- **The backend** trusts forwarded headers only from the addresses listed in
+  `TRUSTED_PROXIES` (Tomcat's `RemoteIpValve`, `server.forward-headers-strategy=native`).
+  From any other peer, the headers are ignored and the TCP peer address is
+  used as-is. With `TRUSTED_PROXIES` empty (the default outside compose, e.g.
+  `./mvnw spring-boot:run` locally), no proxy is trusted at all. Host and
+  port headers are never honoured.
+- **compose** gives nginx a fixed address, `NGINX_PROXY_IP` (default
+  `10.213.84.10`), on a dedicated network, `APP_NETWORK_SUBNET` (default
+  `10.213.84.0/28`). It sets `TRUSTED_PROXIES` to that one address (`/32`),
+  rather than a whole private range, so that no other container and no host
+  gateway address is trusted. Other containers only get addresses from
+  `APP_NETWORK_IP_RANGE` (default `10.213.84.0/29`), so none can ever be
+  given nginx's address. The subnet sits outside Docker's default address
+  pools. If it ever collides with a network on your machine, set all three
+  variables in `.env`: `NGINX_PROXY_IP` must lie inside `APP_NETWORK_SUBNET`
+  but outside `APP_NETWORK_IP_RANGE`.
+
+If you put another reverse proxy or a load balancer in front of nginx, nginx
+will see *that proxy* as the client. To keep per-client limits, configure
+nginx's `real_ip` module (`set_real_ip_from <that proxy>`) so `$remote_addr`
+is the real client again. Don't just widen `TRUSTED_PROXIES` or switch nginx
+back to appending (`$proxy_add_x_forwarded_for`): either one reopens
+spoofing.
+
+## Security headers
+
+nginx adds these to the static frontend responses (the HTML, JS and CSS):
+`Content-Security-Policy` (same-origin only; the built app has no inline
+scripts or styles), `X-Content-Type-Options`, `X-Frame-Options: DENY`,
+`Referrer-Policy`, `Permissions-Policy` and `Cross-Origin-Opener-Policy`.
+`server_tokens off` hides the nginx version. `/api/*` responses carry Spring
+Security's own headers instead (`X-Content-Type-Options`, `X-Frame-Options`,
+`Cache-Control`, `Referrer-Policy`), so nginx adds nothing there and nothing
+is sent twice.
+
+Two protections depend on HTTPS and are deliberately **not** enabled in this
+plain-HTTP setup:
+
+- `Strict-Transport-Security` (HSTS) is ignored by browsers over HTTP, and
+  sending it from the wrong layer can lock users out of a host. Set it on the
+  component that terminates TLS, once HTTPS works for every subdomain it
+  covers.
+- `Secure` cookies are not used: the app keeps no cookies (the JWT lives in
+  browser storage and is sent as a bearer token).
+
+Behind TLS, also make sure the TLS terminator passes `X-Forwarded-Proto: https`
+to nginx, and that nginx forwards it, so the backend sees requests as secure.
+nginx currently sets that header from its own `$scheme`.
+
+## Logout and token revocation
+
+Logging out revokes the token's id (`jti`) in the `revoked_tokens` table
+(Flyway migration `V6`). Revocations therefore survive backend restarts, MySQL
+restarts and multiple backend instances. Rows are deleted by a background job
+once the token they revoke has expired anyway
+(`jwt.revocation.cleanup.*` in `application.properties`, bounded batches).
+If the database can't be reached to check a token, the request is refused
+with `503`. It is never treated as authenticated.
+
+Upgrade notes:
+
+- `V6` only adds a table; no existing data is touched.
+- New tokens carry an `iss` claim (`JWT_ISSUER`, default
+  `resume-matcher-backend`). Tokens issued before the upgrade have none and
+  keep working until they expire (at most `JWT_EXPIRATION_HOURS`), so nobody
+  is logged out by the upgrade.
+- Tokens that were logged out *before* the upgrade were only revoked in
+  memory, so the restart that deploys this version forgets them - exactly as
+  any restart did before. They become usable again until they expire. To
+  invalidate every outstanding session at once, rotate `JWT_SECRET`; this logs
+  everyone out.
+
 ## Secrets
 
 Nothing here bakes credentials into an image. `JWT_SECRET`, the database

@@ -1,9 +1,11 @@
 package com.resumematcher.backend.controller;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
+import com.resumematcher.backend.analysis.AnalysisDisabledException;
 import com.resumematcher.backend.analysis.AnalysisUnavailableException;
 import com.resumematcher.backend.analysis.ResumeAnalysisService;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse;
@@ -92,6 +94,79 @@ class ResumeAnalysisControllerTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
 				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable());
+	}
+
+	@Test
+	void aProviderFailureReturnsAGenericMessageInsteadOfTheInternalReason() throws Exception {
+		when(resumeAnalysisService.analyze("resume-4", VALID_JOB_DESCRIPTION))
+				.thenThrow(new AnalysisUnavailableException("Chat completion API returned status 429"));
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-4/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("AI analysis is temporarily unavailable. Please try again later."))
+				.andExpect(MockMvcResultMatchers.content().string(Matchers.not(Matchers.containsString("429"))))
+				.andExpect(MockMvcResultMatchers.content().string(
+						Matchers.not(Matchers.containsStringIgnoringCase("chat completion"))));
+	}
+
+	@Test
+	void disabledAnalysisReturnsItsOwnGenericMessage() throws Exception {
+		when(resumeAnalysisService.analyze("resume-5", VALID_JOB_DESCRIPTION))
+				.thenThrow(new AnalysisDisabledException());
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-5/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("AI analysis is not available on this server."));
+	}
+
+	@Test
+	void rejectsAJobDescriptionOverTheFrontendsLimitWithAStructured400() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + "a".repeat(5001) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Job description must be at most 5000 characters"));
+
+		verifyNoInteractions(resumeAnalysisService);
+	}
+
+	@Test
+	void acceptsAJobDescriptionOfExactlyTheFrontendsLimit() throws Exception {
+		// Reaching the service (here: a stubbed 404) proves validation let it through.
+		when(resumeAnalysisService.analyze("resume-1", "a".repeat(5000)))
+				.thenThrow(new ResumeNotFoundException("Resume not found"));
+
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + "a".repeat(5000) + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isNotFound());
+	}
+
+	@Test
+	void rejectsAJobDescriptionThatIsOnlyLongEnoughBecauseOfPadding() throws Exception {
+		String padded = "   " + "a".repeat(99) + "\\n\\n\\t   ";
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"jobDescription\":\"" + padded + "\"}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Job description must be at least 100 characters"));
+	}
+
+	@Test
+	void rejectsAMissingJobDescriptionAsBlank() throws Exception {
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(MockMvcResultMatchers.status().isBadRequest())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error").value("Job description must not be blank"));
 	}
 
 }

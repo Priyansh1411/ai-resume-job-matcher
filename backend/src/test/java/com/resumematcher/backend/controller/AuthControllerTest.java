@@ -2,6 +2,7 @@ package com.resumematcher.backend.controller;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -16,9 +17,11 @@ import com.resumematcher.backend.security.InvalidCredentialsException;
 import com.resumematcher.backend.security.JwtClaims;
 import com.resumematcher.backend.security.JwtService;
 import com.resumematcher.backend.security.RateLimitExceededException;
+import com.resumematcher.backend.security.RevocationStatusUnavailableException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -161,7 +164,7 @@ class AuthControllerTest {
 
 	@Test
 	void logoutReturnsNoContentAndRevokesTheTokenWhenTheTokenIsValid() throws Exception {
-		JwtClaims claims = new JwtClaims("user-1", "jti-1", Instant.now().plusSeconds(60));
+		JwtClaims claims = new JwtClaims("user-1", "jti-1", "resume-matcher-backend", Instant.now().plusSeconds(60));
 		when(jwtService.validateAndGetClaims("valid-token")).thenReturn(Optional.of(claims));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/logout")
@@ -169,6 +172,22 @@ class AuthControllerTest {
 				.andExpect(MockMvcResultMatchers.status().isNoContent());
 
 		verify(authService).logout(eq(claims));
+	}
+
+	@Test
+	void logoutAnswers503WhenTheRevocationCannotBeRecorded() throws Exception {
+		JwtClaims claims = new JwtClaims("user-1", "jti-1", "resume-matcher-backend", Instant.now().plusSeconds(60));
+		when(jwtService.validateAndGetClaims("valid-token")).thenReturn(Optional.of(claims));
+		doThrow(new RevocationStatusUnavailableException("Could not record the token revocation",
+				new DataAccessResourceFailureException("database unreachable")))
+				.when(authService).logout(claims);
+
+		// Never a 204: the token was not revoked, so the client must not be told it was.
+		mockMvc.perform(MockMvcRequestBuilders.post("/api/auth/logout")
+						.header("Authorization", "Bearer valid-token"))
+				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Logout could not be completed right now. Please try again shortly."));
 	}
 
 	@Test

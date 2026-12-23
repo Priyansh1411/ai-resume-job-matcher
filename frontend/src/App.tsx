@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import ResumeUploadCard from './ResumeUploadCard'
-import JobDescriptionCard, { MIN_JOB_DESCRIPTION_CHARACTERS } from './JobDescriptionCard'
+import JobDescriptionCard from './JobDescriptionCard'
+import { isJobDescriptionValid as isValidJobDescription } from './jobDescriptionRules'
+import { createInFlightGuard } from './inFlightGuard'
 import UploadStatusPanel from './UploadStatusPanel'
 import ResumeProfilePanel from './ResumeProfilePanel'
 import MatchResultPanel from './MatchResultPanel'
@@ -39,14 +41,29 @@ function App() {
   const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>('idle')
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysisResult | null>(null)
   const [analysisErrorMessage, setAnalysisErrorMessage] = useState<string | null>(null)
+  // Stable for the component's lifetime (lazy initial state, never set).
+  const [analyzeGuard] = useState(createInFlightGuard)
+  const [analysisGuard] = useState(createInFlightGuard)
 
   const isResumeValid = resumeFile !== null
-  const isJobDescriptionValid =
-    jobDescription.trim().length >= MIN_JOB_DESCRIPTION_CHARACTERS
+  const isJobDescriptionValid = isValidJobDescription(jobDescription)
   const isAnalyzeEnabled = isResumeValid && isJobDescriptionValid
+  // Analyze Match stays disabled for the whole upload -> profile -> match
+  // sequence, not just the upload, so it can't upload the same resume twice.
+  const busyStep =
+    uploadStatus === 'uploading'
+      ? 'uploading'
+      : profileStatus === 'loading'
+        ? 'profiling'
+        : matchStatus === 'loading'
+          ? 'matching'
+          : null
 
-  function handleResumeFileSelected(file: File | null) {
-    setResumeFile(file)
+  function resetResults() {
+    // Anything still in flight belongs to the previous file or session: let it
+    // finish, but its results are discarded (see InFlightGuard).
+    analyzeGuard.cancel()
+    analysisGuard.cancel()
     setUploadStatus('idle')
     setUploadResult(null)
     setUploadErrorMessage(null)
@@ -61,11 +78,41 @@ function App() {
     setAnalysisErrorMessage(null)
   }
 
+  function handleResumeFileSelected(file: File | null) {
+    setResumeFile(file)
+    resetResults()
+  }
+
+  function handleLogoutClick() {
+    // Clear this session's results so they can't reappear for whoever logs in next.
+    resetResults()
+    auth.logout()
+  }
+
+  function handleUnauthorized() {
+    resetResults()
+    auth.handleUnauthorized()
+  }
+
   async function handleAnalyzeClick() {
-    if (!isAnalyzeEnabled || uploadStatus === 'uploading' || !resumeFile) {
+    if (!isAnalyzeEnabled || !resumeFile) {
       return
     }
+    const token = analyzeGuard.tryStart()
+    if (token === null) {
+      return
+    }
+    // A new Analyze Match supersedes any AI analysis still running for the old result.
+    analysisGuard.cancel()
+    try {
+      await runAnalyzeMatch(token, resumeFile, jobDescription)
+    } finally {
+      analyzeGuard.finish(token)
+    }
+  }
 
+  async function runAnalyzeMatch(token: number, file: File, jobDescriptionText: string) {
+    const isCurrent = () => analyzeGuard.isCurrent(token)
     setUploadStatus('uploading')
     setUploadErrorMessage(null)
     setProfileStatus('idle')
@@ -79,18 +126,27 @@ function App() {
     setAnalysisErrorMessage(null)
 
     try {
-      const result = await uploadResume(resumeFile)
+      const result = await uploadResume(file)
+      if (!isCurrent()) {
+        return
+      }
       setUploadResult(result)
       setUploadStatus('success')
 
       setProfileStatus('loading')
       try {
         const profile = await fetchResumeProfile(result.id)
+        if (!isCurrent()) {
+          return
+        }
         setProfileResult(profile)
         setProfileStatus('success')
       } catch (profileErr) {
+        if (!isCurrent()) {
+          return
+        }
         if (profileErr instanceof UnauthorizedError) {
-          auth.handleUnauthorized()
+          handleUnauthorized()
           return
         }
         const profileMessage =
@@ -103,12 +159,18 @@ function App() {
 
       setMatchStatus('loading')
       try {
-        const match = await fetchResumeMatch(result.id, jobDescription)
+        const match = await fetchResumeMatch(result.id, jobDescriptionText)
+        if (!isCurrent()) {
+          return
+        }
         setMatchResult(match)
         setMatchStatus('success')
       } catch (matchErr) {
+        if (!isCurrent()) {
+          return
+        }
         if (matchErr instanceof UnauthorizedError) {
-          auth.handleUnauthorized()
+          handleUnauthorized()
           return
         }
         const matchMessage =
@@ -119,9 +181,11 @@ function App() {
         setMatchStatus('error')
       }
     } catch (err) {
+      if (!isCurrent()) {
+        return
+      }
       if (err instanceof UnauthorizedError) {
-        auth.handleUnauthorized()
-        setUploadStatus('idle')
+        handleUnauthorized()
         return
       }
       const message =
@@ -135,18 +199,28 @@ function App() {
     if (!uploadResult || analysisStatus === 'loading') {
       return
     }
+    const token = analysisGuard.tryStart()
+    if (token === null) {
+      return
+    }
+    const isCurrent = () => analysisGuard.isCurrent(token)
 
     setAnalysisStatus('loading')
     setAnalysisErrorMessage(null)
 
     try {
       const analysis = await fetchResumeAnalysis(uploadResult.id, jobDescription)
+      if (!isCurrent()) {
+        return
+      }
       setAnalysisResult(analysis)
       setAnalysisStatus('success')
     } catch (analysisErr) {
+      if (!isCurrent()) {
+        return
+      }
       if (analysisErr instanceof UnauthorizedError) {
-        auth.handleUnauthorized()
-        setAnalysisStatus('idle')
+        handleUnauthorized()
         return
       }
       const analysisMessage =
@@ -155,6 +229,8 @@ function App() {
           : 'Could not generate the AI analysis.'
       setAnalysisErrorMessage(analysisMessage)
       setAnalysisStatus('error')
+    } finally {
+      analysisGuard.finish(token)
     }
   }
 
@@ -171,7 +247,7 @@ function App() {
             <a href="#how-it-works">How It Works</a>
           </nav>
           {auth.isAuthenticated ? (
-            <button type="button" className="btn btn--secondary" onClick={auth.logout}>
+            <button type="button" className="btn btn--secondary" onClick={handleLogoutClick}>
               Log Out
             </button>
           ) : (
@@ -209,7 +285,7 @@ function App() {
                 value={jobDescription}
                 onChange={setJobDescription}
                 isAnalyzeEnabled={isAnalyzeEnabled}
-                isUploading={uploadStatus === 'uploading'}
+                busyStep={busyStep}
                 onAnalyzeClick={handleAnalyzeClick}
               />
             </>
@@ -257,7 +333,8 @@ function App() {
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={analysisStatus === 'loading'}
+              disabled={analysisStatus === 'loading' || busyStep !== null}
+              aria-busy={analysisStatus === 'loading'}
               onClick={handleGenerateAnalysisClick}
             >
               {analysisStatus === 'loading' ? 'Generating AI Analysis...' : 'Generate AI Analysis'}

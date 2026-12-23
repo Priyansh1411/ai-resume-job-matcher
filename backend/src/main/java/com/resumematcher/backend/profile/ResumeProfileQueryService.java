@@ -3,7 +3,6 @@ package com.resumematcher.backend.profile;
 import java.util.List;
 
 import com.resumematcher.backend.dto.ResumeProfileResponse;
-import com.resumematcher.backend.entity.Resume;
 import com.resumematcher.backend.entity.ResumeProfile;
 import com.resumematcher.backend.entity.ResumeSkill;
 import com.resumematcher.backend.repository.ResumeProfileRepository;
@@ -31,17 +30,14 @@ public class ResumeProfileQueryService {
 
 	public ResumeProfileResponse getProfile(String resumeId) {
 		// ResumeRepository is used only for the ownership check here - the actual
-		// profile lookup below is unchanged and still goes through
-		// ResumeProfileRepository, exactly as before.
-		Resume resume = resumeRepository.findById(resumeId)
-				.orElseThrow(() -> new ResumeProfileNotFoundException(
-						"No resume profile found for resume id: " + resumeId));
-
+		// profile lookup below still goes through ResumeProfileRepository. Another
+		// user's resume gets the very same 404 as a missing one, so resume ids
+		// can't be probed for existence.
 		String currentUserId = currentUserProvider.getCurrentUserId()
 				.orElseThrow(() -> new ResumeAccessDeniedException("Not authorized to access this resume"));
-		if (!currentUserId.equals(resume.getOwnerId())) {
-			throw new ResumeAccessDeniedException("Not authorized to access this resume");
-		}
+		resumeRepository.findByIdAndOwnerId(resumeId, currentUserId)
+				.orElseThrow(() -> new ResumeProfileNotFoundException(
+						"No resume profile found for resume id: " + resumeId));
 
 		ResumeProfile profile = resumeProfileRepository.findByResumeId(resumeId)
 				.orElseThrow(() -> new ResumeProfileNotFoundException(

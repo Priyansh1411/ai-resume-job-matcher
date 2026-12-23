@@ -5,8 +5,8 @@ import type { TokenStorage } from './tokenStorage'
 /**
  * Thrown when a protected call is rejected because the session itself is no
  * longer valid - the token is missing, malformed, expired or revoked - rather
- * than a controller-level 403 like "not authorized to access this resume",
- * which should surface as a normal error, not a forced logout. See
+ * than a controller-level error (a JSON 403 or 404, e.g. "No resume found with
+ * id: ..."), which should surface as a normal error, not a forced logout. See
  * isSessionRejection for how the two are told apart.
  */
 export class UnauthorizedError extends Error {}

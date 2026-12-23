@@ -12,6 +12,8 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     volumes:
       - mysql-data:/var/lib/mysql
+    networks:
+      - app
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
@@ -37,6 +39,7 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION_HOURS: ${JWT_EXPIRATION_HOURS:-24}
+      JWT_ISSUER: ${JWT_ISSUER:-resume-matcher-backend}
       # Feature flags default off, same as application.properties - not
       # enabled here, only passed through if already set in .env.
       MATCHING_SEMANTIC_ENABLED: ${MATCHING_SEMANTIC_ENABLED:-false}
@@ -53,6 +56,14 @@ services:
       RATE_LIMIT_AUTH_LOGIN_RPM: ${RATE_LIMIT_AUTH_LOGIN_RPM:-5}
       RATE_LIMIT_AUTH_REGISTER_RPM: ${RATE_LIMIT_AUTH_REGISTER_RPM:-3}
       RATE_LIMIT_AUTH_LOGIN_PER_ACCOUNT_RPM: ${RATE_LIMIT_AUTH_LOGIN_PER_ACCOUNT_RPM:-5}
+      # The only peer whose X-Forwarded-For the backend believes: exactly the
+      # frontend (nginx) container's fixed address below, as a /32. Any other
+      # caller - another container on this network, or the Docker host via the
+      # bridge gateway - is rate limited by its own address, forwarding
+      # headers ignored. Must match the frontend's ipv4_address.
+      TRUSTED_PROXIES: ${NGINX_PROXY_IP:-10.213.84.10}/32
+    networks:
+      - app
     # No published host port on purpose: nginx is the only browser-facing
     # entry point, reaching this service over the internal compose network.
 
@@ -65,6 +76,27 @@ services:
       - backend
     ports:
       - "8081:80"
+    networks:
+      app:
+        # Fixed so the backend can trust this one address (TRUSTED_PROXIES
+        # above) instead of a whole private range.
+        ipv4_address: ${NGINX_PROXY_IP:-10.213.84.10}
+
+networks:
+  app:
+    ipam:
+      config:
+        # A small, explicit subnet - outside Docker's default 172.17-31 and
+        # 192.168 address pools - so the nginx address above can be pinned.
+        # If it ever overlaps a network on the host, override
+        # APP_NETWORK_SUBNET, APP_NETWORK_IP_RANGE and NGINX_PROXY_IP together
+        # in .env.
+        - subnet: ${APP_NETWORK_SUBNET:-10.213.84.0/28}
+          # Docker hands out dynamic addresses only from this lower half
+          # (.1-.7), so no other container - even after many restarts - can
+          # ever be given nginx's fixed address (.10, outside the range),
+          # which would also stop nginx from starting.
+          ip_range: ${APP_NETWORK_IP_RANGE:-10.213.84.0/29}
 
 volumes:
   mysql-data:

@@ -1,0 +1,83 @@
+# Isolated E2E stack, layered on the real ../compose.yaml so the real wiring
+# (nginx's fixed address, TRUSTED_PROXIES, the app network) is what gets
+# tested. Only ever started by e2e/run.sh, as compose project "rjm-e2e", from
+# a temporary export of the repository that contains no .env.
+#
+# Differences from the real stack, and why:
+# - No fixed container names and no published MySQL port, so it can't clash
+#   with a real local stack; nginx is published on 127.0.0.1 only.
+# - Its own image tags (rjm-e2e-*), so no existing image is overwritten.
+# - The app network is internal: mysql, backend and the mock AI provider have
+#   no route out at all, so no real AI provider can be reached even if a flag
+#   were mis-set. Its subnet comes from the generated env file, distinct from
+#   the real default.
+# - An "edge" network carries the published port and two client containers
+#   with fixed, distinct addresses, to prove per-client rate limits through
+#   nginx. client-direct sits on the app network to try the backend directly.
+# - Revocation cleanup runs every few seconds instead of hourly.
+services:
+  mysql:
+    container_name: !reset null
+    ports: !reset []
+
+  backend:
+    container_name: !reset null
+    image: rjm-e2e-backend:${E2E_BACKEND_TAG:-new}
+    environment:
+      JWT_REVOCATION_CLEANUP_INITIAL_DELAY: PT5S
+      JWT_REVOCATION_CLEANUP_INTERVAL: PT5S
+
+  frontend:
+    container_name: !reset null
+    image: rjm-e2e-frontend:${E2E_FRONTEND_TAG:-new}
+    ports: !override
+      - "127.0.0.1:${E2E_HTTP_PORT:-18081}:80"
+    networks:
+      edge: {}
+
+  mock-ai:
+    image: python:3.12-slim
+    command: ["python", "-u", "-I", "/srv/mock_ai.py"]
+    volumes:
+      - ./e2e/mock_ai.py:/srv/mock_ai.py:ro
+    networks:
+      - app
+
+  client-a:
+    image: python:3.12-slim
+    command: ["sleep", "infinity"]
+    init: true
+    volumes:
+      - ./e2e/lib:/e2e/lib:ro
+    networks:
+      edge:
+        ipv4_address: ${E2E_CLIENT_A_IP}
+
+  client-b:
+    image: python:3.12-slim
+    command: ["sleep", "infinity"]
+    init: true
+    volumes:
+      - ./e2e/lib:/e2e/lib:ro
+    networks:
+      edge:
+        ipv4_address: ${E2E_CLIENT_B_IP}
+
+  client-direct:
+    image: python:3.12-slim
+    command: ["sleep", "infinity"]
+    init: true
+    volumes:
+      - ./e2e/lib:/e2e/lib:ro
+    networks:
+      app:
+        ipv4_address: ${E2E_CLIENT_DIRECT_IP}
+
+networks:
+  app:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: ${E2E_EDGE_SUBNET}
+          ip_range: ${E2E_EDGE_IP_RANGE}

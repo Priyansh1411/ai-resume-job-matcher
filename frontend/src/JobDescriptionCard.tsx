@@ -1,26 +1,33 @@
 import type { ChangeEvent } from 'react'
-
-const MAX_JOB_DESCRIPTION_CHARACTERS = 5000
-export const MIN_JOB_DESCRIPTION_CHARACTERS = 100
+import {
+  MAX_JOB_DESCRIPTION_CHARACTERS,
+  MIN_JOB_DESCRIPTION_CHARACTERS,
+  isJobDescriptionTooShort,
+} from './jobDescriptionRules'
 
 type JobDescriptionCardProps = {
   value: string
   onChange: (value: string) => void
   isAnalyzeEnabled: boolean
-  isUploading: boolean
+  /** Which step of a running Analyze Match is in progress, if any. */
+  busyStep: 'uploading' | 'profiling' | 'matching' | null
   onAnalyzeClick: () => void
 }
+
+const BUSY_LABELS = {
+  uploading: 'Uploading Resume...',
+  profiling: 'Reading Resume...',
+  matching: 'Calculating Match...',
+} as const
 
 function JobDescriptionCard({
   value,
   onChange,
   isAnalyzeEnabled,
-  isUploading,
+  busyStep,
   onAnalyzeClick,
 }: JobDescriptionCardProps) {
-  const nonWhitespaceLength = value.trim().length
-  const showTooShortMessage =
-    value.length > 0 && nonWhitespaceLength < MIN_JOB_DESCRIPTION_CHARACTERS
+  const showTooShortMessage = isJobDescriptionTooShort(value)
 
   function handleChange(event: ChangeEvent<HTMLTextAreaElement>) {
     onChange(event.target.value)
@@ -55,17 +62,18 @@ function JobDescriptionCard({
 
       {showTooShortMessage && (
         <p id="job-description-error" className="form-error" role="alert">
-          Please enter at least 100 characters.
+          Please enter at least {MIN_JOB_DESCRIPTION_CHARACTERS} characters.
         </p>
       )}
 
       <button
         type="button"
         className="btn btn--primary btn--full"
-        disabled={!isAnalyzeEnabled || isUploading}
+        disabled={!isAnalyzeEnabled || busyStep !== null}
+        aria-busy={busyStep !== null}
         onClick={onAnalyzeClick}
       >
-        {isUploading ? 'Uploading Resume...' : 'Analyze Match'}
+        {busyStep !== null ? BUSY_LABELS[busyStep] : 'Analyze Match'}
       </button>
     </div>
   )

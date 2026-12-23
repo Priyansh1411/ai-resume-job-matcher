@@ -38,17 +38,15 @@ public class ResumeJobMatchService {
 	public MatchResult matchResumeToJobDescription(String resumeId, String jobDescriptionText) {
 		Instant start = Instant.now();
 		try {
-			Resume resume = resumeRepository.findById(resumeId)
-					.orElseThrow(() -> new ResumeNotFoundException("No resume found with id: " + resumeId));
-
 			// Ownership before processing-status: a caller who doesn't own this resume
-			// shouldn't be able to learn anything about its state, including whether
-			// it's still processing.
+			// shouldn't be able to learn anything about it - its state, or even that
+			// it exists, so someone else's resume is reported exactly like a missing
+			// one (404, same message). Unreachable without an authenticated user
+			// (SecurityConfiguration), hence the plain 403 for that case.
 			String currentUserId = currentUserProvider.getCurrentUserId()
 					.orElseThrow(() -> new ResumeAccessDeniedException("Not authorized to access this resume"));
-			if (!currentUserId.equals(resume.getOwnerId())) {
-				throw new ResumeAccessDeniedException("Not authorized to access this resume");
-			}
+			Resume resume = resumeRepository.findByIdAndOwnerId(resumeId, currentUserId)
+					.orElseThrow(() -> new ResumeNotFoundException("No resume found with id: " + resumeId));
 
 			if (resume.getProcessingStatus() != ProcessingStatus.COMPLETED) {
 				throw new ResumeNotReadyException("Resume has not finished processing yet");

@@ -101,7 +101,7 @@ public class AuthService {
 	}
 
 	public void logout(JwtClaims claims) {
-		tokenRevocationService.revoke(claims.tokenId(), claims.expiresAt());
+		tokenRevocationService.revoke(claims);
 	}
 
 }

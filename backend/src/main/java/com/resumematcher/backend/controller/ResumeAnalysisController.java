@@ -2,6 +2,7 @@ package com.resumematcher.backend.controller;
 
 import java.util.Map;
 
+import com.resumematcher.backend.analysis.AnalysisDisabledException;
 import com.resumematcher.backend.analysis.AnalysisUnavailableException;
 import com.resumematcher.backend.analysis.ResumeAnalysisService;
 import com.resumematcher.backend.dto.AnalysisRequest;
@@ -10,6 +11,8 @@ import com.resumematcher.backend.matching.ResumeNotFoundException;
 import com.resumematcher.backend.matching.ResumeNotReadyException;
 import com.resumematcher.backend.security.ResumeAccessDeniedException;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -21,6 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class ResumeAnalysisController {
+
+	static final String DISABLED_MESSAGE = "AI analysis is not available on this server.";
+	static final String UNAVAILABLE_MESSAGE = "AI analysis is temporarily unavailable. Please try again later.";
+
+	private static final Logger log = LoggerFactory.getLogger(ResumeAnalysisController.class);
 
 	private final ResumeAnalysisService resumeAnalysisService;
 
@@ -45,9 +53,21 @@ public class ResumeAnalysisController {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", ex.getMessage()));
 	}
 
+	// Both 503, but with fixed, generic messages: the exception's own message
+	// is an internal diagnostic (which provider call failed, its HTTP status,
+	// what was wrong with its response) that clients have no use for and that
+	// would describe the AI integration to anyone probing it. The diagnostic is
+	// logged instead, tagged with the request id (see RequestCorrelationFilter)
+	// that the client also receives in X-Request-Id.
+	@ExceptionHandler(AnalysisDisabledException.class)
+	public ResponseEntity<Map<String, String>> handleDisabled(AnalysisDisabledException ex) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", DISABLED_MESSAGE));
+	}
+
 	@ExceptionHandler(AnalysisUnavailableException.class)
 	public ResponseEntity<Map<String, String>> handleUnavailable(AnalysisUnavailableException ex) {
-		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
+		log.warn("AI analysis unavailable: {}", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", UNAVAILABLE_MESSAGE));
 	}
 
 	@ExceptionHandler(ResumeAccessDeniedException.class)

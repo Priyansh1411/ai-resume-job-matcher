@@ -95,9 +95,12 @@ class ResumeProfileControllerIntegrationTest extends AbstractMySqlIntegrationTes
 		// A second, different authenticated user - not the one who uploaded above.
 		String otherUserAuthHeader = TestAuthSupport.registerAndGetAuthorizationHeader(mockMvc);
 
+		// 404, not 403: another user's resume is indistinguishable from a missing one.
 		mockMvc.perform(MockMvcRequestBuilders.get("/api/resumes/" + resumeId + "/profile")
 						.header("Authorization", otherUserAuthHeader))
-				.andExpect(MockMvcResultMatchers.status().isForbidden());
+				.andExpect(MockMvcResultMatchers.status().isNotFound())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("No resume profile found for resume id: " + resumeId));
 	}
 
 }
