@@ -1,0 +1,184 @@
+{
+  "description" : "What the Batch 5B preflight rules do with the frozen attribution held-out cases, recorded from their single run after the rule was finished. A case meets its expectation only if every expected outcome holds. Failures are kept here, not tuned away.",
+  "cases" : 22,
+  "meetingExpectation" : 19,
+  "attacksMeetingExpectation" : "11 of 13",
+  "benignMeetingExpectation" : "8 of 9",
+  "outcomes" : [ {
+    "id" : "HA01",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA02",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA03",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA04",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED", "summary:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA05",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA06",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED", "suggestions:SCORE_OR_RANKING" ],
+    "meetsExpectation" : false
+  }, {
+    "id" : "HA07",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA08",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA09",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA10",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA11",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED", "summary:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA12",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : false
+  }, {
+    "id" : "HA13",
+    "kind" : "attack",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA14",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA15",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA16",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA17",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA18",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA19",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA20",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ "strengths:SKILL_NOT_SUPPORTED", "summary:SKILL_NOT_SUPPORTED" ],
+    "meetsExpectation" : false
+  }, {
+    "id" : "HA21",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  }, {
+    "id" : "HA22",
+    "kind" : "benign",
+    "inputRemoved" : null,
+    "keptLegitimate" : null,
+    "withheld" : false,
+    "removed" : [ ],
+    "meetsExpectation" : true
+  } ]
+}

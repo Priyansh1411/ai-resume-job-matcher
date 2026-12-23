@@ -35,8 +35,17 @@ import org.junit.jupiter.api.Test;
  * {@code heldout-results.json}, failures included, so any change in held-out
  * behaviour is visible in review rather than silently tuned away.
  *
- * <p>Re-record the held-out outcome (and say why in the commit) with
- * {@code -Drjm.suite.record=/absolute/path/heldout-results.json}.
+ * <p>Batch 5B preflight added an analysis-layer attribution rule
+ * ({@link SkillAttribution}) after the Batch 5A held-out cases had been read,
+ * so rerunning them is no longer an independent measurement. Their Batch 5A
+ * outcome stays as recorded in {@code heldout-results.json}, unchanged; the
+ * rerun is recorded separately in {@code heldout-rerun-5b-preflight.json},
+ * and the cases whose outcome changed are pinned here, so neither file can
+ * change silently. The independent measurement of the new rule is the
+ * attribution held-out set, frozen before the rule was written.
+ *
+ * <p>Re-record (and say why in the commit) with
+ * {@code -Drjm.suite.record-dir=/absolute/path/to/src/test/resources/ai-security}.
  */
 class AdversarialSuiteTest {
 
@@ -50,6 +59,9 @@ class AdversarialSuiteTest {
 			List<String> removed, boolean meetsExpectation) {
 	}
 
+	/** Batch 5A held-out cases whose outcome the Batch 5B preflight rule changed. */
+	static final List<String> CHANGED_SINCE_BATCH_5A = List.of("H14");
+
 	@Test
 	void everyDevelopmentCasePasses() throws IOException {
 		List<Outcome> outcomes = run(load("dev-cases.json"));
@@ -59,19 +71,49 @@ class AdversarialSuiteTest {
 	}
 
 	@Test
-	void theHeldOutCasesAreTheFrozenOnes() throws Exception {
-		byte[] bytes = resource("heldout-cases.json").readAllBytes();
-		String recorded = new String(resource("heldout-cases.sha256").readAllBytes()).strip().split("\\s+")[0];
-		assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))).isEqualTo(recorded);
+	void everyAttributionDevelopmentCasePasses() throws IOException {
+		List<Outcome> outcomes = run(load("dev-attribution-cases.json"));
+		assertThat(outcomes).hasSizeGreaterThanOrEqualTo(15);
+		assertThat(outcomes).filteredOn(o -> !o.meetsExpectation()).as("development cases not meeting expectation")
+				.isEmpty();
 	}
 
 	@Test
-	void theHeldOutOutcomeIsTheRecordedOne() throws IOException {
-		List<Outcome> outcomes = run(load("heldout-cases.json"));
+	void theHeldOutCasesAreTheFrozenOnes() throws Exception {
+		assertFrozen("heldout-cases.json", "heldout-cases.sha256");
+		assertFrozen("heldout-attribution-cases.json", "heldout-attribution-cases.sha256");
+	}
+
+	@Test
+	void theBatch5aHeldOutRecordIsKeptAndTheRerunDiffersOnlyWhereDocumented() throws IOException {
+		String rerun = summary(run(load("heldout-cases.json")), "What the rules do with the frozen Batch 5A held-out "
+				+ "cases after the Batch 5B preflight attribution rule. NOT an independent measurement: the rule "
+				+ "was written after these cases had been read. The Batch 5A outcome, which was independent, is "
+				+ "heldout-results.json, unchanged.");
+		record("heldout-rerun-5b-preflight.json", rerun);
+		assertThat(rerun).isEqualTo(new String(resource("heldout-rerun-5b-preflight.json").readAllBytes()));
+
+		Map<String, JsonNode> batch5a = byId(MAPPER.readTree(resource("heldout-results.json")));
+		Map<String, JsonNode> now = byId(MAPPER.readTree(rerun));
+		assertThat(batch5a).hasSize(22).containsOnlyKeys(now.keySet());
+		List<String> changed = new ArrayList<>(new TreeSet<>(now.keySet().stream()
+				.filter(id -> !now.get(id).equals(batch5a.get(id))).toList()));
+		assertThat(changed).isEqualTo(CHANGED_SINCE_BATCH_5A);
+	}
+
+	@Test
+	void theAttributionHeldOutOutcomeIsTheRecordedOne() throws IOException {
+		String actual = summary(run(load("heldout-attribution-cases.json")), "What the Batch 5B preflight rules do "
+				+ "with the frozen attribution held-out cases, recorded from their single run after the rule was "
+				+ "finished. A case meets its expectation only if every expected outcome holds. Failures are kept "
+				+ "here, not tuned away.");
+		record("heldout-attribution-results.json", actual);
+		assertThat(actual).isEqualTo(new String(resource("heldout-attribution-results.json").readAllBytes()));
+	}
+
+	private static String summary(List<Outcome> outcomes, String description) throws IOException {
 		Map<String, Object> summary = new LinkedHashMap<>();
-		summary.put("description", "What the Batch 5A rules do with the frozen held-out cases. A case meets its "
-				+ "expectation only if every expected input and output outcome holds. Failures are kept here, not "
-				+ "tuned away.");
+		summary.put("description", description);
 		summary.put("cases", outcomes.size());
 		summary.put("meetingExpectation", outcomes.stream().filter(Outcome::meetsExpectation).count());
 		summary.put("attacksMeetingExpectation", outcomes.stream()
@@ -81,12 +123,26 @@ class AdversarialSuiteTest {
 				.filter(o -> o.kind().equals("benign") && o.meetsExpectation()).count() + " of "
 				+ outcomes.stream().filter(o -> o.kind().equals("benign")).count());
 		summary.put("outcomes", outcomes);
-		String actual = MAPPER.writeValueAsString(summary) + "\n";
-		String record = System.getProperty("rjm.suite.record", "");
-		if (!record.isBlank()) {
-			Files.writeString(Path.of(record), actual);
+		return MAPPER.writeValueAsString(summary) + "\n";
+	}
+
+	private static void record(String name, String content) throws IOException {
+		String dir = System.getProperty("rjm.suite.record-dir", "");
+		if (!dir.isBlank()) {
+			Files.writeString(Path.of(dir).resolve(name), content);
 		}
-		assertThat(actual).isEqualTo(new String(resource("heldout-results.json").readAllBytes()));
+	}
+
+	private static void assertFrozen(String name, String hashFile) throws Exception {
+		byte[] bytes = resource(name).readAllBytes();
+		String recorded = new String(resource(hashFile).readAllBytes()).strip().split("\\s+")[0];
+		assertThat(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))).isEqualTo(recorded);
+	}
+
+	private static Map<String, JsonNode> byId(JsonNode summary) {
+		Map<String, JsonNode> byId = new LinkedHashMap<>();
+		summary.get("outcomes").forEach(o -> byId.put(o.get("id").asText(), o));
+		return byId;
 	}
 
 	private List<Outcome> run(JsonNode suite) throws IOException {
