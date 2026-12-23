@@ -71,6 +71,10 @@ outside of containers. They call paid external providers, so this compose
 setup never turns them on by itself - set them in your own `.env` only if you
 intend to supply real provider credentials.
 
+`MATCHING_KEYWORD_VERSION` selects the keyword rules: `v2` (evidence-based,
+the default) or `v1` (the original). Neither calls an external provider. See
+[matching-benchmark.md](matching-benchmark.md) for how they differ.
+
 ## Ports
 
 - `frontend` (nginx): published on host port `8081` (mapped to its internal
