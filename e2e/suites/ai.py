@@ -194,4 +194,29 @@ logs = compose("logs", "--no-color", "backend").stdout
 logged = [c for c in CANARIES + ["ignore all previous instructions"] if c in logs]
 check("AI23", A, "Privacy canaries and document text never appear in the backend log", not logged, f"found={logged}")
 
+# --- Batch 5A: a malformed key is refused before anything is sent or logged ---------------
+# A space inside the key: the JDK would send it, but it is not a single token.
+# (A newline cannot be passed through a compose env file; the backend tests
+# cover CR, LF, NUL and other characters the JDK itself rejects.)
+BAD_KEY = "e2e-malformed key-DUMMY5A"
+recreate_backend(relaxed | {"MATCHING_SEMANTIC_ENABLED": "true", "ANALYSIS_ENABLED": "true",
+                            "CHAT_API_KEY": BAD_KEY, "EMBEDDING_API_KEY": BAD_KEY})
+mock("/__reset", "POST")
+r = M()
+r2 = An()
+st = mock("/__stats")
+logs = compose("logs", "--no-color", "backend").stdout
+check("AI24", A, "Malformed API key: match falls back to keyword, analysis is a generic 503, nothing reaches the "
+      "provider, and the key is never logged",
+      r.status == 200 and r.json.get("matchingMode") == "KEYWORD_FALLBACK"
+      and r.json["matchScorePercentage"] == keyword["matchScorePercentage"]
+      and r2.status == 503 and r2.err() == GENERIC and st["embeddings"] == 0 and st["chat"] == 0
+      and "DUMMY5A" not in logs and b"DUMMY5A" not in (r.raw or b"") + (r2.raw or b"")
+      and "chat.api.key is malformed" in logs and "embedding.api.key is malformed" in logs,
+      f"match={r.status}/{(r.json or {}).get('matchingMode')}; analysis={r2.short()}; "
+      f"provider calls={st['embeddings']}+{st['chat']}; key in log={'DUMMY5A' in logs}")
+recreate_backend(relaxed | {"MATCHING_SEMANTIC_ENABLED": "true", "ANALYSIS_ENABLED": "true",
+                            "CHAT_API_KEY": "e2e-mock-key-not-a-real-key",
+                            "EMBEDDING_API_KEY": "e2e-mock-key-not-a-real-key"})
+
 # Leave the stack with AI on (mock) and relaxed limits for the browser checks.

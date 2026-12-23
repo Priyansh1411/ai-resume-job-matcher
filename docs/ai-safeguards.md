@@ -144,15 +144,73 @@ limit is refused unsent.
 
 Every attempt counts against the budget.
 
+## Credentials
+
+**The key and base URL are checked before anything is built from them**
+(`ProviderCredentials`, since Batch 5A).
+
+- **Key format.** A key is one token of printable, non-space ASCII.
+  Surrounding whitespace is stripped first, so a trailing newline from a
+  secret file or environment variable does no harm.
+- **Missing or malformed key.** A missing key, or one with any other
+  character inside (CR, LF, NUL, a space, a tab, a non-ASCII letter), is
+  never sent:
+  - every request is refused with a fixed message that names the problem,
+    not the value;
+  - no budget is reserved;
+  - a malformed key is reported once at startup by its property name only.
+- **Base URL.** It must be an absolute `http(s)` URL with a host and no
+  user-info part. Anything else is refused in the same way.
+- **Request building.** The provider request is built before any budget is
+  reserved. If building fails, the JDK's exception is dropped, not attached
+  as a cause.
+- **Parser errors.** They are not attached as causes either, because a JSON
+  parser's message can quote the provider's body.
+
+**Why (Batch 4B finding, confirmed in Batch 5A).** On JDK 21,
+`HttpRequest.Builder.header` rejects a value containing CR, LF, NUL or
+U+2028, and its exception message is `invalid header value: "Bearer <key>"`
+with the whole key in it.
+
+- **Where it went.** Before this fix, nothing caught that
+  `IllegalArgumentException`. It reached `GlobalExceptionHandler`, which logs
+  unexpected exceptions with their message, so a malformed key was written to
+  the log in full.
+- **What the user saw.** The client received a generic 500, which did not
+  contain the key. Semantic matching did not fall back to keywords.
+- **How it was confirmed.** Only with dummy keys. The test
+  `ProviderCredentialHandlingTest` and
+  `ProviderCredentialLeakIntegrationTest` failed before the fix (22 failures
+  and 1 error of 27 cases) and pass after it.
+
+What the tests cover, all with dummy keys:
+
+| Scenario | Result |
+|---|---|
+| Key with CR, LF, NUL, U+2028, an inner space or tab, a non-ASCII letter, DEL | Refused unsent; fixed message; no reservation; key not in any message, cause, log line or HTTP response |
+| Missing or blank key | Refused unsent ("not configured") |
+| Surrounding whitespace | Stripped; the token is sent as `Bearer <token>` |
+| 401 whose body echoes the key | Message is the status only; body never logged |
+| Unexpected body (HTML, broken JSON) that contains the key | Fixed message, no cause carrying the body |
+| Timeout, connection refused | Fixed messages |
+| Malformed base URL | Refused with a fixed message; the URL is not quoted |
+| Over HTTP (real clients, Spring app) | Analysis gives the generic 503. Semantic matching falls back to keywords. The key is not in the log or in `/actuator/prometheus` |
+| Isolated Docker stack (E2E AI24) | Same, through nginx, with a key that contains a space |
+
 ## Logging
 
 - Provider failures are logged as a fixed diagnostic plus at most a status
   code or finish reason, under the request id.
 - Never logged: request bodies, prompts, resume or job description text,
   provider responses, API keys, `Authorization` headers.
-- Tests cover this: `ResumeAnalysisControllerIntegrationTest` (canary values
-  absent from the log) and `ProviderClientSafeguardsTest` (no key or provider
-  text in failure messages), plus E2E AI15, AI20 and AI23.
+- Tests cover this:
+  - `ResumeAnalysisControllerIntegrationTest`: canary values are absent
+    from the log;
+  - `ProviderClientSafeguardsTest`: no key or provider text in failure
+    messages;
+  - `ProviderCredentialHandlingTest` and
+    `ProviderCredentialLeakIntegrationTest`: malformed and rejected keys;
+  - E2E AI15, AI20, AI23 and AI24.
 
 ## Live-evaluation budget guard
 
