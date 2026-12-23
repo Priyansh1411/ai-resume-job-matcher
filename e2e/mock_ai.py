@@ -1,0 +1,118 @@
+"""Local OpenAI-compatible mock provider for the E2E suites.
+
+Not a model: embeddings are token hashes and chat answers are canned, so
+nothing measured against it says anything about real AI quality.
+
+Runs only on the isolated internal Docker network. Never forwards anything
+anywhere. Behaviour is switched via POST /__mode/<mode>; /__stats reports
+request counts (and whether an Authorization header was present, never its
+value).
+"""
+import hashlib
+import json
+import math
+import re
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape", "emptycontent"}
+state = {"mode": "ok"}
+stats = {"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}}
+lock = threading.Lock()
+
+
+def vector(text: str, dims: int = 64):
+    v = [0.0] * dims
+    for tok in re.findall(r"[a-z0-9+#.]+", text.lower()):
+        h = int(hashlib.sha256(tok.encode()).hexdigest(), 16)
+        v[h % dims] += 1.0
+    n = math.sqrt(sum(x * x for x in v)) or 1.0
+    return [x / n for x in v]
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/__stats":
+            with lock:
+                return self._send(200, {"mode": state["mode"], **stats})
+        if self.path == "/__health":
+            return self._send(200, {"ok": True})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        if self.path.startswith("/__mode/"):
+            mode = self.path.rsplit("/", 1)[1]
+            if mode not in MODES:
+                return self._send(400, {"error": "unknown mode"})
+            with lock:
+                state["mode"] = mode
+            return self._send(200, {"mode": mode})
+        if self.path == "/__reset":
+            with lock:
+                state["mode"] = "ok"
+                stats.update({"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}})
+            return self._send(200, {"reset": True})
+
+        kind = "embeddings" if self.path == "/v1/embeddings" else "chat" if self.path == "/v1/chat/completions" else None
+        if kind is None:
+            return self._send(404, {"error": "not found"})
+        with lock:
+            mode = state["mode"]
+            stats[kind] += 1
+            stats["by_mode"][f"{kind}:{mode}"] = stats["by_mode"].get(f"{kind}:{mode}", 0) + 1
+            if self.headers.get("Authorization", "").startswith("Bearer "):
+                stats["auth_header_seen"] += 1
+
+        if mode == "timeout":
+            time.sleep(40)
+            return self._send(200, {"late": True})
+        if mode == "slow":
+            # Well inside the backend's timeouts; long enough to watch loading states.
+            time.sleep(4)
+        if mode == "http500":
+            return self._send(500, {"error": {"message": "simulated upstream failure"}})
+        if mode == "http429":
+            return self._send(429, {"error": {"message": "simulated rate limit"}})
+        if mode == "malformed":
+            return self._send(200, b"<html>not json", "text/html")
+
+        req = json.loads(raw or b"{}")
+        if kind == "embeddings":
+            inputs = req.get("input")
+            inputs = inputs if isinstance(inputs, list) else [inputs]
+            if mode == "badshape":
+                return self._send(200, {"data": [{"index": 0, "embedding": []}]})
+            if mode == "emptycontent":
+                return self._send(200, {"data": []})
+            return self._send(200, {"data": [{"index": i, "embedding": vector(t or "")} for i, t in enumerate(inputs)]})
+
+        # chat completions
+        if mode == "badshape":
+            content = json.dumps({"strengths": ["Synthetic strength"], "suggestions": ["Synthetic suggestion"]})
+        elif mode == "emptycontent":
+            content = ""
+        else:
+            content = json.dumps({
+                "strengths": ["Mock: relevant backend experience"],
+                "gaps": ["Mock: no Kubernetes experience listed"],
+                "suggestions": ["Mock: quantify project impact"],
+            })
+        return self._send(200, {"choices": [{"message": {"role": "assistant", "content": content}}]})
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
