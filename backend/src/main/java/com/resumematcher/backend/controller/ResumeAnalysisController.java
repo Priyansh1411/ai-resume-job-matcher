@@ -4,6 +4,7 @@ import java.util.Map;
 
 import com.resumematcher.backend.analysis.AnalysisDisabledException;
 import com.resumematcher.backend.analysis.AnalysisUnavailableException;
+import com.resumematcher.backend.analysis.ExternalAiConsentRequiredException;
 import com.resumematcher.backend.analysis.ResumeAnalysisService;
 import com.resumematcher.backend.dto.AnalysisRequest;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse;
@@ -26,6 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class ResumeAnalysisController {
 
 	static final String DISABLED_MESSAGE = "AI analysis is not available on this server.";
+	static final String CONSENT_REQUIRED_MESSAGE =
+			"AI analysis sends your resume text to an external AI provider. Confirm that you agree first.";
 	static final String UNAVAILABLE_MESSAGE = "AI analysis is temporarily unavailable. Please try again later.";
 
 	private static final Logger log = LoggerFactory.getLogger(ResumeAnalysisController.class);
@@ -39,7 +42,8 @@ public class ResumeAnalysisController {
 	@PostMapping("/api/resumes/{resumeId}/analysis")
 	public ResponseEntity<ResumeAnalysisResponse> analyzeResume(@PathVariable String resumeId,
 			@Valid @RequestBody AnalysisRequest request) {
-		ResumeAnalysisResponse response = resumeAnalysisService.analyze(resumeId, request.jobDescription());
+		ResumeAnalysisResponse response = resumeAnalysisService.analyze(resumeId, request.jobDescription(),
+				request.consentGiven());
 		return ResponseEntity.ok(response);
 	}
 
@@ -62,6 +66,11 @@ public class ResumeAnalysisController {
 	@ExceptionHandler(AnalysisDisabledException.class)
 	public ResponseEntity<Map<String, String>> handleDisabled(AnalysisDisabledException ex) {
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", DISABLED_MESSAGE));
+	}
+
+	@ExceptionHandler(ExternalAiConsentRequiredException.class)
+	public ResponseEntity<Map<String, String>> handleConsentRequired(ExternalAiConsentRequiredException ex) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", CONSENT_REQUIRED_MESSAGE));
 	}
 
 	@ExceptionHandler(AnalysisUnavailableException.class)

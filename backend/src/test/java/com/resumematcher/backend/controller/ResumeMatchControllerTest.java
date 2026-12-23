@@ -34,7 +34,7 @@ class ResumeMatchControllerTest {
 
 	@Test
 	void returnsMatchResultWhenSuccessful() throws Exception {
-		when(resumeJobMatchService.matchResumeToJobDescription("resume-1", VALID_JOB_DESCRIPTION))
+		when(resumeJobMatchService.matchResumeToJobDescription("resume-1", VALID_JOB_DESCRIPTION, false))
 				.thenReturn(new MatchResult(75, Set.of("java", "docker"), Set.of("aws"),
 						Set.of("java"), Set.of("aws"), Set.of("docker"), Set.of()));
 
@@ -67,7 +67,7 @@ class ResumeMatchControllerTest {
 
 	@Test
 	void returnsNotFoundWhenResumeMissing() throws Exception {
-		when(resumeJobMatchService.matchResumeToJobDescription("missing-id", VALID_JOB_DESCRIPTION))
+		when(resumeJobMatchService.matchResumeToJobDescription("missing-id", VALID_JOB_DESCRIPTION, false))
 				.thenThrow(new ResumeNotFoundException("No resume found with id: missing-id"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/missing-id/match")
@@ -78,7 +78,7 @@ class ResumeMatchControllerTest {
 
 	@Test
 	void returnsBadRequestWhenResumeNotReady() throws Exception {
-		when(resumeJobMatchService.matchResumeToJobDescription("resume-2", VALID_JOB_DESCRIPTION))
+		when(resumeJobMatchService.matchResumeToJobDescription("resume-2", VALID_JOB_DESCRIPTION, false))
 				.thenThrow(new ResumeNotReadyException("Resume has not finished processing yet"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-2/match")
@@ -102,7 +102,7 @@ class ResumeMatchControllerTest {
 	@Test
 	void acceptsAJobDescriptionOfExactlyTheFrontendsLimit() throws Exception {
 		// Reaching the service (here: a stubbed 404) proves validation let it through.
-		when(resumeJobMatchService.matchResumeToJobDescription("resume-1", "a".repeat(5000)))
+		when(resumeJobMatchService.matchResumeToJobDescription("resume-1", "a".repeat(5000), false))
 				.thenThrow(new ResumeNotFoundException("Resume not found"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/match")

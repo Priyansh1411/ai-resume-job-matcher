@@ -13,6 +13,11 @@ public interface EmbeddingClient {
 	 */
 	float[] embed(String text);
 
+	/** Largest input, as a token upper bound, this client accepts; callers bound their text to it. */
+	default long maxInputTokens() {
+		return Long.MAX_VALUE;
+	}
+
 	/**
 	 * Returns a vector embedding for each text, in the same order, ideally as a single
 	 * provider call. Implementations that can't batch may rely on this default, which

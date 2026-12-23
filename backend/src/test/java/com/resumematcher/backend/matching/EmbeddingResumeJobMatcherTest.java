@@ -23,6 +23,11 @@ class EmbeddingResumeJobMatcherTest {
 	private final KeywordResumeJobMatcher keywordResumeJobMatcher = new KeywordResumeJobMatcher(
 			new JobDescriptionRequirementParser(new SkillKeywordMatcher(new SkillDictionary())));
 
+	@org.junit.jupiter.api.BeforeEach
+	void stubInputLimit() {
+		org.mockito.Mockito.lenient().when(embeddingClient.maxInputTokens()).thenReturn(4000L);
+	}
+
 	@Test
 	void scoresUsingCosineSimilarityOfResumeAndJobDescriptionEmbeddings() {
 		when(embeddingClient.embed(List.of("resume narrative", "job description text")))

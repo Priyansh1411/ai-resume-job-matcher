@@ -5,6 +5,7 @@ export type ResumeAnalysisResult = {
   strengths: string[]
   gaps: string[]
   suggestions: string[]
+  notice?: string | null
 }
 
 export class ResumeAnalysisError extends Error {}
@@ -24,6 +25,7 @@ function isResumeAnalysisResult(value: unknown): value is ResumeAnalysisResult {
 export async function fetchResumeAnalysis(
   resumeId: string,
   jobDescription: string,
+  externalAiConsent: boolean,
 ): Promise<ResumeAnalysisResult> {
   let response: Response
   let data: unknown
@@ -31,7 +33,7 @@ export async function fetchResumeAnalysis(
     ;({ response, data } = await protectedFetch(`/api/resumes/${encodeURIComponent(resumeId)}/analysis`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jobDescription }),
+      body: JSON.stringify({ jobDescription, externalAiConsent }),
     }))
   } catch (err) {
     if (err instanceof UnauthorizedError) {

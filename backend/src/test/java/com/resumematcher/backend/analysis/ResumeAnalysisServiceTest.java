@@ -41,6 +41,11 @@ class ResumeAnalysisServiceTest {
 	@Mock
 	private OpenAiChatClient chatClient;
 
+	@org.junit.jupiter.api.BeforeEach
+	void stubInputLimit() {
+		org.mockito.Mockito.lenient().when(chatClient.maxInputTokens()).thenReturn(8000L);
+	}
+
 	@Mock
 	private CurrentUserProvider currentUserProvider;
 
@@ -53,7 +58,7 @@ class ResumeAnalysisServiceTest {
 				false, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
 	}
 
@@ -66,7 +71,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("missing-id", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("missing-id", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotFoundException.class);
 	}
 
@@ -82,7 +87,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotReadyException.class);
 	}
 
@@ -99,7 +104,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotFoundException.class)
 				.hasMessage("No resume found with id: resume-1");
 	}
@@ -122,7 +127,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		ResumeAnalysisResponse result = service.analyze("resume-1", JOB_DESCRIPTION);
+		ResumeAnalysisResponse result = service.analyze("resume-1", JOB_DESCRIPTION, true);
 
 		assertThat(result.strengths()).containsExactly("Strong Java background");
 		assertThat(result.gaps()).containsExactly("No AWS experience listed");
@@ -144,7 +149,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
 	}
 
@@ -163,7 +168,7 @@ class ResumeAnalysisServiceTest {
 				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
 				currentUserProvider);
 
-		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION))
+		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
 	}
 

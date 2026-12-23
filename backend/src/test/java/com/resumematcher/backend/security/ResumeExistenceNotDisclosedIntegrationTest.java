@@ -74,7 +74,13 @@ class ResumeExistenceNotDisclosedIntegrationTest extends AbstractMySqlIntegratio
 
 	@Test
 	void analysisDoesNotRevealWhetherAResumeExists() throws Exception {
-		assertIndistinguishable(id -> jsonPost("/api/resumes/" + id + "/analysis"));
+		assertIndistinguishable(id -> jsonPost("/api/resumes/" + id + "/analysis", ",\"externalAiConsent\":true"));
+	}
+
+	@Test
+	void theConsentCheckAlsoRevealsNothingAboutTheResume() throws Exception {
+		// Consent is checked before ownership; the refusal must not depend on the resume.
+		assertIndistinguishable(id -> jsonPost("/api/resumes/" + id + "/analysis"), 400);
 	}
 
 	private interface RequestForId {
@@ -82,6 +88,10 @@ class ResumeExistenceNotDisclosedIntegrationTest extends AbstractMySqlIntegratio
 	}
 
 	private void assertIndistinguishable(RequestForId request) throws Exception {
+		assertIndistinguishable(request, 404);
+	}
+
+	private void assertIndistinguishable(RequestForId request, int expectedStatus) throws Exception {
 		String missingId = UUID.randomUUID().toString();
 
 		MockHttpServletResponse othersResume = mockMvc.perform(
@@ -89,8 +99,8 @@ class ResumeExistenceNotDisclosedIntegrationTest extends AbstractMySqlIntegratio
 		MockHttpServletResponse missingResume = mockMvc.perform(
 				request.build(missingId).header("Authorization", otherUserAuthHeader)).andReturn().getResponse();
 
-		assertThat(othersResume.getStatus()).isEqualTo(404);
-		assertThat(missingResume.getStatus()).isEqualTo(404);
+		assertThat(othersResume.getStatus()).isEqualTo(expectedStatus);
+		assertThat(missingResume.getStatus()).isEqualTo(expectedStatus);
 		assertThat(othersResume.getContentType()).isEqualTo(missingResume.getContentType());
 		assertThat(othersResume.getContentAsString().replace(ownersResumeId, "{id}"))
 				.isEqualTo(missingResume.getContentAsString().replace(missingId, "{id}"));
@@ -102,9 +112,13 @@ class ResumeExistenceNotDisclosedIntegrationTest extends AbstractMySqlIntegratio
 	}
 
 	private static MockHttpServletRequestBuilder jsonPost(String path) {
+		return jsonPost(path, "");
+	}
+
+	private static MockHttpServletRequestBuilder jsonPost(String path, String extraFields) {
 		return MockMvcRequestBuilders.post(path)
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"jobDescription\":\"" + JOB_DESCRIPTION + "\"}");
+				.content("{\"jobDescription\":\"" + JOB_DESCRIPTION + "\"" + extraFields + "}");
 	}
 
 }

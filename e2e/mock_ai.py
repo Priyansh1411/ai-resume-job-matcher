@@ -6,7 +6,8 @@ nothing measured against it says anything about real AI quality.
 Runs only on the isolated internal Docker network. Never forwards anything
 anywhere. Behaviour is switched via POST /__mode/<mode>; /__stats reports
 request counts (and whether an Authorization header was present, never its
-value).
+value); /__requests returns the last few request bodies (synthetic test data
+only) so the suites can check what the application actually sent.
 """
 import hashlib
 import json
@@ -20,6 +21,8 @@ MODES = {"ok", "slow", "http500", "http429", "timeout", "malformed", "badshape",
 state = {"mode": "ok"}
 stats = {"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}}
 lock = threading.Lock()
+captured = []  # last request bodies, newest last
+MAX_CAPTURED = 30
 
 
 def vector(text: str, dims: int = 64):
@@ -47,6 +50,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/__stats":
             with lock:
                 return self._send(200, {"mode": state["mode"], **stats})
+        if self.path == "/__requests":
+            with lock:
+                return self._send(200, {"requests": list(captured)})
         if self.path == "/__health":
             return self._send(200, {"ok": True})
         self._send(404, {"error": "not found"})
@@ -65,6 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 state["mode"] = "ok"
                 stats.update({"embeddings": 0, "chat": 0, "auth_header_seen": 0, "by_mode": {}})
+                captured.clear()
             return self._send(200, {"reset": True})
 
         kind = "embeddings" if self.path == "/v1/embeddings" else "chat" if self.path == "/v1/chat/completions" else None
@@ -76,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
             stats["by_mode"][f"{kind}:{mode}"] = stats["by_mode"].get(f"{kind}:{mode}", 0) + 1
             if self.headers.get("Authorization", "").startswith("Bearer "):
                 stats["auth_header_seen"] += 1
+            captured.append({"kind": kind, "body": raw.decode("utf-8", "replace")})
+            del captured[:-MAX_CAPTURED]
 
         if mode == "timeout":
             time.sleep(40)
@@ -98,7 +107,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"data": [{"index": 0, "embedding": []}]})
             if mode == "emptycontent":
                 return self._send(200, {"data": []})
-            return self._send(200, {"data": [{"index": i, "embedding": vector(t or "")} for i, t in enumerate(inputs)]})
+            return self._send(200, {"model": req.get("model", ""), "usage": {"prompt_tokens": 1, "total_tokens": 1},
+                                    "data": [{"index": i, "embedding": vector(t or "")} for i, t in enumerate(inputs)]})
 
         # chat completions
         if mode == "badshape":
@@ -111,7 +121,10 @@ class Handler(BaseHTTPRequestHandler):
                 "gaps": ["Mock: no Kubernetes experience listed"],
                 "suggestions": ["Mock: quantify project impact"],
             })
-        return self._send(200, {"choices": [{"message": {"role": "assistant", "content": content}}]})
+        return self._send(200, {"model": req.get("model", ""),
+                                "choices": [{"finish_reason": "stop",
+                                             "message": {"role": "assistant", "content": content}}],
+                                "usage": {"prompt_tokens": 1, "completion_tokens": 1}})
 
 
 if __name__ == "__main__":

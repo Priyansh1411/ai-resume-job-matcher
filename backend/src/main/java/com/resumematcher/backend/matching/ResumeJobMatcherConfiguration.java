@@ -22,7 +22,9 @@ public class ResumeJobMatcherConfiguration {
 		EmbeddingResumeJobMatcher embeddingResumeJobMatcher =
 				new EmbeddingResumeJobMatcher(embeddingClient, keywordResumeJobMatcher);
 
-		return new FallbackResumeJobMatcher(embeddingResumeJobMatcher, keywordResumeJobMatcher, openAiMetrics);
+		return new ConsentAwareResumeJobMatcher(
+				new FallbackResumeJobMatcher(embeddingResumeJobMatcher, keywordResumeJobMatcher, openAiMetrics),
+				keywordResumeJobMatcher);
 	}
 
 }

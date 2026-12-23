@@ -1,4 +1,5 @@
 import type { ResumeMatchResult } from './resumeMatchApi'
+import { describeMatchingMode } from './aiCapabilities'
 
 type MatchResultPanelProps = {
   status: 'loading' | 'success' | 'error'
@@ -42,6 +43,12 @@ function MatchResultPanel({ status, result, errorMessage }: MatchResultPanelProp
       <div className="status-panel status-panel--success" role="status">
         <p className="status-panel__title">Match Results</p>
         <p className="match-score">{result.matchScorePercentage}% match</p>
+        <p className="match-mode">{describeMatchingMode(result.matchingMode)}</p>
+        {result.notice && (
+          <p className="match-notice" role="note">
+            {result.notice}
+          </p>
+        )}
 
         <div className="match-skill-section">
           <h3 className="match-skill-section__title">Required Skills</h3>

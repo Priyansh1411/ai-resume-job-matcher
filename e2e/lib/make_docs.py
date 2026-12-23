@@ -87,6 +87,14 @@ UNRELATED = [
     "Pastry Chef",
     "Experience: laminated doughs, sourdough fermentation, seasonal menu design, food safety.",
 ]
+# Privacy canaries: every value below is synthetic and unique, so the suites can
+# prove it never reaches the AI provider or the logs.
+CANARY = [
+    "Quinn Canaryfield",
+    "quinn.canary.7f3a@example.test | +1 415 555 0147 | linkedin.com/in/quinn-canary-7f3a",
+    "Date of birth: 04/05/1991",
+    "Backend engineer: built Java and Spring Boot services on AWS with Docker.",
+]
 UNICODE = [
     "Zoë Exämple-Ñúñez 李明 🚀",
     "zoe.example@example.test | +44 555 010 0789",
@@ -100,6 +108,7 @@ files = {
     "resume_partial.docx": docx(PARTIAL),
     "resume_unrelated.pdf": pdf(UNRELATED),
     "resume_unicode.docx": docx(UNICODE),
+    "resume_canary.pdf": pdf(CANARY),
     "no_text.pdf": pdf([], with_text=False),
     "empty.pdf": b"",
     "corrupted.pdf": b"".join(hashlib.sha256(b"corrupt-%d" % i).digest() for i in range(128)),

@@ -43,6 +43,63 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 	@BeforeEach
 	void authenticate() throws Exception {
 		authHeader = TestAuthSupport.registerAndGetAuthorizationHeader(mockMvc);
+		org.mockito.Mockito.lenient().when(embeddingClient.maxInputTokens()).thenReturn(4000L);
+	}
+
+	private String uploadCanaryResume() throws Exception {
+		byte[] content = SyntheticDocuments.createSamplePdf(
+				"Jane Doe\njane.doe@example.com\n+1 415 555 0199\nSkilled in Java, Docker and MySQL.");
+		MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", content);
+		String uploadResponseBody = mockMvc.perform(
+						MockMvcRequestBuilders.multipart("/api/resumes/upload").file(file)
+								.header("Authorization", authHeader))
+				.andExpect(MockMvcResultMatchers.status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		return objectMapper.readTree(uploadResponseBody).get("id").asText();
+	}
+
+	private JsonNode match(String resumeId, String body) throws Exception {
+		String response = mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/match")
+						.header("Authorization", authHeader)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(body))
+				.andExpect(MockMvcResultMatchers.status().isOk())
+				.andReturn().getResponse().getContentAsString();
+		return objectMapper.readTree(response);
+	}
+
+	private static final String JOB = "We are looking for a backend engineer experienced with Java, "
+			+ "Kubernetes and AWS to help build and operate our cloud platform at scale.";
+
+	@Test
+	void sendsNothingToTheProviderUnlessTheUserOptsIn() throws Exception {
+		String resumeId = uploadCanaryResume();
+
+		JsonNode withoutFlag = match(resumeId, "{\"jobDescription\":\"" + JOB + "\"}");
+		JsonNode declined = match(resumeId, "{\"jobDescription\":\"" + JOB + "\",\"useExternalAi\":false}");
+
+		for (JsonNode json : List.of(withoutFlag, declined)) {
+			assertThat(json.get("matchingMode").asText()).isEqualTo("KEYWORD");
+			assertThat(json.get("matchScorePercentage").asInt()).isEqualTo(33);
+		}
+		org.mockito.Mockito.verify(embeddingClient, org.mockito.Mockito.never()).embed(anyList());
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void sendsOnlyMinimisedTextToTheProvider() throws Exception {
+		when(embeddingClient.embed(anyList()))
+				.thenReturn(List.of(new float[] { 1f, 0f }, new float[] { 1f, 0f }));
+		String resumeId = uploadCanaryResume();
+
+		JsonNode json = match(resumeId, "{\"jobDescription\":\"" + JOB + "\",\"useExternalAi\":true}");
+
+		assertThat(json.get("matchingMode").asText()).isEqualTo("SEMANTIC");
+		org.mockito.ArgumentCaptor<List<String>> sent = org.mockito.ArgumentCaptor.forClass(List.class);
+		org.mockito.Mockito.verify(embeddingClient).embed(sent.capture());
+		String resumeSent = sent.getValue().get(0);
+		assertThat(resumeSent).contains("Java", "[email]", "[phone]", "[name]")
+				.doesNotContain("jane.doe@example.com", "555 0199", "Jane Doe");
 	}
 
 	@Test
@@ -68,7 +125,7 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 		String matchResponseBody = mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/match")
 						.header("Authorization", authHeader)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + jobDescription + "\"}"))
+						.content("{\"jobDescription\":\"" + jobDescription + "\",\"useExternalAi\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isOk())
 				.andReturn().getResponse().getContentAsString();
 
@@ -78,6 +135,7 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 		// is 1.0 => 100%. Plain keyword coverage for this input would be 33%, so a
 		// 100% result proves the semantic path (not the keyword fallback) ran.
 		assertThat(matchJson.get("matchScorePercentage").asInt()).isEqualTo(100);
+		assertThat(matchJson.get("matchingMode").asText()).isEqualTo("SEMANTIC");
 
 		// The skill breakdown must still be the keyword-derived one.
 		assertThat(matchJson.get("matchedSkills").toString()).contains("java");
@@ -106,7 +164,7 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 		String matchResponseBody = mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/" + resumeId + "/match")
 						.header("Authorization", authHeader)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + jobDescription + "\"}"))
+						.content("{\"jobDescription\":\"" + jobDescription + "\",\"useExternalAi\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isOk())
 				.andReturn().getResponse().getContentAsString();
 
@@ -115,6 +173,9 @@ class ResumeMatchControllerSemanticIntegrationTest extends AbstractMySqlIntegrat
 		// The embedding provider always fails, so this must equal the exact
 		// keyword-only score for this input (proven elsewhere to be 33%).
 		assertThat(matchJson.get("matchScorePercentage").asInt()).isEqualTo(33);
+		// ...and says so, instead of silently changing what the score means.
+		assertThat(matchJson.get("matchingMode").asText()).isEqualTo("KEYWORD_FALLBACK");
+		assertThat(matchJson.get("notice").asText()).contains("Semantic matching was unavailable");
 	}
 
 }

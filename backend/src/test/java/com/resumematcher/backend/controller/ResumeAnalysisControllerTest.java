@@ -36,7 +36,7 @@ class ResumeAnalysisControllerTest {
 
 	@Test
 	void returnsAnalysisResultWhenSuccessful() throws Exception {
-		when(resumeAnalysisService.analyze("resume-1", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("resume-1", VALID_JOB_DESCRIPTION, true))
 				.thenReturn(new ResumeAnalysisResponse(
 						List.of("Strong Java background"),
 						List.of("No AWS experience listed"),
@@ -44,7 +44,7 @@ class ResumeAnalysisControllerTest {
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isOk())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.strengths")
 						.value(Matchers.contains("Strong Java background")))
@@ -65,45 +65,45 @@ class ResumeAnalysisControllerTest {
 
 	@Test
 	void returnsNotFoundWhenResumeMissing() throws Exception {
-		when(resumeAnalysisService.analyze("missing-id", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("missing-id", VALID_JOB_DESCRIPTION, true))
 				.thenThrow(new ResumeNotFoundException("No resume found with id: missing-id"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/missing-id/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isNotFound());
 	}
 
 	@Test
 	void returnsBadRequestWhenResumeNotReady() throws Exception {
-		when(resumeAnalysisService.analyze("resume-2", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("resume-2", VALID_JOB_DESCRIPTION, true))
 				.thenThrow(new ResumeNotReadyException("Resume has not finished processing yet"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-2/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isBadRequest());
 	}
 
 	@Test
 	void returnsServiceUnavailableWhenAnalysisIsDisabledOrProviderFails() throws Exception {
-		when(resumeAnalysisService.analyze("resume-3", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("resume-3", VALID_JOB_DESCRIPTION, true))
 				.thenThrow(new AnalysisUnavailableException("AI analysis is not enabled"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-3/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable());
 	}
 
 	@Test
 	void aProviderFailureReturnsAGenericMessageInsteadOfTheInternalReason() throws Exception {
-		when(resumeAnalysisService.analyze("resume-4", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("resume-4", VALID_JOB_DESCRIPTION, true))
 				.thenThrow(new AnalysisUnavailableException("Chat completion API returned status 429"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-4/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
 						.value("AI analysis is temporarily unavailable. Please try again later."))
@@ -114,12 +114,12 @@ class ResumeAnalysisControllerTest {
 
 	@Test
 	void disabledAnalysisReturnsItsOwnGenericMessage() throws Exception {
-		when(resumeAnalysisService.analyze("resume-5", VALID_JOB_DESCRIPTION))
+		when(resumeAnalysisService.analyze("resume-5", VALID_JOB_DESCRIPTION, true))
 				.thenThrow(new AnalysisDisabledException());
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-5/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\"}"))
+						.content("{\"jobDescription\":\"" + VALID_JOB_DESCRIPTION + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isServiceUnavailable())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
 						.value("AI analysis is not available on this server."));
@@ -129,7 +129,7 @@ class ResumeAnalysisControllerTest {
 	void rejectsAJobDescriptionOverTheFrontendsLimitWithAStructured400() throws Exception {
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + "a".repeat(5001) + "\"}"))
+						.content("{\"jobDescription\":\"" + "a".repeat(5001) + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isBadRequest())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
 						.value("Job description must be at most 5000 characters"));
@@ -140,12 +140,12 @@ class ResumeAnalysisControllerTest {
 	@Test
 	void acceptsAJobDescriptionOfExactlyTheFrontendsLimit() throws Exception {
 		// Reaching the service (here: a stubbed 404) proves validation let it through.
-		when(resumeAnalysisService.analyze("resume-1", "a".repeat(5000)))
+		when(resumeAnalysisService.analyze("resume-1", "a".repeat(5000), true))
 				.thenThrow(new ResumeNotFoundException("Resume not found"));
 
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + "a".repeat(5000) + "\"}"))
+						.content("{\"jobDescription\":\"" + "a".repeat(5000) + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isNotFound());
 	}
 
@@ -154,7 +154,7 @@ class ResumeAnalysisControllerTest {
 		String padded = "   " + "a".repeat(99) + "\\n\\n\\t   ";
 		mockMvc.perform(MockMvcRequestBuilders.post("/api/resumes/resume-1/analysis")
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"jobDescription\":\"" + padded + "\"}"))
+						.content("{\"jobDescription\":\"" + padded + "\",\"externalAiConsent\":true}"))
 				.andExpect(MockMvcResultMatchers.status().isBadRequest())
 				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
 						.value("Job description must be at least 100 characters"));

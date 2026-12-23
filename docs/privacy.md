@@ -44,19 +44,47 @@ There is no automatic expiry. A resume is kept until its owner deletes it.
 
 ## When an external AI provider is involved
 
-Only when the operator enables it (`MATCHING_SEMANTIC_ENABLED`,
-`ANALYSIS_ENABLED`, both off by default):
+Two switches must both be on before anything leaves the server:
 
-- **Semantic matching:** each match sends the resume's extracted text and the
-  job description to the configured embeddings endpoint.
-- **AI analysis:** each request sends the resume's extracted text, the job
-  description and the keyword match breakdown (matched and missing skills)
-  to the configured chat endpoint.
+1. **The operator** enables the feature (`MATCHING_SEMANTIC_ENABLED`,
+   `ANALYSIS_ENABLED`, both off by default).
+2. **The user** opts in, per session, with "Use external AI" (off by default).
+   The API enforces this too: a match request uses the provider only with
+   `"useExternalAi": true`, and an analysis request without
+   `"externalAiConsent": true` is refused with 400 before anything is sent.
+   Without the opt-in, matching is keyword-only and nothing is sent.
+
+What is sent, after opting in:
+
+- **Semantic matching:** a minimised copy of the resume's extracted text and
+  of the job description, to the configured embeddings endpoint.
+- **AI analysis:** a minimised copy of both documents, the keyword match
+  breakdown (matched and missing skills) and fixed instructions, to the
+  configured chat endpoint.
+
+**Minimisation** is deterministic and conservative, not anonymisation. It
+replaces:
+
+- email addresses, phone numbers and web or profile links;
+- labelled personal attributes (date of birth, age, gender, marital status,
+  nationality, religion, passport or national id numbers);
+- the candidate's name, when the document starts with a line that reads like
+  one.
+
+A name written differently elsewhere, a street address, employers, schools
+and anything else identifying can still be sent. The stored resume is never
+changed.
+
+**Size limits.** Each request is size-limited (see
+[ai-safeguards.md](ai-safeguards.md)). A document over the limit is shortened
+from the end, whole lines first, and the provider is told that the rest was
+not included. The result then carries a notice saying only part was used.
 
 Whatever the provider retains is governed by its own terms and the operator's
 agreement with it, not by this application. Provider errors are logged by
 status and cause only. Prompts, resume text and provider responses are not
-logged (verified by the E2E `ai` and `security` suites).
+logged. This is verified by the E2E `ai` suite, which uses synthetic canary
+values (scenarios AI20 and AI23), and by backend tests.
 
 ## Deleting a resume
 

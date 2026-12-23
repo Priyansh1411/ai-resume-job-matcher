@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ResumeUploadCard from './ResumeUploadCard'
 import JobDescriptionCard from './JobDescriptionCard'
 import { isJobDescriptionValid as isValidJobDescription } from './jobDescriptionRules'
@@ -15,6 +15,8 @@ import type { ResumeMatchResult } from './resumeMatchApi'
 import AiAnalysisPanel from './AiAnalysisPanel'
 import MyResumesPanel from './MyResumesPanel'
 import PrivacyNotice from './PrivacyNotice'
+import ExternalAiConsent from './ExternalAiConsent'
+import { NO_AI_CAPABILITIES, anyExternalAi, fetchAiCapabilities } from './aiCapabilities'
 import { ResumeAnalysisError, fetchResumeAnalysis } from './resumeAnalysisApi'
 import type { ResumeAnalysisResult } from './resumeAnalysisApi'
 import { UnauthorizedError } from './apiClient'
@@ -48,6 +50,21 @@ function App() {
   const [libraryRefreshKey, setLibraryRefreshKey] = useState(0)
   const [analyzeGuard] = useState(createInFlightGuard)
   const [analysisGuard] = useState(createInFlightGuard)
+  const [aiCapabilities, setAiCapabilities] = useState(NO_AI_CAPABILITIES)
+  // Explicit, per-session opt-in to sending text to the external AI provider.
+  const [useExternalAi, setUseExternalAi] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void fetchAiCapabilities().then((capabilities) => {
+      if (active) {
+        setAiCapabilities(capabilities)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const isResumeValid = resumeFile !== null
   const isJobDescriptionValid = isValidJobDescription(jobDescription)
@@ -90,11 +107,13 @@ function App() {
   function handleLogoutClick() {
     // Clear this session's results so they can't reappear for whoever logs in next.
     resetResults()
+    setUseExternalAi(false)
     auth.logout()
   }
 
   function handleUnauthorized() {
     resetResults()
+    setUseExternalAi(false)
     auth.handleUnauthorized()
   }
 
@@ -116,13 +135,19 @@ function App() {
     // A new Analyze Match supersedes any AI analysis still running for the old result.
     analysisGuard.cancel()
     try {
-      await runAnalyzeMatch(token, resumeFile, jobDescription)
+      await runAnalyzeMatch(token, resumeFile, jobDescription,
+        useExternalAi && aiCapabilities.semanticMatchingAvailable)
     } finally {
       analyzeGuard.finish(token)
     }
   }
 
-  async function runAnalyzeMatch(token: number, file: File, jobDescriptionText: string) {
+  async function runAnalyzeMatch(
+    token: number,
+    file: File,
+    jobDescriptionText: string,
+    semanticRequested: boolean,
+  ) {
     const isCurrent = () => analyzeGuard.isCurrent(token)
     setUploadStatus('uploading')
     setUploadErrorMessage(null)
@@ -171,7 +196,7 @@ function App() {
 
       setMatchStatus('loading')
       try {
-        const match = await fetchResumeMatch(result.id, jobDescriptionText)
+        const match = await fetchResumeMatch(result.id, jobDescriptionText, semanticRequested)
         if (!isCurrent()) {
           return
         }
@@ -208,7 +233,7 @@ function App() {
   }
 
   async function handleGenerateAnalysisClick() {
-    if (!uploadResult || analysisStatus === 'loading') {
+    if (!uploadResult || analysisStatus === 'loading' || !useExternalAi) {
       return
     }
     const token = analysisGuard.tryStart()
@@ -221,7 +246,7 @@ function App() {
     setAnalysisErrorMessage(null)
 
     try {
-      const analysis = await fetchResumeAnalysis(uploadResult.id, jobDescription)
+      const analysis = await fetchResumeAnalysis(uploadResult.id, jobDescription, useExternalAi)
       if (!isCurrent()) {
         return
       }
@@ -300,6 +325,15 @@ function App() {
                 busyStep={busyStep}
                 onAnalyzeClick={handleAnalyzeClick}
               />
+
+              {anyExternalAi(aiCapabilities) && (
+                <ExternalAiConsent
+                  capabilities={aiCapabilities}
+                  checked={useExternalAi}
+                  disabled={busyStep !== null || analysisStatus === 'loading'}
+                  onChange={setUseExternalAi}
+                />
+              )}
             </>
           ) : (
             <AuthCard
@@ -340,17 +374,23 @@ function App() {
           </div>
         )}
 
-        {auth.isAuthenticated && matchStatus === 'success' && (
+        {auth.isAuthenticated && matchStatus === 'success' && aiCapabilities.aiAnalysisAvailable && (
           <div className="status-panel-wrapper">
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={analysisStatus === 'loading' || busyStep !== null}
+              disabled={analysisStatus === 'loading' || busyStep !== null || !useExternalAi}
               aria-busy={analysisStatus === 'loading'}
+              aria-describedby={useExternalAi ? undefined : 'ai-analysis-consent-hint'}
               onClick={handleGenerateAnalysisClick}
             >
               {analysisStatus === 'loading' ? 'Generating AI Analysis...' : 'Generate AI Analysis'}
             </button>
+            {!useExternalAi && (
+              <p className="dropzone__hint" id="ai-analysis-consent-hint">
+                Tick &quot;Use external AI&quot; above to enable AI analysis.
+              </p>
+            )}
           </div>
         )}
 

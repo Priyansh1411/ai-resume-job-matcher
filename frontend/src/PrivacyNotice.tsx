@@ -18,9 +18,11 @@ function PrivacyNotice() {
           stored, and match results, AI analyses and job descriptions are not saved.
         </li>
         <li>
-          <strong>External AI:</strong> only if this server has AI features turned on, the resume
-          text and the job description are sent to its configured AI provider when you run a match
-          or generate an AI analysis. The provider&apos;s own data policies then apply.
+          <strong>External AI:</strong> only if this server has AI features turned on and you tick
+          &quot;Use external AI&quot;. Then a copy of your resume text, with email addresses, phone
+          numbers, links and your name removed where detected, and the job description are sent to its
+          configured AI provider. That removal is not perfect anonymisation. The provider&apos;s own
+          data policies apply. Without it, matching stays keyword-only on this server.
         </li>
         <li>
           <strong>Deleting</strong> a resume under My Resumes permanently removes its text, details

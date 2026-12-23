@@ -69,7 +69,12 @@ r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
 check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",
       r.status == 200 and r.json == before_profile, r.short())
 r = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok_keep)
-check("UP9", AREA, "Match result identical after the upgrade", r.status == 200 and r.json == before_match, r.short())
+# Additive fields (e.g. matchingMode in Batch 4) are allowed; every field the previous
+# release returned must still be there with the same value.
+unchanged = r.status == 200 and isinstance(r.json, dict) and all(r.json.get(k, object()) == v for k, v in before_match.items())
+added = sorted(set(r.json or {}) - set(before_match)) if isinstance(r.json, dict) else []
+check("UP9", AREA, "Match result unchanged after the upgrade (every previous field identical)", unchanged,
+      f"{r.status}; fields added by this version: {added}")
 r = login(email_keep, PW)
 check("UP10", AREA, "Login after upgrade issues a token with the issuer claim",
       r.status == 200 and claims_of(r.json["token"]).get("iss") == "resume-matcher-backend",
