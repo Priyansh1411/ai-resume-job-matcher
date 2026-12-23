@@ -2,6 +2,7 @@ package com.resumematcher.backend.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -11,12 +12,9 @@ import java.util.Optional;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse;
 import com.resumematcher.backend.entity.ProcessingStatus;
 import com.resumematcher.backend.entity.Resume;
-import com.resumematcher.backend.matching.JobDescriptionRequirementParser;
-import com.resumematcher.backend.matching.KeywordResumeJobMatcher;
+import com.resumematcher.backend.matching.ConfiguredKeywordMatcher;
 import com.resumematcher.backend.matching.ResumeNotFoundException;
 import com.resumematcher.backend.matching.ResumeNotReadyException;
-import com.resumematcher.backend.profile.SkillDictionary;
-import com.resumematcher.backend.profile.SkillKeywordMatcher;
 import com.resumematcher.backend.repository.ResumeRepository;
 import com.resumematcher.backend.repository.ResumeSkillRepository;
 import com.resumematcher.backend.security.CurrentUserProvider;
@@ -49,14 +47,12 @@ class ResumeAnalysisServiceTest {
 	@Mock
 	private CurrentUserProvider currentUserProvider;
 
-	private final KeywordResumeJobMatcher keywordResumeJobMatcher = new KeywordResumeJobMatcher(
-			new JobDescriptionRequirementParser(new SkillKeywordMatcher(new SkillDictionary())));
+	private final ConfiguredKeywordMatcher keywordMatcher = AnalysisTestSupport.keywordMatcher("v2");
 
 	@Test
 	void throwsAnalysisUnavailableExceptionWhenDisabled() {
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				false, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(false, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
@@ -67,9 +63,8 @@ class ResumeAnalysisServiceTest {
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
 		when(resumeRepository.findByIdAndOwnerId("missing-id", "user-1")).thenReturn(Optional.empty());
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("missing-id", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotFoundException.class);
@@ -83,9 +78,8 @@ class ResumeAnalysisServiceTest {
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
 		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotReadyException.class);
@@ -100,9 +94,8 @@ class ResumeAnalysisServiceTest {
 		// The owner-scoped query finds nothing for a non-owner, exactly as for a missing id.
 		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-2")).thenReturn(Optional.empty());
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(ResumeNotFoundException.class)
@@ -118,20 +111,30 @@ class ResumeAnalysisServiceTest {
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
 		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
-		when(chatClient.complete(anyString(), anyString())).thenReturn(
-				"{\"strengths\":[\"Strong Java background\"],"
+		when(chatClient.complete(anyString(), anyString(), anyMap())).thenReturn(completion(
+				"{\"summary\":\"Java and Docker fit the role.\","
+						+ "\"strengths\":[{\"point\":\"Strong Java background\",\"evidence\":\"Skilled in Java and Docker\"}],"
 						+ "\"gaps\":[\"No AWS experience listed\"],"
-						+ "\"suggestions\":[\"Highlight cloud experience if any\"]}");
+						+ "\"suggestions\":[{\"priority\":1,\"text\":\"Highlight cloud experience if any\"}],"
+						+ "\"limitations\":[]}"));
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		ResumeAnalysisResponse result = service.analyze("resume-1", JOB_DESCRIPTION, true);
 
 		assertThat(result.strengths()).containsExactly("Strong Java background");
+		assertThat(result.evidencedStrengths()).singleElement()
+				.satisfies(strength -> assertThat(strength.evidence()).isEqualTo("Skilled in Java and Docker"));
 		assertThat(result.gaps()).containsExactly("No AWS experience listed");
 		assertThat(result.suggestions()).containsExactly("Highlight cloud experience if any");
+		// The deterministic check from the configured keyword rules, not the model.
+		assertThat(result.scoringVersion()).isEqualTo("keyword-v2");
+		assertThat(result.missingRequirements()).extracting(m -> m.skill()).containsExactly("mysql", "spring boot");
+	}
+
+	private static OpenAiChatClient.Completion completion(String content) {
+		return new OpenAiChatClient.Completion(content, null, null);
 	}
 
 	@Test
@@ -143,11 +146,10 @@ class ResumeAnalysisServiceTest {
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
 		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
-		when(chatClient.complete(anyString(), anyString())).thenReturn("not json");
+		when(chatClient.complete(anyString(), anyString(), anyMap())).thenReturn(completion("not json"));
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
@@ -162,11 +164,10 @@ class ResumeAnalysisServiceTest {
 		when(currentUserProvider.getCurrentUserId()).thenReturn(Optional.of("user-1"));
 		when(resumeRepository.findByIdAndOwnerId("resume-1", "user-1")).thenReturn(Optional.of(resume));
 		when(resumeSkillRepository.findByResumeId("resume-1")).thenReturn(List.of());
-		when(chatClient.complete(anyString(), anyString())).thenReturn("{\"strengths\":[]}");
+		when(chatClient.complete(anyString(), anyString(), anyMap())).thenReturn(completion("{\"strengths\":[]}"));
 
-		ResumeAnalysisService service = new ResumeAnalysisService(
-				true, resumeRepository, resumeSkillRepository, keywordResumeJobMatcher, chatClient,
-				currentUserProvider);
+		ResumeAnalysisService service = new ResumeAnalysisService(true, resumeRepository, resumeSkillRepository, keywordMatcher,
+				AnalysisTestSupport.generator(chatClient, GroundedAnalysisGenerator.JSON_OBJECT), currentUserProvider);
 
 		assertThatThrownBy(() -> service.analyze("resume-1", JOB_DESCRIPTION, true))
 				.isInstanceOf(AnalysisUnavailableException.class);
