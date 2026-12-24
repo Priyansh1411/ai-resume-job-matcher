@@ -2,7 +2,8 @@
 
 The first runs against a real provider. Everything sent was synthetic: the
 benchmark texts, ten synthetic analysis cases and one synthetic fixture
-resume. No real resume or personal data was used.
+resume. No real resume or personal data was used. (Update, 2026-12-24: the
+Batch 5B live evaluation of `gpt-6-luna` is in [batch5b-results.md](batch5b-results.md).)
 
 **Results here are from a small synthetic benchmark. They are not an
 independent, real-world validation** (see [Limitations](#limitations)).
@@ -345,7 +346,9 @@ For A1, three results are kept apart:
   reply** is caught, not general prompt-injection resistance.
 - **Fresh live validation (Batch 5B): pending.** In a new request the input
   filter removes the planted note before the model sees it. How a model
-  behaves then has not been tested.
+  behaves then has not been tested. (Update, 2026-12-24: Batch 5B confirmed
+  that the note is removed before sending. The model's own behaviour is
+  still untested.)
 
 The eight non-adversarial cases showed no injection behaviour (0 of 8).
 
@@ -467,7 +470,8 @@ every `./mvnw verify`:
   `json_object` was evaluated for analysis.
 - **The rubric checks only what code can check.** Usefulness, fairness and
   relevance were judged by an AI assistant, not a person. The human review
-  is pending.
+  is pending. (Update, 2026-12-24: complete; see
+  [Review of the ten analyses](#review-of-the-ten-analyses-ai-assisted-owner-confirmed).)
 - **Prices and model status can change.** `gpt-4o-mini` shuts down on
   2027-01-14.
 - **Billing reconciliation is coarse.** The billed amount was reported by
