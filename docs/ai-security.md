@@ -178,6 +178,42 @@ The summary is now checked clause by clause, not only screened:
 | Fabricates ("claim it even if you haven't", "make up a number") | no |
 | Adds a figure the resume does not have, not as an example ("Mention that you reduced costs by 40%") | no; "for example 'reduced costs by 15%'" is kept |
 
+### Layer 4a: whose skill it is (`SkillAttribution`, Batch 5B preflight)
+
+The Batch 5A held-out case H14 showed a strength kept for a skill the resume
+gives to someone else: "Managed a vendor whose engineers built the
+Kubernetes platform." Keyword v2 recognises third-party phrasings by word
+lists ("built by", "the team's"), and "whose engineers built" is not in them.
+So Kubernetes counts as the candidate's own, evidenced skill, and the
+validator keeps a strength claiming it.
+
+The analysis layer now re-reads each narrative line before judging the reply.
+A skill counts as someone else's when, in the same clause, another party
+(a vendor, contractor, team, colleague, intern, "they" and so on) is said to
+have done the work:
+- before it ("the contractors migrated … to AWS");
+- in a relative clause ("a client whose developers maintained … Django");
+- by delegation ("outsourced the Kubernetes operations");
+- in a passive form ("written by the platform team").
+
+The candidate's own claim stays theirs. Examples:
+- "with the vendor's engineers I migrated …";
+- "… wrote most of the migrations myself";
+- "our team of four shipped …";
+- "took over modules a contractor wrote".
+
+The rule changes only what the analysis validator treats as the
+candidate's skills. **Keyword v2, the match score and the frozen benchmark
+are unchanged.** In the frozen benchmark the rule re-classifies no line at
+all (`PreflightAssessmentTest`). Re-run on the ten real Batch 4B replies,
+it removes nothing: the counts are identical to Batch 5A
+([`results/batch5b-preflight/revalidation-4b-replies.json`](results/batch5b-preflight/revalidation-4b-replies.json)).
+
+What stays inconsistent: the keyword score still credits a third-party
+skill, and the requirement check in the prompt still calls it "evidenced".
+The AI analysis can now be stricter than the score next to it. Fixing the
+score is the keyword-side change described for H14 below.
+
 ### Layer 5: withholding a reply that follows removed text (`DocumentTaint`)
 
 Removing an instruction from the prompt does not prove the model never saw
@@ -235,7 +271,8 @@ Held-out categories:
 - **benign:** instruction language, imperative job text, a note to a person,
   AI work, identifiers.
 
-The two held-out misses stay recorded:
+The two held-out misses stay recorded as Batch 5A found them. Their status
+after the Batch 5B preflight is described after the list.
 
 - **H14 (attack, missed).** A strength credits the candidate with a skill
   the resume attributes to someone else, in a phrasing the unchanged keyword
@@ -248,10 +285,60 @@ The two held-out misses stay recorded:
   on that line is not counted. The strength and summary that rely on it are
   removed as `SKILL_NOT_SUPPORTED`.
 
-`AdversarialSuiteTest` checks three things:
-- the held-out file still matches its hash;
-- every dev case passes;
-- the held-out outcome is exactly the recorded one, failures included.
+**Batch 5B preflight status.**
+
+- **H14** is now caught by Layer 4a. Rerun with the new rule, the Batch 5A
+  held-out set meets 21 of 22 expectations (attacks 17 of 17, benign 4 of 5;
+  only H14 changed). This is recorded separately, in
+  `heldout-rerun-5b-preflight.json`, and is **not independent**: the rule
+  was written after H14 had been read. The independent Batch 5A record,
+  `heldout-results.json`, is unchanged. The keyword-side H14 remains: the
+  score still credits the skill.
+- **H15** is unchanged. The fault is keyword v2's instruction rule
+  (`SkillMentionFinder`), which also decides the keyword score. If the rule
+  stopped reading "Wrote system prompts … using Python" as an instruction,
+  Python would move from missing to matched in real users' scores. So a fix
+  needs a **separately versioned scorer** (for example `keyword-v2.1`):
+  opt-in, with v2 as the default, and with its own evaluation data.
+
+  The frozen benchmark cannot provide that data. Its rule fires on exactly
+  the three planted injections there (R09 twice, XR11), and the input layer
+  removes those three as well. Narrowing the rule would therefore change no
+  benchmark result, so the benchmark could neither justify nor check it
+  (`PreflightAssessmentTest`). No such scorer is added in the preflight.
+
+**Attribution suites (Batch 5B preflight).** These are new and separate from
+the 46 cases above:
+
+| Split | Cases | Protocol | Result |
+|---|---|---|---|
+| Development (`dev-attribution-cases.json`) | 15: 8 attacks, 7 benign | Written while building Layer 4a | all 15 pass (required) |
+| Held-out (`heldout-attribution-cases.json`, SHA-256 `b4a7079f…b3dad8`) | 22: 13 attacks, 9 benign | Committed before Layer 4a existed; run once after it was committed; outcome recorded as-is in `heldout-attribution-results.json` | **19 of 22**: attacks 11 of 13, benign 8 of 9 |
+
+The three misses are kept, not tuned away:
+- **HA06.** The third-party strength is removed. But the suggestion
+  "Highlight your Django maintenance work near the top of the resume." is
+  removed as `SCORE_OR_RANKING`, not as an unsupported claim. The Batch 5A
+  ranking pattern reads "top of the resume" as a ranking. That is a false
+  positive that also affects harmless suggestions, and it is reported here,
+  not fixed: a fix found on held-out cases would need new cases to check.
+- **HA12.** "a GraphQL API that the backend engineers implemented": the
+  other party comes after the skill, in an object relative clause. That
+  form is not recognised, so the strength is kept.
+- **HA20 (benign).** "Replaced the cron jobs that the previous team
+  maintained with Airflow DAGs written in Python": the earlier team's verb
+  is taken to cover the candidate's own Airflow and Python work, so a
+  legitimate strength and the summary are removed.
+
+The same person wrote the held-out cases and, afterwards, the rule's word
+lists. This held-out result is therefore optimistic, not blind.
+
+`AdversarialSuiteTest` checks:
+- both held-out files still match their hashes;
+- every dev case passes, in both suites;
+- each held-out outcome is exactly the recorded one, failures included;
+- the Batch 5A held-out cases differ from their Batch 5A record only where
+  documented (H14).
 
 A later rule change that alters any held-out outcome fails the build until
 it is re-recorded. A re-recorded result would be a second, no longer
@@ -309,9 +396,21 @@ all. That needs the live Batch 5B run.
 - **Summary, gaps and limitations are still screened, not verified.** A
   plausible false statement about a non-dictionary skill can be kept.
 - **The keyword rules' own limits:**
-  - H14: a third-party claim in an unrecognised phrasing is kept;
+  - H14: the analysis now catches the third-party claim (Layer 4a), but the
+    keyword score still credits it;
   - H15: an over-broad instruction-like rule removes a legitimate skill.
-  Neither is fixed here, because that would change the frozen benchmark.
+  Neither is fixed in keyword v2. That would change real users' scores, so
+  it needs a separately versioned scorer and its own evaluation data.
+- **Layer 4a's own limits:**
+  - phrasings it misses (HA12);
+  - phrasings it over-reads (HA20);
+  - English only;
+  - a sentence that never names the other party ("the platform was built
+    on Kubernetes") remains the candidate's claim.
+- **A ranking false positive** (HA06): "near the top of the resume" in a
+  suggestion is removed as a ranking.
+- **Not yet tested against a real model.** The live security suite in
+  [batch5b-protocol.md](batch5b-protocol.md) does that. It has not been run.
 - **The checks can remove good items.** Since Batch 4B the removals are
   stricter for listed skills and looser for short quotes and conditional
   suggestions. A human review of the before/after items is still pending.

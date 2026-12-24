@@ -47,6 +47,29 @@ class StrictSchemaConformanceTest {
 				.containsExactlyInAnyOrderElementsOf(AnalysisOutputValidator.KEYS);
 	}
 
+	/**
+	 * Strict structured outputs emit keys in the schema's order, and the
+	 * serialised format is part of the evaluation cache key: it must be one
+	 * fixed string in every JVM, in the order the prompt describes.
+	 */
+	@Test
+	void theSchemaHasOneFixedSerialisation() throws Exception {
+		String expected = "{\"type\":\"json_schema\",\"json_schema\":{\"name\":\"resume_analysis\",\"strict\":true,"
+				+ "\"schema\":{\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"},"
+				+ "\"strengths\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+				+ "\"point\":{\"type\":\"string\"},\"evidence\":{\"type\":\"string\"}},"
+				+ "\"required\":[\"evidence\",\"point\"],\"additionalProperties\":false}},"
+				+ "\"gaps\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},"
+				+ "\"suggestions\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{"
+				+ "\"priority\":{\"type\":\"integer\",\"enum\":[1,2,3]},\"text\":{\"type\":\"string\"}},"
+				+ "\"required\":[\"priority\",\"text\"],\"additionalProperties\":false}},"
+				+ "\"limitations\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},"
+				+ "\"required\":[\"gaps\",\"limitations\",\"strengths\",\"suggestions\",\"summary\"],"
+				+ "\"additionalProperties\":false}}}";
+		assertThat(new com.fasterxml.jackson.databind.ObjectMapper()
+				.writeValueAsString(GroundedAnalysisGenerator.JSON_SCHEMA_FORMAT)).isEqualTo(expected);
+	}
+
 	@SuppressWarnings("unchecked")
 	private static int walk(Map<String, Object> node, int level, List<String> problems, int[] counts) {
 		for (String keyword : node.keySet()) {

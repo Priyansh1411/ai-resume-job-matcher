@@ -59,7 +59,7 @@ class LiveConnectivityCheck {
 				"Live checks run only with -Drjm.live.config=<absolute path to a live properties file>");
 		Path root = Path.of("..").toAbsolutePath().normalize();
 		LiveEvaluationConfig config = LiveEvaluationConfig.load(Path.of(configPath), root);
-		LiveEvaluationConfig.loadForAnalysis(Path.of(configPath), root);
+		LiveEvaluationConfig.loadForAnalysis(Path.of(configPath), root).withoutProtocol();
 		ProviderBudgetGuard guard = config.budgetGuard();
 		if (!(guard instanceof LedgerBudgetGuard ledger)) {
 			throw new IllegalStateException("A live check needs the ledger budget guard");

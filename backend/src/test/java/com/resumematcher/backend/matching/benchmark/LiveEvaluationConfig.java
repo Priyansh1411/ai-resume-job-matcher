@@ -34,11 +34,13 @@ final class LiveEvaluationConfig {
 	private final Properties properties;
 	private final Path keyFile;
 	private final Path cacheDir;
+	private final Path repositoryRoot;
 
-	private LiveEvaluationConfig(Properties properties, Path keyFile, Path cacheDir) {
+	private LiveEvaluationConfig(Properties properties, Path keyFile, Path cacheDir, Path repositoryRoot) {
 		this.properties = properties;
 		this.keyFile = keyFile;
 		this.cacheDir = cacheDir;
+		this.repositoryRoot = repositoryRoot;
 	}
 
 	/** For the embedding evaluation: also needs the embedding endpoint, model and dimensions. */
@@ -102,7 +104,7 @@ final class LiveEvaluationConfig {
 		if (cache.startsWith(root)) {
 			throw new IllegalStateException("The cache must be outside the repository");
 		}
-		return new LiveEvaluationConfig(properties, key, cache);
+		return new LiveEvaluationConfig(properties, key, cache, root);
 	}
 
 	/** The enforcing ledger guard - built by the production configuration, so its checks apply unchanged. */
@@ -196,6 +198,41 @@ final class LiveEvaluationConfig {
 
 	int chatMaxOutputTokens() {
 		return Integer.parseInt(properties.getProperty("chat.api.max-output-tokens", "800").strip());
+	}
+
+	/**
+	 * For the Batch 4B tools: a file written for a later protocol is refused,
+	 * so it cannot be run without that protocol's checks.
+	 */
+	LiveEvaluationConfig withoutProtocol() {
+		if (!property("ai.live.protocol").isEmpty()) {
+			throw new IllegalStateException("This file is for the " + property("ai.live.protocol")
+					+ " protocol: run it with that protocol's runner (Batch5bLiveRun); nothing was sent");
+		}
+		return this;
+	}
+
+	/** A raw property, stripped; blank when absent. For protocol checks. */
+	String property(String key) {
+		return properties.getProperty(key, "").strip();
+	}
+
+	/** The repository root this configuration was checked against. */
+	Path repositoryRoot() {
+		return repositoryRoot;
+	}
+
+	/**
+	 * Where private reports go ({@code ai.live.report-dir}): absolute, outside
+	 * the repository. Reports hold model output, so they never go under the
+	 * repository's target directory when this is set.
+	 */
+	Path reportDir() {
+		Path dir = absolute(properties, "ai.live.report-dir");
+		if (dir.startsWith(repositoryRoot)) {
+			throw new IllegalStateException("The report directory must be outside the repository");
+		}
+		return dir;
 	}
 
 	/** json_object unless the file says json_schema. */

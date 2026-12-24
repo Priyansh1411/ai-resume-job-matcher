@@ -156,14 +156,24 @@ final class LiveAnalysisEvaluator {
 		return List.copyOf(cases);
 	}
 
-	/** Every case's worst case: requests, input upper bound and maximum output. */
+	/**
+	 * The worst case of what the run will send: for every case not already
+	 * cached, one request at its input upper bound and maximum output. A
+	 * fully cached rerun plans nothing, so it is not refused by a ledger with
+	 * no room left (Batch 5B's limits are exact).
+	 */
 	Budget plannedReservation() {
 		long input = 0;
+		long requests = 0;
 		for (Case c : cases) {
 			Prompt prompt = prompt(c);
+			if (Files.exists(cacheFile(prompt))) {
+				continue;
+			}
+			requests++;
 			input += TokenEstimates.chatInputUpperBound(List.of(prompt.system(), prompt.user()), formatJson());
 		}
-		return new Budget(cases.size(), input, (long) cases.size() * maxOutputTokens);
+		return new Budget(requests, input, requests * maxOutputTokens);
 	}
 
 	ObjectNode run(Budget remaining) {

@@ -35,7 +35,7 @@ class LiveAnalysisEvaluation {
 		Assumptions.assumeTrue(!configPath.isBlank(),
 				"Live evaluation runs only with -Drjm.live.config=<absolute path to a live properties file>");
 		LiveEvaluationConfig config = LiveEvaluationConfig.loadForAnalysis(Path.of(configPath),
-				Path.of("..").toAbsolutePath().normalize());
+				Path.of("..").toAbsolutePath().normalize()).withoutProtocol();
 		ProviderBudgetGuard guard = config.budgetGuard();
 		if (!(guard instanceof LedgerBudgetGuard ledger)) {
 			throw new IllegalStateException("A live evaluation needs the ledger budget guard");

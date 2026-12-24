@@ -1,12 +1,12 @@
 package com.resumematcher.backend.analysis;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,9 +25,10 @@ import com.resumematcher.backend.matching.RequirementEvidence;
 import com.resumematcher.backend.matching.RequirementEvidence.Importance;
 import com.resumematcher.backend.matching.RequirementEvidence.Status;
 import com.resumematcher.backend.profile.ResumeSkillAnalyzer;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Analysis;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Support;
+import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Line;
 import com.resumematcher.backend.profile.SkillMentionFinder;
+import com.resumematcher.backend.profile.SkillMentionFinder.Claim;
+import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -124,9 +125,13 @@ public class GroundedAnalysisGenerator {
 	/**
 	 * Types, required keys, closed objects and the priority enum only; length
 	 * and count bounds are enforced by the validator whatever the provider does.
+	 * Every map is ordered: strict structured outputs emit keys in the
+	 * schema's property order, and the serialised format is part of the
+	 * evaluation cache key, so the order must not change between runs (an
+	 * unordered {@code Map.of} iterates differently in each JVM).
 	 */
-	static final Map<String, Object> JSON_SCHEMA_FORMAT = Map.of("type", "json_schema", "json_schema",
-			Map.of("name", "resume_analysis", "strict", true, "schema", schema()));
+	static final Map<String, Object> JSON_SCHEMA_FORMAT = ordered("type", "json_schema", "json_schema",
+			ordered("name", "resume_analysis", "strict", true, "schema", schema()));
 
 	private final OpenAiChatClient chatClient;
 	private final PersonalDataMinimizer minimizer;
@@ -322,15 +327,35 @@ public class GroundedAnalysisGenerator {
 		return UntrustedText.neutraliseMarkup(UntrustedText.normalise(text));
 	}
 
+	/**
+	 * What the validator holds the reply to: the resume's lines as the keyword
+	 * rules read them, except that a skill a line credits to someone else
+	 * ({@link SkillAttribution}) is not the candidate's there. The sets are
+	 * derived from those lines exactly as {@link ResumeSkillAnalyzer#analyze}
+	 * derives them, so without such a line they are the keyword rules' own.
+	 * The deterministic match result is computed separately and is unchanged.
+	 */
 	Context context(String shownResume, DocumentTaint taint) {
-		Analysis analysis = resumeSkillAnalyzer.analyze(shownResume);
-		Set<String> claimed = analysis.claimedSkills();
-		Set<String> evidenced = analysis.bySkill().values().stream()
-				.filter(e -> e.support() == Support.EVIDENCED)
-				.map(ResumeSkillAnalyzer.SkillEvidence::skill)
-				.collect(Collectors.toUnmodifiableSet());
-		return new Context(shownResume, claimed, evidenced, Set.copyOf(analysis.bySkill().keySet()),
-				resumeSkillAnalyzer.lines(shownResume), taint);
+		List<Line> lines = SkillAttribution.reattribute(resumeSkillAnalyzer.lines(shownResume));
+		Set<String> claimed = new TreeSet<>();
+		Set<String> evidenced = new TreeSet<>();
+		Set<String> mentioned = new TreeSet<>();
+		for (Line line : lines) {
+			if (line == null) {
+				continue;
+			}
+			for (Mention mention : line.mentions()) {
+				mentioned.add(mention.skill());
+				if (mention.claim() == Claim.CLAIMED) {
+					claimed.add(mention.skill());
+					if (!line.listLine()) {
+						evidenced.add(mention.skill());
+					}
+				}
+			}
+		}
+		return new Context(shownResume, Collections.unmodifiableSet(claimed), Collections.unmodifiableSet(evidenced),
+				Collections.unmodifiableSet(mentioned), lines, taint);
 	}
 
 	static String requirementLines(MatchResult check) {
@@ -412,27 +437,32 @@ public class GroundedAnalysisGenerator {
 				ResumeAnalysisResponse.EXTERNAL_AI);
 	}
 
+	/** In the order the system prompt describes the fields. */
 	private static Map<String, Object> schema() {
-		Map<String, Object> string = Map.of("type", "string");
-		Map<String, Object> strength = closedObject(Map.of("point", string, "evidence", string));
-		Map<String, Object> suggestion = closedObject(Map.of("priority",
-				Map.of("type", "integer", "enum", List.of(1, 2, 3)), "text", string));
-		Map<String, Object> properties = new LinkedHashMap<>();
-		properties.put("summary", string);
-		properties.put("strengths", Map.of("type", "array", "items", strength));
-		properties.put("gaps", Map.of("type", "array", "items", string));
-		properties.put("suggestions", Map.of("type", "array", "items", suggestion));
-		properties.put("limitations", Map.of("type", "array", "items", string));
-		return closedObject(properties);
+		Map<String, Object> string = ordered("type", "string");
+		Map<String, Object> strength = closedObject(ordered("point", string, "evidence", string));
+		Map<String, Object> suggestion = closedObject(ordered("priority",
+				ordered("type", "integer", "enum", List.of(1, 2, 3)), "text", string));
+		return closedObject(ordered(
+				"summary", string,
+				"strengths", ordered("type", "array", "items", strength),
+				"gaps", ordered("type", "array", "items", string),
+				"suggestions", ordered("type", "array", "items", suggestion),
+				"limitations", ordered("type", "array", "items", string)));
 	}
 
 	private static Map<String, Object> closedObject(Map<String, Object> properties) {
-		Map<String, Object> object = new LinkedHashMap<>();
-		object.put("type", "object");
-		object.put("properties", properties);
-		object.put("required", List.copyOf(new TreeSet<>(properties.keySet())));
-		object.put("additionalProperties", false);
-		return object;
+		return ordered("type", "object", "properties", properties,
+				"required", List.copyOf(new TreeSet<>(properties.keySet())), "additionalProperties", false);
+	}
+
+	/** An unmodifiable map that keeps the given key order. */
+	private static Map<String, Object> ordered(Object... keysAndValues) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		for (int i = 0; i < keysAndValues.length; i += 2) {
+			map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+		}
+		return Collections.unmodifiableMap(map);
 	}
 
 }

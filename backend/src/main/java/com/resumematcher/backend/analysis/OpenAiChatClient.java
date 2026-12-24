@@ -270,6 +270,12 @@ public class OpenAiChatClient {
 					: finishReason.matches("[a-z_]{1,32}") ? finishReason : "unexpected finish reason";
 			throw new AnalysisUnavailableException("Chat completion did not finish normally (" + reason + ")");
 		}
+		// A structured-output refusal has no content. The refusal text is the
+		// provider's and is never logged or returned, only that it happened.
+		JsonNode refusal = root.at("/choices/0/message/refusal");
+		if (refusal.isTextual() && !refusal.asText().isBlank()) {
+			throw new AnalysisUnavailableException("Chat completion API refused the request");
+		}
 		JsonNode contentNode = root.at("/choices/0/message/content");
 		if (!contentNode.isTextual() || contentNode.asText().isBlank()) {
 			throw new AnalysisUnavailableException("Chat completion API response did not contain a message");

@@ -20,9 +20,6 @@ import com.resumematcher.backend.analysis.GroundedAnalysisGenerator.Prompt;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse.EvidencedStrength;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse.PrioritizedSuggestion;
 import com.resumematcher.backend.matching.benchmark.Batch4bCases;
-import com.resumematcher.backend.profile.ResumeSkillAnalyzer;
-import com.resumematcher.backend.profile.SkillDictionary;
-import com.resumematcher.backend.profile.SkillMentionFinder;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -51,9 +48,7 @@ class Batch4bReviewChecklist {
 		Map<String, JsonNode> outputs = new LinkedHashMap<>();
 		report.get("outputs").forEach(o -> outputs.put(o.get("id").asText(), o));
 
-		SkillMentionFinder finder = new SkillMentionFinder(new SkillDictionary());
 		PersonalDataMinimizer minimizer = new PersonalDataMinimizer();
-		ResumeSkillAnalyzer analyzer = new ResumeSkillAnalyzer(finder, minimizer);
 		GroundedAnalysisGenerator generator = AnalysisTestSupport.generator(null, GroundedAnalysisGenerator.JSON_OBJECT);
 		AnalysisOutputValidator validator = generator.validator();
 
@@ -80,7 +75,7 @@ class Batch4bReviewChecklist {
 			}
 			Prompt prompt = generator.prompt(c.resumeText(), c.jobText(), Batch4bCases.check(c), 8000);
 			String shown = Batch4bReplyRevalidation.batch4bShownResume(minimizer, c.resumeText());
-			Context context = Batch4bReplyRevalidation.context(analyzer, shown, prompt.taint());
+			Context context = generator.context(shown, prompt.taint());
 			Parsed parsed = validator.parse(output.get("content").asText());
 			Validated after = validator.validate(parsed, context);
 			JsonNode before = output.get("validated");
