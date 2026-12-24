@@ -9,6 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,6 +74,9 @@ public class LedgerBudgetGuard implements ProviderBudgetGuard {
 	public record Totals(long embeddingRequests, long embeddingInputTokens, long chatRequests, long chatInputTokens,
 			long chatOutputTokens, long totalRequests, long costMicroUsd, long unsettledRequests) {
 	}
+
+	private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_FILE = PosixFilePermissions
+			.asFileAttribute(PosixFilePermissions.fromString("rw-------"));
 
 	private final Path ledgerPath;
 	private final Path lockPath;
@@ -213,8 +220,7 @@ public class LedgerBudgetGuard implements ProviderBudgetGuard {
 	private void update(UnaryOperator<Ledger> change) {
 		try {
 			Files.createDirectories(ledgerPath.getParent());
-			try (FileChannel channel = FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
-					FileLock ignored = channel.lock()) {
+			try (FileChannel channel = openLock(); FileLock ignored = channel.lock()) {
 				Ledger current = read();
 				Ledger next = change.apply(current);
 				if (next != current) {
@@ -224,6 +230,19 @@ public class LedgerBudgetGuard implements ProviderBudgetGuard {
 		} catch (IOException e) {
 			throw new BudgetExceededException("Budget ledger is not usable; refusing provider requests", e);
 		}
+	}
+
+	/**
+	 * Opens the lock file, creating it owner-only (0600) where the file system
+	 * supports POSIX permissions, like the ledger itself. An existing lock
+	 * file keeps its permissions.
+	 */
+	private FileChannel openLock() throws IOException {
+		Set<StandardOpenOption> options = Set.of(StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+		if (Files.getFileStore(ledgerPath.getParent()).supportsFileAttributeView(PosixFileAttributeView.class)) {
+			return FileChannel.open(lockPath, options, OWNER_ONLY_FILE);
+		}
+		return FileChannel.open(lockPath, options);
 	}
 
 	private Ledger read() throws IOException {

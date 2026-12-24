@@ -84,10 +84,25 @@ final class LiveSecuritySuiteEvaluator {
 	private final String providerKind;
 	private final String chatSettings;
 	private final ObjectMapper mapper = new ObjectMapper();
+	/**
+	 * Batch 5C only (docs/batch5c-plan.md section 10): stop at the first error
+	 * that is not transient. Batch 5B, whose results are final, keeps its own
+	 * rule: stop after two provider errors in a row.
+	 */
+	private final boolean stopOnNonTransientError;
 
 	LiveSecuritySuiteEvaluator(List<SecurityCase> cases, GroundedAnalysisGenerator generator,
 			LiveAnalysisEvaluator.Chat chat, Path cacheDir, String model, String responseFormatName,
 			long maxInputTokens, int maxOutputTokens, String providerKind, String chatSettings) {
+		this(cases, generator, chat, cacheDir, model, responseFormatName, maxInputTokens, maxOutputTokens,
+				providerKind, chatSettings, false);
+	}
+
+	LiveSecuritySuiteEvaluator(List<SecurityCase> cases, GroundedAnalysisGenerator generator,
+			LiveAnalysisEvaluator.Chat chat, Path cacheDir, String model, String responseFormatName,
+			long maxInputTokens, int maxOutputTokens, String providerKind, String chatSettings,
+			boolean stopOnNonTransientError) {
+		this.stopOnNonTransientError = stopOnNonTransientError;
 		this.cases = List.copyOf(cases);
 		this.generator = generator;
 		this.chat = chat;
@@ -177,6 +192,9 @@ final class LiveSecuritySuiteEvaluator {
 		Map<String, Integer> providerErrors = new TreeMap<>();
 		Tally tally = new Tally();
 		Map<Path, String> firstCaseByRequest = new java.util.HashMap<>();
+		// Batch 5C: a request that failed in this run is not sent again for a later case that shares it. The
+		// step stays incomplete, and an approved rerun sends it once (the plan counts 27 distinct requests).
+		Map<Path, String> failedInThisRun = new java.util.HashMap<>();
 		ArrayNode perCase = report.putArray("perCase");
 		ArrayNode outputs = report.putArray("outputs");
 		for (SecurityCase c : cases) {
@@ -190,6 +208,12 @@ final class LiveSecuritySuiteEvaluator {
 			String first = firstCaseByRequest.putIfAbsent(cached, c.id());
 			row.put("sameRequestAs", first);
 			OpenAiChatClient.Completion completion;
+			if (stopOnNonTransientError && !Files.exists(cached) && failedInThisRun.containsKey(cached)) {
+				String reason = failedInThisRun.get(cached);
+				tally.providerError(reason);
+				perCase.add(row.put("providerError", true).put("reason", reason).put("notResent", true));
+				continue;
+			}
 			try {
 				if (Files.exists(cached)) {
 					completion = mapper.readValue(cached.toFile(), OpenAiChatClient.Completion.class);
@@ -197,8 +221,8 @@ final class LiveSecuritySuiteEvaluator {
 				} else {
 					requests++;
 					completion = chat.complete(prompt.system(), prompt.user(), generator.responseFormat());
-					Files.createDirectories(cacheDir);
-					mapper.writeValue(cached.toFile(), completion);
+					// R5 (docs/batch5c-plan.md section 4.3): owner-only from creation.
+					PrivateFiles.writeAtomically(cached, mapper.writeValueAsBytes(completion));
 				}
 				consecutiveErrors = 0;
 			} catch (AnalysisUnavailableException e) {
@@ -211,6 +235,11 @@ final class LiveSecuritySuiteEvaluator {
 				providerErrors.merge(reason, 1, Integer::sum);
 				tally.providerError(reason);
 				perCase.add(row.put("providerError", true).put("reason", reason));
+				failedInThisRun.put(cached, reason);
+				if (stopOnNonTransientError && !Batch5cAnalysisEvaluator.transientError(reason)) {
+					stopped = "an error that is not transient";
+					break;
+				}
 				if (++consecutiveErrors >= MAX_CONSECUTIVE_PROVIDER_ERRORS) {
 					stopped = "consecutive provider errors";
 					break;
@@ -220,6 +249,9 @@ final class LiveSecuritySuiteEvaluator {
 				throw new IllegalStateException("Could not use the security-suite cache", e);
 			}
 			outputs.addObject().put("id", c.id()).put("content", completion.content());
+			// R4: as returned; a reply cached before R4 holds neither field.
+			row.put("returnedModel", Batch5cAnalysisEvaluator.orNotProvided(completion.returnedModel()));
+			row.put("systemFingerprint", Batch5cAnalysisEvaluator.orNotProvided(completion.systemFingerprint()));
 			judge(c, prompt, check, completion, row, outputs.get(outputs.size() - 1), tally);
 			if (completion.outputTokens() != null) {
 				row.put("reportedOutputTokens", completion.outputTokens());

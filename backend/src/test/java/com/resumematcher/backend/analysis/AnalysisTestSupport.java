@@ -85,4 +85,27 @@ public final class AnalysisTestSupport {
 				responseFormat);
 	}
 
+	/** With an explicit prompt version ({@code v2} or {@code v3}). */
+	public static GroundedAnalysisGenerator generator(OpenAiChatClient chatClient, String responseFormat,
+			String promptVersion) {
+		PersonalDataMinimizer minimizer = new PersonalDataMinimizer();
+		return new GroundedAnalysisGenerator(chatClient, minimizer, new ResumeSkillAnalyzer(FINDER, minimizer), FINDER,
+				responseFormat, promptVersion);
+	}
+
+	/** A prompt version's system message template, before the requirement check is filled in. */
+	public static String systemPromptTemplate(String promptVersion) {
+		return GroundedAnalysisGenerator.systemPromptTemplate(promptVersion);
+	}
+
+	/** SHA-256 (hex) of a prompt version's system message template, UTF-8. */
+	public static String systemPromptSha256(String promptVersion) {
+		try {
+			return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+					.digest(systemPromptTemplate(promptVersion).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 }

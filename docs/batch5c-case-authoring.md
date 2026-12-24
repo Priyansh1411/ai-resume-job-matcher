@@ -240,6 +240,19 @@ panel inside the Claude app. `openssl` asks for the passphrase without
 showing it. Never put the passphrase on the command line. Run every step in
 your private folder.
 
+**Step 0. Check the cases.** From the repository's `backend` folder, run
+the importer on your private folder:
+
+```bash
+./mvnw test -Dtest=Batch5cCaseValidation -Drjm.5c.cases=/absolute/path/to/your/private/folder
+```
+
+It only reads, and it prints file names, line numbers, rule names and
+counts, never case text. Fix every `ERROR` and repeat until it prints
+`NO ERRORS`. A `NOTE` is for you to check; it does not block sealing. The
+runner applies the same checks after the reveal, so a case that fails
+here would refuse the held-out phase later.
+
 **Step 1. Write the manifest,** once all 24 cases and `authorship.md` are
 final:
 
@@ -353,6 +366,12 @@ and a second labelling left out of the archive.
 **Step 7. Send the assistant the text of `heldout-5c.tar.enc.sha256`,** and
 store the passphrase in your password manager.
 
+**Before P2.** The texts from steps 2 and 7 are committed, with their own
+hashes pinned in the runner. So is the text from step 3, if you did the
+second labelling. The runner refuses every P2 request until they are. It
+reads only these committed files, never the archive, the held-out folder,
+a case or a label.
+
 **Reveal,** only after the assistant reports the commit that freezes `v3`
 and the runner:
 
@@ -365,9 +384,16 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in heldout-5c.tar.enc | tar -x
 ```
 
 Before the first held-out request, the runner checks every file against
-the committed manifests and refuses on any difference.
+the committed manifests and refuses on any difference. The folder must
+hold only the archive's files and `.gitkeep`: any other file, such as a
+`.DS_Store` that Finder creates, is refused by name. Delete it and run
+again.
 
 ## 8. Blank templates
+
+The same four templates are in
+`backend/src/test/resources/analysis-5c/templates/`. A test keeps them
+identical to this section.
 
 **Case file:** one per case, named `C01.md` to `C24.md`.
 
