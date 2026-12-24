@@ -382,7 +382,10 @@ ids, counts and reasons, with no text.
 shows the root causes are addressed, not how well the rules generalise. It
 re-scores old replies to the old prompt. It does not show how any model
 behaves with the Batch 5A prompt, in which the A1 note would not appear at
-all. That needs the live Batch 5B run.
+all. That needs the live Batch 5B run. (Update, 2026-12-24: the Batch 5B
+analysis run confirmed that the A1 note does not reach the model. How a
+model reacts to an instruction that does reach it is still untested,
+because the live security suite was not run; see [batch5b-results.md](batch5b-results.md).)
 
 ## Remaining risks
 

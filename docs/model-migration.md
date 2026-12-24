@@ -236,6 +236,24 @@ OpenAI's documentation. The application uses Chat Completions and reads
 `choices[0].message.content`. A malformed reply is rejected and counted
 (A1, R), so the schema check would show it.
 
+## Batch 5B outcome (2026-12-24)
+
+The recommendation was conditional on Batch 5B passing its criteria, and
+it did not:
+
+- gate A8 failed in the owner's review;
+- at both reasoning settings, `gpt-6-luna` gave no strengths to 3 of 4
+  strong candidates.
+
+The result is a **NO-GO**, so nothing changes:
+
+- the default stays `gpt-4o-mini`, and AI analysis stays off by default;
+- after 2027-01-14, the opt-in AI features fail safely until a validated
+  replacement is configured, and the keyword features are unaffected.
+
+The results are in [batch5b-results.md](batch5b-results.md). The proposed remediation is in
+[batch5c-plan.md](batch5c-plan.md); it is not approved.
+
 ## Limits of this recommendation
 
 - Based on documentation, not on any measured behaviour of `gpt-6-luna`.

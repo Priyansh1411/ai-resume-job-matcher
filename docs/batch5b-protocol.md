@@ -4,6 +4,16 @@
 been sent and no key exists. Running it needs the owner's explicit
 approval, given after this protocol is merged.
 
+(Update, 2026-12-24: run on 2026-12-24.
+
+- **Outcome:** NO-GO for migrating, because gate A8 failed in the owner's
+  review.
+- **Security suite:** not run. The owner held it until the analysis review
+  was complete; this is deviation D2.
+- **Results:** [batch5b-results.md](batch5b-results.md).
+
+The pre-registered content below is unchanged.)
+
 This document fixes what will be sent, what it may cost, how the results
 are judged and when the run stops. Everything here was decided before any
 live request, so no result can change it. The limits are enforced in code

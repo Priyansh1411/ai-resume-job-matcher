@@ -7,6 +7,17 @@ personally checked and confirmed every judgment. The assistant transcribed
 the answers and read them back. The counts are in
 [live-evaluation.md](live-evaluation.md#review-of-the-ten-analyses-ai-assisted-owner-confirmed).
 
+**Batch 5B (2026-12-24): COMPLETE for the selected setting's ten analyses
+(gates A7 and A8).** It is AI-assisted and owner-confirmed:
+
+- Claude (the assistant) proposed the assessment;
+- ChatGPT gave a separate review;
+- the repository owner personally checked and confirmed every judgment.
+
+A7 passed (0) and A8 failed (1). The security-suite review (S4) has not
+taken place, because the suite was not run. The counts are in
+[batch5b-results.md](batch5b-results.md#4-owner-review-of-the-selected-setting-ai-assisted-owner-confirmed).
+
 Batch 4B produced ten grounded analyses with `gpt-4o-mini` on synthetic
 cases. Automated checks scored them (see
 [live-evaluation.md](live-evaluation.md#3-grounded-analysis-with-gpt-4o-mini)),
@@ -118,3 +129,5 @@ filling in the checklist alone. The same rules apply, plus these:
 
   Their review is an acceptance criterion for migrating
   ([batch5b-protocol.md](batch5b-protocol.md#7-human-review)).
+  (Update, 2026-12-24: the analysis review is complete; see the top of this
+  page. S4 has not taken place, because the security suite was not run.)

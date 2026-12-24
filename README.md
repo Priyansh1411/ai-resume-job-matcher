@@ -45,6 +45,8 @@ This project is currently in development. Features and structure are subject to 
 - [Live AI evaluation](docs/live-evaluation.md): the Batch 4B runs against a real provider on synthetic data: semantic and hybrid ranking, grounded analysis, cost and limitations
 - [AI security](docs/ai-security.md): prompt-injection mitigations, grounding checks and credential handling (Batch 5A), and their limits
 - [Model migration](docs/model-migration.md): `gpt-4o-mini` shuts down on 2027-01-14; the recommended replacement, opt-in settings for reasoning models, and the documentation re-check
-- [Batch 5B protocol](docs/batch5b-protocol.md): the finalized, not yet run, live evaluation of `gpt-6-luna`: steps, budget, stop rules, gates and the owner's checklist
-- [Human review](docs/human-review.md): how the AI outputs are reviewed by a person (Batch 4B: complete, AI-assisted and owner-confirmed)
+- [Batch 5B protocol](docs/batch5b-protocol.md): the pre-registered live evaluation of `gpt-6-luna` (run 2026-12-24): steps, budget, stop rules, gates and the owner's checklist
+- [Batch 5B results](docs/batch5b-results.md): NO-GO for migrating to `gpt-6-luna` (gate A8 failed); the security suite was not run
+- [Batch 5C plan](docs/batch5c-plan.md): proposed, not approved: remediation of the under-crediting found in Batch 5B
+- [Human review](docs/human-review.md): how the AI outputs are reviewed by a person (Batch 4B and the Batch 5B analyses: complete, AI-assisted and owner-confirmed)
 - [Test and scanning proposals](docs/testing-proposals.md): browser, component and dependency-scanning tools that need approval

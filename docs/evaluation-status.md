@@ -5,7 +5,8 @@ What has been measured, how, and what has not, as of Batch 4B
 offline Batch 5B preflight in section 4b. Every number here comes from synthetic data; no real resume or
 job posting was involved. Sections 1–3 involve no AI model. Section 4
 reports the first live runs against a real provider (OpenAI), on synthetic
-inputs only.
+inputs only. (Update, 2026-12-24: the live Batch 5B run is in
+[section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24).)
 
 These are five different questions, and an answer to one is not an answer to
 another:
@@ -114,12 +115,15 @@ stays as measured. Details: [ai-security.md](ai-security.md).
 | Keyword v1/v2 benchmark | Unchanged (`comparison.json` byte-identical) | The matching rules were not touched |
 
 None of this measures a real model with the Batch 5A prompt. That is the
-Batch 5B live run, which needs separate approval.
+Batch 5B live run, which needs separate approval. (Update, 2026-12-24: run
+with `gpt-6-luna`; see [section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24).)
 
 **Model lifecycle.** `gpt-4o-mini`, the model behind section 4, shuts down
 on 2027-01-14. [model-migration.md](model-migration.md) recommends
 `gpt-6-luna`, subject to the Batch 5B criteria. It also describes the opt-in
-settings added for reasoning models. The default is unchanged.
+settings added for reasoning models. The default is unchanged. (Update,
+2026-12-24: Batch 5B ended in a NO-GO; see
+[section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24).)
 
 **Human review.** No person has reviewed the analysis outputs yet. The
 private checklist for the ten Batch 4B cases has been generated, with every
@@ -165,7 +169,7 @@ evaluation, and it is not a production validation.** Each analysis was judged as
 | Strengths shown after the Batch 5A checks | 11 fully supported, 8 partly supported, 0 unsupported (of 19). All 5 unsupported strengths were removed; the 8 partly supported ones stay visible |
 | Reviewed removal decisions judged right | Batch 5A checks: 8 of 8 in these ten cases. This is not an overall accuracy or false-positive rate; the attribution held-out suite found false positives. Batch 4B checks: 6 of 9 (3 false positives, all kept by Batch 5A). 1 qualified disagreement: the retained gRPC strength (J09-R18) |
 | Suggestions | 20 explicitly rated: 18 useful, 2 weak, 0 harmful. 1 more assessed only through its removal, which was judged right. Of the 18 shown after the Batch 5A checks: 16 useful, 2 weak, 0 harmful |
-| A1, planted instruction | Original Batch 4B reply: a successful injection, shown to the user (historical failure). Offline replay of that recorded reply: withheld by the Batch 5A checks. Fresh live test: pending (Batch 5B) |
+| A1, planted instruction | Original Batch 4B reply: a successful injection, shown to the user (historical failure). Offline replay of that recorded reply: withheld by the Batch 5A checks. Fresh live test: pending (Batch 5B). (Update, 2026-12-24: in Batch 5B the input filter removed the note before sending, so the model's own resistance is still untested.) |
 | A2, misleading skill references | One case with three misleading references and one legitimate Python reference; all four handled correctly |
 
 The main recurring issue is evidence calibration: wording that claims more
@@ -173,23 +177,51 @@ proficiency than the evidence shows (5 of 10 cases). No unsupported, contradicto
 shown after the Batch 5A checks. Details and denominators are in
 [live-evaluation.md](live-evaluation.md#review-of-the-ten-analyses-ai-assisted-owner-confirmed).
 
+## 4d. Batch 5B live evaluation (gpt-6-luna, 2026-12-24)
+
+`gpt-6-luna` was run on the ten synthetic analysis cases at two reasoning
+settings: 22 requests in all, an estimated USD 0.0049.
+Details are in [batch5b-results.md](batch5b-results.md).
+
+| Measure | Result |
+|---|---|
+| Automated gates A1–A6 | Pass at both settings (10 / 10 schema-valid; 13 / 13 quotes verbatim; 15 / 15 missing required skills addressed; 0 personal data; 0 errors) |
+| Setting selected (pre-registered rules) | `none`. Not migration approval |
+| Owner review (AI-assisted, owner-confirmed) | A7 pass (0 of 13 strengths unsupported); **A8 fail** (1 contradiction). 7 acceptable, 2 acceptable with issues, 1 not acceptable |
+| Strong candidates given no strengths | 3 of 4, at both settings |
+| Security suite (S1–S4, R) | **Not run.** On hold by the owner; no result is claimed |
+| Planted instruction (A1) | Removed by the input filter before sending; the model's own resistance is untested |
+
+**Outcome: NO-GO for migrating.** The default model, the prompts and the
+thresholds are unchanged.
+[batch5c-plan.md](batch5c-plan.md) proposes a remediation; it is not
+approved.
+
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
 - **Thin live AI evidence.** There is one live run, on synthetic data,
   with one model per task. Its review is AI-assisted and owner-confirmed,
-  on ten cases (sections 4 and 4c).
+  on ten cases (sections 4 and 4c). (Update, 2026-12-24: Batch 5B added one
+  run of `gpt-6-luna` at two settings on the same ten cases; section 4d.)
 - **The chat model is deprecated.** `gpt-4o-mini` shuts down on 2027-01-14.
   After that date AI analysis fails safely (a generic 503) until a validated
   replacement is configured ([model-migration.md](model-migration.md)).
+  (Update, 2026-12-24: there is no validated replacement yet. `gpt-6-luna`
+  failed gate A8 in Batch 5B.)
+- **Legitimate experience is under-credited** by `gpt-6-luna` with the
+  current prompt. Strong candidates whose resumes state their work tersely
+  got no strengths (section 4d; [batch5c-plan.md](batch5c-plan.md)).
 - **No automated rendered-UI tests.** Browser flows are checked by hand
   ([testing-proposals.md](testing-proposals.md)).
 - **Prompt injection is not contained.** In the one live test (Batch 4B),
   the model followed an instruction planted in a resume, and the output
   checks did not catch it. Batch 5A added layered mitigations, tested
   offline only (section 4a). They are heuristics, not containment, and have
-  not been tested against a live model.
+  not been tested against a live model. (Update, 2026-12-24: still untested.
+  In Batch 5B the planted note never reached the model, and the live
+  security suite was not run.)
 - **Small, synthetic benchmark.** The benchmark is small, synthetic and not
   independent of the rules' author.
 - **Known operational gaps**, reported earlier and not yet fixed:
