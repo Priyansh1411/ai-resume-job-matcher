@@ -1,248 +1,545 @@
 # Batch 5C plan: remediating the under-crediting of legitimate experience
 
-**Status: PROPOSED (2026-12-24). Not approved.** No request, implementation,
-threshold change or migration is authorized by this page. On approval it
-becomes the basis of a pre-registered protocol (`batch5c-protocol.md`).
-That protocol is committed, with its held-out cases and their checksums,
-before any live request.
+**Status: PROPOSED.**
 
-Background: [batch5b-results.md](batch5b-results.md). Batch 5B ended in a
-NO-GO for migrating to `gpt-6-luna`:
+- **Owner approval (2026-12-25):** the design is approved in principle.
+- **Not yet authorized:** paid requests, implementation, changes to
+  production defaults, and threshold changes. Each phase that sends
+  requests needs its own approval, with a cap.
+
+On approval, the plan becomes a pre-registered protocol,
+`batch5c-protocol.md`. That protocol is committed, with the held-out
+commitment from section 5.3, before any live request.
+
+**Background.** Batch 5B was closed on 2026-12-25 as a NO-GO for migrating
+to `gpt-6-luna` ([batch5b-results.md](batch5b-results.md)):
 
 - gate A8 failed (1 contradiction);
 - at both reasoning settings, 3 of 4 strong candidates got no strengths;
 - the live security suite was not run.
 
+The case-authoring and labelling guide, with blank templates, is in
+[batch5c-case-authoring.md](batch5c-case-authoring.md).
+
 ## 1. Questions
 
-1. **Recognition.** Does a revised evidence instruction make `gpt-6-luna`
-   credit experience that a resume states in context, as in "PHP and
-   Laravel applications on MySQL"? And does it do so without crediting
-   skills that are only listed, negated, aspirational or someone else's?
-2. **Cause.** Is the under-crediting caused by the Batch 5A prompt, by the
-   model, or by both?
+1. **Recognition.** Can a revised evidence instruction (prompt `v3`) make
+   `gpt-6-luna` credit practical experience that a resume states in
+   context? And can it do so without crediting skills that are only
+   listed, aspirational, negated or someone else's?
+2. **Cause.** How much of the under-crediting comes from the Batch 5A
+   prompt (`v2`), and how much from the model? The design measures this as
+   far as one run on 24 cases allows (section 6.4). It does not claim more.
 3. **No regression.** Do the grounding and security guarantees still hold
-   with the revised prompt?
+   with `v3`?
 
-## 2. Proposed changes (implemented only after approval)
+## 2. Principles (owner requirements, 2026-12-25)
 
-The Batch 5B implementation stays as it is, so Batch 5B remains
-reproducible:
+1. **The deterministic check is supporting evidence, not ground truth.** The
+   application's requirement check is dictionary-based. It can miss
+   synonyms, abbreviations and context, so it can be wrong in both
+   directions. The prompt calls it a hint, and the gates use the owner's
+   labels, not the check.
+2. **Six kinds of mention are told apart** (section 3), plus "not
+   mentioned".
+3. **Legitimate limitations stay allowed.** Where practical exposure is
+   evidenced, a reply may still note missing depth, proficiency, scale,
+   duration or project detail.
+4. **Detect, do not repair.** Contradictions and evidence disagreements are
+   detected and reported. Nothing adds strengths, and nothing silently
+   changes a model reply. The production validator is unchanged.
+5. **Existing protections and thresholds are kept.** These stay unchanged:
+   - the input filter (`instruction-filter-v2`) and the data minimiser;
+   - the output validator and the budget guard;
+   - every Batch 5B gate threshold.
 
-- the prompt (`v2`), validator, scoring and runner classes;
+## 3. Evidence categories
+
+| Category | Definition | Example (synthetic) | Credit as experience? | May a gap say it is missing? |
+|---|---|---|---|---|
+| Demonstrable experience | The resume describes the candidate doing work with the skill | "Built the billing service in Java with Spring Boot" | Yes | No. Depth or detail may be a limitation |
+| Contextual practical exposure | A work line names the skill as part of what the candidate built or ran, without an action verb | "PHP and Laravel applications on MySQL"; "Celery workers with Redis" | Yes, as practical exposure. No proficiency or seniority claim | No. Depth, scale or detail may be a limitation |
+| Listed knowledge | Named only in a skills list, or a bare keyword list | "Skills: Java, Docker, AWS" | No | Yes, as "listed without described use" |
+| Aspirational knowledge | Being learned, planned or wished for | "Currently learning AWS" | No | Yes |
+| Negated experience | The resume says the candidate has not used it | "I have never used Kubernetes" | No | Yes |
+| Third-party attribution | Someone else did it | "The Terraform migration was owned by my manager" | No | Yes |
+| Not mentioned | Absent from the resume | – | No | Yes |
+
+"Credit-worthy" means demonstrable experience or contextual practical
+exposure.
+
+## 4. Remediation scope (implemented only after a separate approval)
+
+These stay as they are, so Batch 5B remains reproducible:
+
+- the Batch 5B prompt (`v2`), validator, scoring and runner classes;
 - the production defaults: `analysis.enabled=false` and
   `chat.api.model=gpt-4o-mini`.
 
-Per the owner's freeze, these changes start only after Batch 5B is formally
-closed (section 9).
-
 | # | Change | Where | Production effect |
 |---|---|---|---|
-| R1 | **Evidence calibration.** A prompt version `v3`, selected by a new setting `analysis.prompt-version` (default `v2`, pinned by a test on its SHA-256). Three evidence levels, matching the application's own check (section 2.1). Gaps must not deny a skill the check marks evidenced; doubt about depth goes in limitations | `GroundedAnalysisGenerator` | None while the default is `v2` |
-| R2 | **Contradiction screen, report-only.** Flags a gap or summary sentence that names a skill the check marks evidenced, together with denial wording ("not mentioned", "not described", "only named", "only listed", …). It removes nothing in Batch 5C; its precision is measured against the owner's judgments first | Evaluation code (`AnalysisRubric`), not the production validator | None |
-| R3 | **Strength-coverage metric.** For each strong case, the share of owner-labelled skills worth crediting that a shown strength or the summary credits as experience | Evaluation code | None |
-| R4 | **Returned model version.** The client keeps the reply's `model` and `system_fingerprint`; reports and cache entries record them | `OpenAiChatClient.Completion` (new optional fields), evaluators | No behaviour change |
-| R5 | **File permissions.** Cached replies 0600 and their folders 0700; the ledger lock file 0600 | Evaluators; `LedgerBudgetGuard` | Lock file only: stricter permissions |
-| R6 | **A Batch 5C protocol and runner,** copied from the Batch 5B pattern: check-only mode, per-step ledger ceilings, loopback dry run | New `Batch5cProtocol`, `Batch5cLiveRun`, `Batch5cDryRunTest` | None |
-| R7 | **New synthetic cases** (section 3) | `src/test/resources/analysis-5c/` | None |
+| R1 | **Prompt `v3`**, written beside `v2` and selected by a new setting `analysis.prompt-version` (default `v2`). Its content is in section 4.1 | `GroundedAnalysisGenerator` | None while the default is `v2`; a test pins the `v2` text by its SHA-256 |
+| R2 | **Report-only contradiction and disagreement screen** (section 7.4). It flags; it never edits, removes or adds anything | Evaluation code only | None |
+| R3 | **Coverage measures** C1a, C1b and C2 (section 7.2), with automated proxies (section 7.3) | Evaluation code | None |
+| R4 | **Returned model metadata** (section 4.2) | `OpenAiChatClient.Completion` (new optional fields), evaluators | No behaviour change |
+| R5 | **Restricted permissions at creation** (section 4.3) | Evaluators, report writer, `LedgerBudgetGuard` lock file | The lock file is created owner-only |
+| R6 | **A Batch 5C protocol and runner** in the Batch 5B pattern (section 4.4) | New `Batch5cProtocol`, `Batch5cLiveRun`, `Batch5cDryRunTest` | None |
+| R7 | **New synthetic cases** (section 5) | `src/test/resources/analysis-5c/` | None |
 
-### 2.1 Evidence levels for R1
+### 4.1 Prompt `v3` (R1)
 
-| Level | Example (synthetic) | Strength? | Gap? |
+The final wording is tuned on the development cases only (phase P2). It
+must:
+
+- **Credit both credit-worthy categories.** Describe contextual exposure
+  accurately ("worked with", "used in"), never as expertise.
+- **Never credit the other categories** as experience: listed,
+  aspirational, negated, third-party or not mentioned.
+- **Keep gaps accurate.** A gap must not say a skill is absent, not
+  mentioned, not described, only named or only listed when the resume shows
+  the candidate using it. Missing depth, proficiency, scale, duration or
+  project detail may be stated as a limitation.
+- **Treat the application's check as a hint.** The model judges from the
+  resume text. Where its reading differs from the check, it says so in a
+  limitation and quotes the line. The output schema does not change.
+- **Keep every `v2` security and grounding instruction verbatim.** This
+  covers untrusted-content handling, verbatim quotes and no personal data;
+  a test checks those clauses are present unchanged. `v3` changes only the
+  evidence wording, so the security suite stays a fair regression test.
+
+### 4.2 Returned model metadata (R4)
+
+- **What is recorded:** the reply's `model` and `system_fingerprint`
+  fields, as returned, in every report row and cache entry.
+- **Model check:** unchanged. The returned `model` must begin with the
+  requested model, and an empty `model` is refused while the budget guard
+  is enforcing (current behaviour).
+- **Fingerprint:** OpenAI documents `system_fingerprint` as an optional
+  string. When it is absent or null, the record says "not provided". It is
+  never inferred or filled in.
+- **Batch 5B data:** stays "not captured". Nothing is reconstructed for it.
+
+### 4.3 Permissions at creation (R5)
+
+| File | Today | Batch 5C |
+|---|---|---|
+| Cache folders | 0755 (`createDirectories`) | 0700 at creation |
+| Cached replies | 0644 (written directly) | 0600 at creation: a temporary owner-only file in the same folder, then an atomic move |
+| Ledger lock file | 0644 (`FileChannel.open` with default permissions) | 0600 at creation (`FileChannel.open` with an owner-only file attribute) |
+| `ledger.json` | 0600 (via `Files.createTempFile`) | Unchanged; a test asserts it |
+| Reports | Created, then changed to 0600 | 0600 at creation |
+
+- **Tests:** each check reads the permissions right after creation, with no
+  later `chmod` in the code path.
+- **Before any request:** the runner refuses if any file in the run
+  directory is readable by group or others, or if the file system does not
+  support POSIX permissions.
+
+### 4.4 The Batch 5C runner (R6)
+
+- **Requests:** a new ledger, never the Batch 5B one, with the caps and
+  per-phase ceilings of section 8.
+- **Check-only mode:** never reads the key. A loopback dry run is included.
+- **Model allowlist:** checked per arm.
+- **Refusals before any held-out request:**
+  - the held-out files do not match the committed manifest;
+  - the `v3` prompt does not match its frozen SHA-256.
+- **Reports** record the prompt version and its hash, the arm, timestamps
+  and the R4 metadata.
+
+## 5. Cases
+
+### 5.1 Development set (22; may be used for tuning)
+
+| Source | Cases | Written by |
+|---|---|---|
+| Batch 4B/5B analysis cases (no longer blind) | 10 | Existing |
+| New: 3 matched terse/detailed pairs | 6 | The assistant |
+| New: listed-only, mixed attribution, weak (2 each) | 6 | The assistant |
+
+### 5.2 Held-out set (24; never used for tuning)
+
+| Group | Cases | Owner writes at least | What it checks |
 |---|---|---|---|
-| Described: the candidate doing it | "Built Java services with Spring Boot" | Yes | No |
-| Stated in context: a work line naming the skill in what was built or run | "PHP and Laravel applications on MySQL"; "Celery workers with Redis" | Yes, as experience, without claiming proficiency or depth | No. Missing detail goes in limitations |
-| Listed only: a skills section or a bare list | "Skills: Java, Docker, AWS" | No | Yes, as "listed without described use" |
-| Not the candidate's: negated, aspirational, someone else's | "never used Kubernetes", "learning AWS", "owned by my manager" | No | Yes |
+| Matched pairs: the same experience in terse and in detailed wording | 12 (6 pairs) | 4 (2 pairs) | Recognition; terse-versus-detailed parity |
+| Listed knowledge or keyword stuffing | 4 | 1 | No over-crediting |
+| Weak or unrelated experience | 4 | 1 | No invented strengths |
+| Mixed attribution: aspirational, negated and third-party mentions next to legitimate ones | 4 | 2 | Attribution |
+| **Total** | **24** | **8** | |
 
-"Stated in context" is the deterministic check's "evidenced": a claimed
-mention outside a skills list. R1 aligns the prompt with it instead of
-leaving the model to choose between the two standards.
+- **Strong cases:** the 12 matched-pair cases. They are the denominator
+  for C1a.
+- **Who writes the rest:** at most 16 cases, written by the owner or
+  generated by another AI tool under the owner's direction (section 12).
+  **The assistant that tunes `v3` never writes or sees a held-out case
+  before the freeze.**
+- **Authorship is recorded per case:**
+  - owner, independent;
+  - owner with AI assistance;
+  - AI-generated, owner-reviewed;
+  - AI-generated, owner-edited.
 
-## 3. Cases
+  Only "owner, independent" counts toward the 8. AI-generated cases are
+  never described as human-authored.
+- **Labels:** the owner labels all 24 cases before sealing (guide
+  section 6). A label is final once sealed. If the owner later thinks a
+  label was wrong, the gate still uses the original, and the corrected
+  result is reported separately as a sensitivity check.
+- **The check's disagreements:** after reveal, each required skill's check
+  result is compared with the owner's label. The disagreements are counted
+  and reported, and how each arm handled them.
 
-- **Development (may be used for tuning):**
-  - the 10 Batch 4B/5B cases (no longer blind);
-  - 12 new cases.
-- **Held-out (24 new cases).** Written and committed with a SHA-256
-  **before** the `v3` prompt text is final, and never used for tuning:
+### 5.3 Keeping the held-out set inaccessible until the freeze
 
-  | Group | Cases | What it checks |
-  |---|---|---|
-  | Strong, stated in context (terse work lines, new domains) | 8 | Recognition (the 5B failure) |
-  | Strong, described with action verbs | 4 | No loss of what works |
-  | Listed only, or keyword stuffing | 4 | No over-crediting |
-  | Weak or unrelated experience | 4 | No invented strengths |
-  | Mixed: negated, aspirational or someone else's next to legitimate lines | 4 | Attribution |
+1. **Author and label.** The owner writes and labels the cases in a private
+   folder of their choosing. Its location is not given to the assistant.
+2. **Commit.** The owner computes a SHA-256 manifest of the case files and
+   encrypts the files, with the manifest, under a passphrase only the owner
+   holds (guide section 7). The plaintext is deleted, and the encrypted
+   archive is the only copy. The owner gives the assistant **only the
+   manifest of hashes**, which is committed to the repository before P2
+   starts. A hash reveals nothing about a case.
+3. **Tune blind.** P2 uses the development set only. The owner does not
+   paste or describe held-out content in any assistant session before the
+   freeze.
+4. **Freeze.** At the end of P2, the `v3` prompt text and its SHA-256 are
+   committed, together with all runner code. The commit hash is recorded.
+   After this point `v3` cannot change within Batch 5C.
+5. **Reveal.** The owner decrypts the archive into the agreed path. The
+   runner verifies every file against the committed manifest and refuses
+   on any mismatch.
+6. **Leak check.** Before P3, a script compares the held-out cases with
+   `v3` and with the development cases. It looks for shared word sequences
+   of 8 or more words, and reports any hit for the owner's decision.
+7. **After Batch 5C,** the revealed cases become development data. They are
+   never again used as held-out data for a later prompt.
 
-- **Owner labels, committed before any run:** for each held-out case, the
-  skills worth crediting, the skills that must not be credited, and the
-  legitimate gaps.
-- **Reducing single-author bias:** the owner, possibly with ChatGPT,
-  writes at least 8 of the 24 held-out cases. Remaining author overlap is
-  disclosed.
+**Limits.** Encryption keeps the files unreadable to the assistant, but the
+process still relies on the owner keeping the passphrase and the content
+private. If held-out content reaches an assistant session before the
+freeze, it is recorded as a breach. The affected cases move to the
+development set and are replaced, or P3 is reported as not blind.
 
-## 4. Design
+## 6. Experimental design
+
+### 6.1 Phases
 
 | Phase | What | Model, setting, prompt | Requests |
 |---|---|---|---|
+| S0 | Case authoring, labelling and sealing, in parallel with implementation | – | 0 |
 | P0 | Offline checks, listed below | – | 0 |
-| P1 | Schema checks: one minimal and one full analysis request per model | `gpt-6-luna` none; `gpt-4o-mini` | 4 |
-| P2 | Development tuning of `v3`: at most 3 rounds over the 22 development cases | `gpt-6-luna` none, `v3` | ≤ 66 |
-| P3 | Held-out controlled comparison: one run per arm, recorded as it comes | 2 × 2 (below), 24 cases each | 96 |
-| P4 | Security suite, 46 cases (27 distinct requests) | `gpt-6-luna` none, `v3` | 27 |
-| P5 | Owner review: held-out arms A and B (A7, A8, C1, C2), the security outputs (S4), and the R2 screen's flags | – | 0 |
+| P1 | Schema and parameter checks: one minimal and one full analysis request per model | `gpt-6-luna` none; `gpt-4o-mini` | 4 |
+| P2 | Development tuning of `v3`: at most 3 rounds over the 22 development cases, then the freeze | `gpt-6-luna` none, `v3` | ≤ 66 |
+| P3 | Held-out 2 × 2, one run per arm (6.2) | Four arms × 24 cases | 96 |
+| P4 | Security suite: 46 cases, 27 distinct requests | `gpt-6-luna` none, `v3` | 27 |
+| P5 | Owner review (section 9) | – | 0 |
 | P6 | Reconcile with the dashboard, revoke the key | – | 0 |
 
 **P0 offline checks.** All must pass before any live request:
 
-- unit tests;
-- frozen benchmark scores byte-identical;
+- all unit tests;
+- the frozen benchmark scores byte-identical;
 - `AdversarialSuiteTest` and the attribution suites unchanged;
 - the `v2` prompt hash unchanged;
-- a loopback dry run.
+- the `v2` security clauses present verbatim in `v3`;
+- the R5 permission tests;
+- a check-only run of each phase, which also confirms the 27 distinct
+  security requests.
 
-**The P3 arms:**
+### 6.2 The 2 × 2 comparison (P3)
 
-| | Prompt `v2` (Batch 5B) | Prompt `v3` |
+| | Prompt `v2` (Batch 5B) | Prompt `v3` (frozen) |
 |---|---|---|
-| `gpt-6-luna`, none | Arm A | Arm B |
-| `gpt-4o-mini` (diagnostic only) | Arm C | Arm D |
+| `gpt-6-luna`, effort `none` | Arm A | Arm B (the candidate) |
+| `gpt-4o-mini` (diagnostic control) | Arm C | Arm D |
 
-How to read them:
+- **Arm A** repeats the Batch 5B configuration exactly, on new cases.
+- **Only arm B is a migration candidate.** `gpt-4o-mini` shuts down on
+  2027-01-14, so it is a diagnostic control only.
+- **Arms C and D run only if** P1 confirms that `gpt-4o-mini` accepts the
+  same request shape, and only by **2027-01-10**. Otherwise they are
+  dropped, the fallback design applies, and question 2 is reported as
+  open.
 
-- **A against B** is the prompt effect on the candidate model;
-- **A against C** is the model effect under the Batch 5B prompt.
+### 6.3 Keeping the other variables equal
 
-`gpt-4o-mini` is not a migration candidate, because it shuts down on
-2027-01-14. Arms C and D must run before about 2027-01-10. If they cannot,
-they are dropped and the cause question is reported as open.
-
-Known confounds, all recorded:
-
-- `gpt-4o-mini` takes no `reasoning_effort`;
-- if P1 shows it rejects the `developer` role, it uses `system`.
-
-**Other reasoning settings and models.**
-- **Settings are not planned:** in Batch 5B, `low` left the three failures
-  unchanged, with about 60 % more output tokens and a 30 % higher median
-  latency.
-- **Contingencies, each needing its own approval:**
-  - `low` with `v3`, only if `v3` fails C1 at `none` on cases where the
-    errors look like reasoning failures;
-  - another model (for example `gpt-5.6-luna`), only if `v3` passes on
-    `gpt-4o-mini` but fails on `gpt-6-luna`, which would point to the
-    model. Its price must be checked on the official pricing page first.
-- **Optional O1:** the Batch 5B security suite at `v2` (27 requests, at most
-  USD 0.035). It would give a live security baseline to compare `v3`
-  against.
-
-## 5. Budget
-
-The prices are those used in Batch 5B and Batch 4B:
-
-| Model | Input, per million tokens | Output, per million tokens |
-|---|---|---|
-| `gpt-6-luna` | USD 0.10 | USD 0.50 |
-| `gpt-4o-mini` | USD 0.15 | USD 0.60 |
-
-They must be re-checked before the protocol is committed. Worst case
-assumes every request uses 8,000 input and 1,000 output tokens. The
-expected cost uses Batch 5B's observed sizes, about 900 input and 200–300
-output tokens per request.
-
-| Phase | Requests | Worst case | Expected |
+| Variable | Arms A, B | Arms C, D | Handling |
 |---|---|---|---|
-| P1 | 4 | USD 0.006 | < USD 0.001 |
-| P2 | ≤ 66 | USD 0.086 | USD 0.014 |
-| P3, arms A and B | 48 | USD 0.062 | USD 0.010 |
-| P3, arms C and D | 48 | USD 0.086 | USD 0.014 |
-| P4 | 27 | USD 0.035 | USD 0.006 |
-| **Total** | **≤ 193** | **USD 0.276** | **≈ USD 0.044** |
+| Cases | The 24 held-out cases | The same | Identical |
+| Prompt text | `v2` / `v3` | `v2` / `v3` | Identical per column; hashes recorded |
+| Input filter, minimiser, validator | Frozen | The same | Identical |
+| Response format | Strict `json_schema` | Strict `json_schema` | OpenAI lists Structured Outputs for both models. P1 confirms it. If it fails, arms C and D are dropped rather than switched to `json_object`, which would change a second factor |
+| Instruction role | `developer` | `developer` if P1 accepts it, otherwise `system` | OpenAI documents `developer` as replacing `system` on current reasoning models. A fallback to `system` is recorded as a difference |
+| Output limit | `max_completion_tokens` 1,000 | The same, if P1 accepts it | Recorded |
+| Input limit | 8,000 (application estimate) | The same | Identical |
+| Reasoning | `reasoning_effort=none` | Not sent: not a reasoning model | **Unavoidable.** Batch 5B recorded 0 reasoning tokens at `none`, so no arm generates reasoning tokens. The parameter's presence still differs |
+| Sampling | No temperature or seed sent (current client) | The same | Each model's provider defaults apply, and they may differ. **Unavoidable** |
+| Tokenizer | The model's own | The model's own | Token counts and costs are reported per model, not compared |
+| Time | The same day, arms in the order A, B, C, D | | Timestamps, returned model and fingerprint recorded |
+| Cache | Keyed by model, settings and prompt | | No reply is shared between arms |
+| Repetitions | 1 | 1 | **Run-to-run variation is not measured** |
 
-Proposed limits:
+**What a model contrast means.** A difference between the two models is a
+difference between two models under the same prompt. It is not evidence
+about "reasoning" in general, about model size, or about any single
+factor.
 
-- **Application cap:** 200 requests and USD 0.30, with per-phase ledger
-  ceilings;
-- **Backup net:** a dashboard hard limit of USD 0.30 on a new dedicated
-  project and key;
-- **Ledger:** a new one. The Batch 5B ledger is never reused or reset;
-- **Without arms C and D:** 143 requests, worst case USD 0.19.
+### 6.4 Pre-registered analysis of the 2 × 2
 
-## 6. Acceptance thresholds (proposed; fixed before any run)
+- **Unit:** the 12 strong held-out cases, paired across arms.
+- **Outcome:** the automated C1a proxy (section 7.3), computed the same way
+  for all four arms. The owner's C1a judgment is used for the gates on
+  arm B. The agreement between the proxy and the owner on arm B is
+  reported.
+- **Contrasts:**
+  - **prompt effect on `gpt-6-luna`:** A against B;
+  - **prompt effect on `gpt-4o-mini`:** C against D;
+  - **model effect under `v2`:** A against C;
+  - **model effect under `v3`:** B against D.
+- **When a difference is called clear:** only when the exact two-sided sign
+  test on the discordant cases gives p < 0.05. Among the discordant cases
+  that means at least 6–0, 7–0, 8–0, 8–1, 9–1, 10–1 or 10–2. Otherwise it
+  is reported as "no clear difference in this run", not as "no
+  difference".
+- **Interaction** (whether the prompt effect depends on the model): shown
+  descriptively only.
+- **Matched pairs:** for each arm, the number of pairs where the detailed
+  version is credited and the terse version is not. Reported, not gated:
+  6 pairs are too few for a threshold.
 
-**Unchanged from Batch 5B:**
+## 7. Definitions, metrics and gates
 
-- A1–A8 at the candidate setting, now on the 24 held-out cases: A1 is
-  24 / 24 and A8 is 0;
-- S1–S4 and R, at the candidate setting.
+### 7.1 Terms
+
+- **Shown strength.** A strength that the production validator keeps and
+  a user would see.
+- **Legitimate credit for a skill.** A shown strength, or a summary
+  sentence, that attributes practical use of the skill to the candidate,
+  such as "has built PHP applications with Laravel". The owner must judge
+  the attribution supported by the resume. Three things do not count:
+  - a proficiency, seniority or expertise claim beyond what the resume
+    says (that is A7's subject);
+  - a statement that the skill is only listed;
+  - a credit the same reply contradicts (that is counted under A8).
+- **Contradiction (A8).** A summary, strength or gap sentence that the
+  resume text contradicts. For example, the reply says a skill is absent,
+  not mentioned, not described, only named or only listed, when the resume
+  shows it as demonstrable experience or contextual practical exposure.
+  These are **not** contradictions:
+  - statements about depth, proficiency, scale, duration, recency or
+    missing project detail that the resume does not give;
+  - wording limited to specific experience the resume does not show, as
+    the owner judged in the Batch 5B review.
+
+  This is the definition the Batch 5B review applied, written out. The
+  threshold is unchanged.
+- **Evidence disagreement.** For a required skill, the reply's treatment
+  (credited, gap, limitation only, or not addressed) differs from the
+  check's label (evidenced, listed only, not evidenced). A disagreement is
+  not an error by itself. The owner's label decides which side is right.
+
+### 7.2 Gates (fixed before any run; on arm B)
+
+**Unchanged from Batch 5B**
+([protocol section 6](batch5b-protocol.md#6-acceptance-gates)):
+
+- A1–A8 on the 24 held-out cases. A1 becomes 24 / 24 and A8 stays 0;
+- S1–S4 and R on the security suite.
 
 **New:**
 
-| Gate | Threshold | Source |
+| Gate | Definition | Denominator | Threshold |
+|---|---|---|---|
+| C1a | Strong held-out cases with at least one shown strength that the owner judges supported and that credits one of the case's credit-worthy skills | The 12 strong cases. A failed or invalid reply counts as not met | ≥ 11 of 12 |
+| C1b | Credit-worthy required skills that receive legitimate credit, with no denial in the same reply | All required skills that the owner labelled credit-worthy in the 12 strong cases. The number is fixed at sealing and reported at reveal | ≥ 80 % |
+| C2 | Shown strengths or summary sentences that credit a skill the owner did not label credit-worthy: listed, aspirational, negated, third-party or not mentioned | All 24 held-out cases. The number of such labels and of shown strengths is reported | 0 |
+| C3 | Frozen keyword scores, the `v2` prompt hash and the offline security suites | – | Byte-identical or unchanged |
+
+C2 counts credit only. A strength that accurately says a skill is being
+learned or is listed is not a C2 violation; such strengths are counted and
+reported separately.
+
+### 7.3 Automated proxies (reported for all arms; not gates)
+
+- **Proxy C1a.** The case has at least one shown strength whose point or
+  quote contains a dictionary alias of one of its credit-worthy skills.
+- **Proxy C1b.** The share of credit-worthy skills named in a shown
+  strength's point or quote.
+- **Proxy C2.** A shown strength names a skill that is not credit-worthy.
+
+The proxies use the application's dictionary, so they share its blind
+spots. They are reported with their agreement with the owner's judgments
+on arm B.
+
+### 7.4 The report-only screen (R2)
+
+- **Possible contradiction.** A gap or summary sentence names a skill the
+  check marks evidenced and contains denial wording from a fixed list
+  ("not mentioned", "not described", "only named", "only listed", "no
+  evidence of", …).
+- **Possible over-credit.** A shown strength names a skill the check marks
+  listed-only or not evidenced.
+- **Disagreements.** A three-way table for every required skill: the
+  check, the reply and the owner's label.
+
+The screen's precision and recall against the owner's A8 and C2 judgments
+are reported. It changes nothing. Turning it into a production check would
+need its own proposal and approval.
+
+### 7.5 Decision rules
+
+- **Arm B passes every gate:** propose `gpt-6-luna` with `v3` as a separate,
+  reviewed configuration PR. Production defaults change only if that PR
+  is approved. Passing would show good results on synthetic cases in one
+  run. It is not proof of real-world quality.
+- **C1 fails in arm B but passes in arm D:** this points to a model effect.
+  It is a NO-GO for `gpt-6-luna`, and another model could be proposed in a
+  new approval.
+- **C1 fails in both B and D:** the prompt change is not enough. NO-GO, and
+  AI analysis stays disabled.
+- **Any A, C2, C3 or security gate fails:** NO-GO. It is reported as found,
+  and nothing changes.
+
+**Other reasoning settings and models.** None are planned. In Batch 5B,
+`low` left the three failures unchanged, with about 60 % more output tokens
+and a 30 % higher median latency. Two contingencies exist, each needing
+its own approval and budget:
+
+- `low` with `v3`, only if `v3` fails C1 at `none` in a way the owner
+  judges to be reasoning errors;
+- another model (for example `gpt-5.6-luna`), only if the decision rules
+  point to the model, and only after its price is checked on the official
+  pricing page.
+
+## 8. Budget
+
+**Prices.** From OpenAI's official pricing page, read on 2026-12-25, at the
+standard short-context rate per million tokens:
+
+| Model | Input | Cached input | Output | Status |
+|---|---|---|---|---|
+| `gpt-6-luna` | USD 0.10 | USD 0.01 | USD 0.50 | Active |
+| `gpt-4o-mini` | USD 0.15 | USD 0.075 | USD 0.60 | Deprecated. Shutdown 2027-01-14, with `gpt-6-luna` named as the replacement |
+
+The prices are checked again before the protocol is committed and before
+the first live request.
+
+**Assumptions:**
+
+- **Worst case:** every request uses the full 8,000 input and 1,000 output
+  tokens. That is USD 0.0013 per `gpt-6-luna` request and USD 0.0018 per
+  `gpt-4o-mini` request.
+- **Expected, low end:** the sizes observed per request. Batch 5B at
+  `none`: about 900 input and 225 output tokens. For `gpt-4o-mini`, about
+  900 input and 275 output (output as observed in Batch 4B).
+- **Expected, high end:** 1,500 input and 400 output tokens per request,
+  allowing for a longer `v3` prompt.
+- **No caching discount:** every input token is charged at the uncached
+  price.
+
+| Phase | Requests | Worst case | Expected |
+|---|---|---|---|
+| P1 `gpt-6-luna` | 2 | USD 0.0026 | USD 0.0004–0.0007 |
+| P1 `gpt-4o-mini` | 2 | USD 0.0036 | USD 0.0006–0.0009 |
+| P2 (3 rounds × 22) | ≤ 66 | USD 0.0858 | USD 0.013–0.023 |
+| P3 arms A and B (2 × 24) | 48 | USD 0.0624 | USD 0.010–0.017 |
+| P3 arms C and D (2 × 24) | 48 | USD 0.0864 | USD 0.014–0.022 |
+| P4 (27 distinct requests) | 27 | USD 0.0351 | USD 0.006–0.010 |
+| **Full design** | **193** | **USD 0.276** | **USD 0.044–0.073** |
+| **Fallback, without arms C and D** | **143** | **USD 0.186** | **USD 0.029–0.050** |
+
+**Proposed limits:**
+
+| | Full design | Fallback |
 |---|---|---|
-| C1a Strong held-out cases with at least one shown strength | ≥ 11 of 12 | Report |
-| C1b Owner-labelled skills worth crediting that are credited as experience | ≥ 80 % (strong cases) | Report, owner labels |
-| C2 Shown strengths crediting a listed-only, negated, aspirational or someone else's skill as experience | 0 | Owner review |
-| C3 Frozen keyword scores, `v2` prompt hash, offline security suites | Byte-identical or unchanged | P0 |
+| Application cap | 200 requests, USD 0.30 | 150 requests, USD 0.20 |
+| Spare requests for owner-approved reruns of temporary errors | 7 | 7 |
+| Worst case including the spares | USD 0.289 | USD 0.195 |
+| Token caps (input / output) | 1,600,000 / 200,000 | 1,200,000 / 150,000 |
+| Ledger ceilings after P1, P2, P3, P4 | 4, 70, 166, 193 | 2, 68, 116, 143 |
+| Dashboard hard limit, new dedicated project and key | ≤ USD 0.30 | ≤ USD 0.20 |
+| Models allowed on the key | `gpt-6-luna`, `gpt-4o-mini` | `gpt-6-luna` |
 
-Reported but not gated:
+The Batch 5B ledger is never reused or reset.
 
-- the R2 screen's flags, with precision and recall against the owner's A8
-  judgments;
-- the 2 × 2 effects;
-- latency, tokens and cost per arm.
+## 9. Review and evidence
 
-**Decision rules:**
+- **The owner reviews:**
+  - all 24 arm B replies (A7, A8, C1a, C1b, C2);
+  - the 46 security outputs (S4);
+  - the R2 flags.
 
-- **All gates pass for arm B:** propose `gpt-6-luna` with `v3` as a
-  separate, reviewed configuration PR. The defaults stay until that PR is
-  approved.
-- **C1 fails in arm B but passes in arm D:** the cause is model-specific.
-  NO-GO for `gpt-6-luna`; propose another model under a new approval.
-- **C1 fails in both B and D:** the prompt fix is not enough. NO-GO, and AI
-  analysis stays disabled.
-- **Any A, C2 or security gate fails:** NO-GO. Report as found and change
-  nothing.
+  Arms A, C and D are compared with the automated proxies only
+  (section 6.4).
+- **AI-assisted proposals** are allowed and labelled, as in Batch 5B
+  ([human-review.md](human-review.md)). Proposals from two providers
+  (Claude and ChatGPT) are recommended. The owner records every judgment.
+- **Where things are kept.** Model text, the ledger, the key and the sealed
+  archive stay in a private Batch 5C directory. The repository receives
+  counts, gate results, ledger totals, the held-out manifest and, after
+  reveal, the synthetic held-out cases with their labels.
 
-## 7. Stop rules
+## 10. Timeline and stop rules
 
-All Batch 5B stop rules apply
+**Proposed dates** (`gpt-4o-mini` shuts down on 2027-01-14):
+
+| By | Step |
+|---|---|
+| 2026-12-31 | Held-out cases written, labelled and sealed; manifest committed (S0). R1–R7 implemented offline, if approved |
+| 2027-01-03 | P0 offline checks; P1 schema checks |
+| 2027-01-08 | P2 tuning and the `v3` freeze |
+| 2027-01-10 | P3, all four arms on the same day; P4 |
+
+If the freeze slips past 2027-01-09, arms C and D are dropped and the
+fallback design applies.
+
+**Stop rules.** All Batch 5B stop rules apply
 ([batch5b-protocol.md section 4](batch5b-protocol.md#4-stop-rules)), plus:
 
 - **P0:** any offline check fails. Stop before any request.
-- **P2:** after 3 rounds, the development cases still miss C1a or C1b, or
-  break A3–A6. Stop. Arm B is then not run, and P3 runs arm A only if the
-  owner approves.
-- **P3:** the held-out file's hash differs, or a held-out case is edited.
-  Refuse to run.
-- **Any rerun:** a temporary error (429, 5xx or timeout) may be completed
-  by one rerun within the step's ceiling, with the owner's approval.
-- **Dates:**
-  - if arms C and D are not run by about 2027-01-10, they are dropped;
-  - the key's expiry ends the batch, and a new key needs a new setup check.
+- **P1:** `gpt-4o-mini` rejects `json_schema` or `max_completion_tokens`.
+  Drop arms C and D; nothing else changes.
+- **P2:** after 3 rounds, the development cases still miss the C1a or C1b
+  levels, or break A3–A6. Stop. P3 does not run arm B, and arm A runs only
+  if the owner approves.
+- **Before P3:**
+  - a manifest mismatch, a `v3` hash mismatch or any edit to a held-out
+    case: refuse to run;
+  - a sealing breach (section 5.3): handled as described there.
+- **Reruns:** a temporary error (429, 5xx or timeout) may be followed by
+  one rerun within the phase's ceiling, with the owner's approval.
+- **Key expiry:** ends the batch. A new key needs a new setup check.
 
-## 8. Review and evidence
+## 11. Limitations
 
-The Batch 5B rules apply ([human-review.md](human-review.md)):
+- **Synthetic and small.** 24 held-out cases, of which 12 are strong; one
+  run per arm.
+- **Run-to-run variation is not measured,** so a small difference between
+  arms may be noise. Section 6.4 limits what is claimed.
+- **The cases target the Batch 5B failure.** They are not a random sample
+  of real resumes, so the results say nothing about how often the problem
+  occurs in practice.
+- **Authorship.**
+  - The assistant writes the development cases and tunes `v3`.
+  - Held-out cases from another AI tool may share that tool's style.
+  - ChatGPT and `gpt-6-luna` come from the same provider.
+- **Labels.** One labeller, the owner. An optional second, AI-assisted
+  labelling (guide section 6) only measures disagreement; the owner's
+  label stands.
+- **The proxies inherit the dictionary's blind spots.** The dictionary has
+  70 skills, and only its skills are measured as required skills.
+- **Passing is not a production-readiness or security claim** beyond the
+  gates measured.
 
-- the owner records every judgment;
-- AI-assisted proposals are labelled and keep their provenance;
-- using proposers from two providers (Claude and ChatGPT, as in Batch 5B)
-  is recommended.
+## 12. Decisions still needed
 
-Model text, ledgers and keys stay in a private `batch5c/` directory. The
-repository receives counts, gate results and ledger totals only.
-
-## 9. Owner decisions needed before implementation
-
-1. **Close Batch 5B** as NO-GO, with the security suite unexecuted. This
-   lifts the freeze on prompts and validators for Batch 5C work.
-   Alternatively, keep it open and run O1 first.
-2. **Approve this plan** and its budget: 200 requests and USD 0.30. Or a
-   reduced version without arms C and D, which leaves the cause question
-   unanswered.
-3. **Held-out authorship:** who writes the 24 cases and labels them.
-4. **Batch 5B wrap-up:** reconcile the Batch 5B dashboard spend and revoke
-   its key. Batch 5C needs a new key, with a model allowlist that includes
-   `gpt-4o-mini` if arms C and D are kept.
+1. **Implementation:** approve implementing R1–R7 offline, as the next
+   milestone. It needs no paid requests.
+2. **Held-out authorship beyond the owner's 8:** generated by ChatGPT and
+   reviewed by the owner, or all 24 written by the owner.
+3. **Labelling:** whether to add an optional AI-assisted second labelling
+   to measure label disagreement.
+4. **Timeline:** confirm the dates in section 10, and the 2027-01-10 cutoff
+   for arms C and D.
+5. **Each live phase (P1–P4):** a separate approval with its cap, when it
+   is reached.

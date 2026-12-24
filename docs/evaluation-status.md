@@ -193,9 +193,11 @@ Details are in [batch5b-results.md](batch5b-results.md).
 | Planted instruction (A1) | Removed by the input filter before sending; the model's own resistance is untested |
 
 **Outcome: NO-GO for migrating.** The default model, the prompts and the
-thresholds are unchanged.
-[batch5c-plan.md](batch5c-plan.md) proposes a remediation; it is not
-approved.
+thresholds are unchanged. The owner closed Batch 5B on 2026-12-25, with the
+security suite unexecuted.
+[batch5c-plan.md](batch5c-plan.md) proposes a remediation. Its design was
+approved in principle on 2026-12-25; no implementation or request is
+authorized yet.
 
 ## 5. Production readiness
 

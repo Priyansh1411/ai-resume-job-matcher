@@ -1,5 +1,7 @@
 # Batch 5B results: live evaluation of `gpt-6-luna` (2026-12-24)
 
+**Status: closed by the owner on 2026-12-25.**
+
 **Outcome: NO-GO for migrating.** Gate A8 failed in the owner's review
 (1 contradiction; threshold 0). Nothing was changed:
 
@@ -8,7 +10,9 @@
 - the prompts, validators, scoring logic and thresholds are unchanged.
 
 The live security suite was **not run**. The owner put it on hold until the
-analysis review was complete, so no security gate has a result.
+analysis review was complete, so no security gate has a result. It stays
+unexecuted after the closure (deviation D2). This batch does not validate
+security or production readiness.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -28,7 +32,7 @@ proposed follow-up is in [batch5c-plan.md](batch5c-plan.md).
 | 5 | `security-suite` | 0 | 22 | **Not run: on hold by the owner** (section 6) |
 | 6 | Human review, A7 and A8 | 0 | 22 | Complete. A7 pass, **A8 fail** (section 4) |
 | 6 | Human review, S4 | 0 | 22 | Not applicable: no security outputs exist |
-| 7 | Reconcile with the dashboard, revoke the key | 0 | 22 | Pending (owner) |
+| 7 | Reconcile with the dashboard, revoke the key | 0 | 22 | Pending (owner, separately from the closure) |
 
 Every step ran once, with no retries, provider errors, refusals or
 truncations. Each live step was preceded by a check-only run that sent

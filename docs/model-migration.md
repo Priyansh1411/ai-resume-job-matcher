@@ -245,14 +245,16 @@ it did not:
 - at both reasoning settings, `gpt-6-luna` gave no strengths to 3 of 4
   strong candidates.
 
-The result is a **NO-GO**, so nothing changes:
+The result is a **NO-GO**, and the owner closed Batch 5B on 2026-12-25. Nothing
+changes:
 
 - the default stays `gpt-4o-mini`, and AI analysis stays off by default;
 - after 2027-01-14, the opt-in AI features fail safely until a validated
   replacement is configured, and the keyword features are unaffected.
 
 The results are in [batch5b-results.md](batch5b-results.md). The proposed remediation is in
-[batch5c-plan.md](batch5c-plan.md); it is not approved.
+[batch5c-plan.md](batch5c-plan.md). Its design was approved in principle on
+2026-12-25; no implementation or request is authorized yet.
 
 ## Limits of this recommendation
 
