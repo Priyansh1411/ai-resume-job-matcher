@@ -414,6 +414,15 @@ all. That needs the live Batch 5B run.
 - **The checks can remove good items.** Since Batch 4B the removals are
   stricter for listed skills and looser for short quotes and conditional
   suggestions. A human review of the before/after items is still pending.
+  (Update, 2026-12-24: reviewed; the review was AI-assisted and
+  owner-confirmed, on ten cases. The owner judged all 8 reviewed Batch 5A
+  removal decisions right. That is the correctness of those decisions, not
+  an overall false-positive rate. The 3 Batch 4B removals judged false
+  positives are kept now. There is 1 qualified disagreement: J09-R18's gRPC
+  strength is kept, though the owner would remove or weaken it. The
+  attribution held-out false positives (HA06, HA20) and miss (HA12) above
+  still stand, so the risk remains. See
+  [live-evaluation.md](live-evaluation.md#review-of-the-ten-analyses-ai-assisted-owner-confirmed).)
 
 Model output is never treated as verified truth: the interface labels it AI
 text, and only the checks described here are applied.

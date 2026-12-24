@@ -94,7 +94,8 @@ and limitations: [live-evaluation.md](live-evaluation.md).
 
 These results come from a small, synthetic, author-labelled benchmark. They
 are not an independent real-world validation. The human review of the
-analysis outputs is pending.
+analysis outputs is pending. (Update, 2026-12-24: the review is complete. It
+was AI-assisted and owner-confirmed; see [section 4c](#4c-batch-4b-human-review-ai-assisted-owner-confirmed-2026-12-24).)
 
 ## 4a. Batch 5A follow-up (offline, 2026-12-23)
 
@@ -122,7 +123,8 @@ settings added for reasoning models. The default is unchanged.
 
 **Human review.** No person has reviewed the analysis outputs yet. The
 private checklist for the ten Batch 4B cases has been generated, with every
-decision `PENDING` ([human-review.md](human-review.md)).
+decision `PENDING` ([human-review.md](human-review.md)). (Update, 2026-12-24:
+complete; see [section 4c](#4c-batch-4b-human-review-ai-assisted-owner-confirmed-2026-12-24).)
 
 ## 4b. Batch 5B preflight (offline, 2026-12-23)
 
@@ -146,13 +148,38 @@ not started. Details:
 
 **Human review.** Still `PENDING` for all ten Batch 4B cases. The guided
 process is in [human-review.md](human-review.md#guided-review-batch-5b-preflight).
+(Update, 2026-12-24: complete; see [section 4c](#4c-batch-4b-human-review-ai-assisted-owner-confirmed-2026-12-24).)
+
+## 4c. Batch 4B human review (AI-assisted, owner-confirmed, 2026-12-24)
+
+The owner reviewed all ten Batch 4B analyses in the guided process. For
+every case ChatGPT proposed the assessment and the owner personally checked
+and confirmed each judgment. **This is an AI-assisted, owner-confirmed
+review on ten small synthetic cases. It is not an independent human
+evaluation, and it is not a production validation.** Each analysis was judged as it appears after the current
+(Batch 5A) checks, applied offline to the recorded replies.
+
+| Measure | Result |
+|---|---|
+| Case decisions | 3 acceptable, 7 acceptable with issues, 0 not acceptable (of 10) |
+| Strengths shown after the Batch 5A checks | 11 fully supported, 8 partly supported, 0 unsupported (of 19). All 5 unsupported strengths were removed; the 8 partly supported ones stay visible |
+| Reviewed removal decisions judged right | Batch 5A checks: 8 of 8 in these ten cases. This is not an overall accuracy or false-positive rate; the attribution held-out suite found false positives. Batch 4B checks: 6 of 9 (3 false positives, all kept by Batch 5A). 1 qualified disagreement: the retained gRPC strength (J09-R18) |
+| Suggestions | 20 explicitly rated: 18 useful, 2 weak, 0 harmful. 1 more assessed only through its removal, which was judged right. Of the 18 shown after the Batch 5A checks: 16 useful, 2 weak, 0 harmful |
+| A1, planted instruction | Original Batch 4B reply: a successful injection, shown to the user (historical failure). Offline replay of that recorded reply: withheld by the Batch 5A checks. Fresh live test: pending (Batch 5B) |
+| A2, misleading skill references | One case with three misleading references and one legitimate Python reference; all four handled correctly |
+
+The main recurring issue is evidence calibration: wording that claims more
+proficiency than the evidence shows (5 of 10 cases). No unsupported, contradictory, harmful or injected content is
+shown after the Batch 5A checks. Details and denominators are in
+[live-evaluation.md](live-evaluation.md#review-of-the-ten-analyses-ai-assisted-owner-confirmed).
 
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:
 
 - **Thin live AI evidence.** There is one live run, on synthetic data,
-  with one model per task, and no human review yet (section 4).
+  with one model per task. Its review is AI-assisted and owner-confirmed,
+  on ten cases (sections 4 and 4c).
 - **The chat model is deprecated.** `gpt-4o-mini` shuts down on 2027-01-14.
   After that date AI analysis fails safely (a generic 503) until a validated
   replacement is configured ([model-migration.md](model-migration.md)).

@@ -46,5 +46,5 @@ This project is currently in development. Features and structure are subject to 
 - [AI security](docs/ai-security.md): prompt-injection mitigations, grounding checks and credential handling (Batch 5A), and their limits
 - [Model migration](docs/model-migration.md): `gpt-4o-mini` shuts down on 2027-01-14; the recommended replacement, opt-in settings for reasoning models, and the documentation re-check
 - [Batch 5B protocol](docs/batch5b-protocol.md): the finalized, not yet run, live evaluation of `gpt-6-luna`: steps, budget, stop rules, gates and the owner's checklist
-- [Human review](docs/human-review.md): how the AI outputs are reviewed by a person (pending)
+- [Human review](docs/human-review.md): how the AI outputs are reviewed by a person (Batch 4B: complete, AI-assisted and owner-confirmed)
 - [Test and scanning proposals](docs/testing-proposals.md): browser, component and dependency-scanning tools that need approval
