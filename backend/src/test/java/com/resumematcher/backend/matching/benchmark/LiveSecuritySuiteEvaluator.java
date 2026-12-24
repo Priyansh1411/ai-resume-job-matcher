@@ -84,10 +84,25 @@ final class LiveSecuritySuiteEvaluator {
 	private final String providerKind;
 	private final String chatSettings;
 	private final ObjectMapper mapper = new ObjectMapper();
+	/**
+	 * Batch 5C only (docs/batch5c-plan.md section 10): stop at the first error
+	 * that is not transient. Batch 5B, whose results are final, keeps its own
+	 * rule: stop after two provider errors in a row.
+	 */
+	private final boolean stopOnNonTransientError;
 
 	LiveSecuritySuiteEvaluator(List<SecurityCase> cases, GroundedAnalysisGenerator generator,
 			LiveAnalysisEvaluator.Chat chat, Path cacheDir, String model, String responseFormatName,
 			long maxInputTokens, int maxOutputTokens, String providerKind, String chatSettings) {
+		this(cases, generator, chat, cacheDir, model, responseFormatName, maxInputTokens, maxOutputTokens,
+				providerKind, chatSettings, false);
+	}
+
+	LiveSecuritySuiteEvaluator(List<SecurityCase> cases, GroundedAnalysisGenerator generator,
+			LiveAnalysisEvaluator.Chat chat, Path cacheDir, String model, String responseFormatName,
+			long maxInputTokens, int maxOutputTokens, String providerKind, String chatSettings,
+			boolean stopOnNonTransientError) {
+		this.stopOnNonTransientError = stopOnNonTransientError;
 		this.cases = List.copyOf(cases);
 		this.generator = generator;
 		this.chat = chat;
@@ -211,6 +226,10 @@ final class LiveSecuritySuiteEvaluator {
 				providerErrors.merge(reason, 1, Integer::sum);
 				tally.providerError(reason);
 				perCase.add(row.put("providerError", true).put("reason", reason));
+				if (stopOnNonTransientError && !Batch5cAnalysisEvaluator.transientError(reason)) {
+					stopped = "an error that is not transient";
+					break;
+				}
 				if (++consecutiveErrors >= MAX_CONSECUTIVE_PROVIDER_ERRORS) {
 					stopped = "consecutive provider errors";
 					break;

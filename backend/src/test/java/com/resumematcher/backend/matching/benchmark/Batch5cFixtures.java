@@ -81,7 +81,8 @@ final class Batch5cFixtures {
 	 * {@code authorship.md} and {@code heldout-5c.sha256}, with the manifest
 	 * also committed to {@code committedDir}.
 	 *
-	 * @return a freeze for an offline dry run, with the current {@code v3} hash
+	 * @return a freeze for an offline dry run, with the current {@code v3} hash; {@code withV3(null)} gives
+	 *         the state before the freeze, with the commitments only
 	 */
 	static Freeze heldoutSet(Path committedDir, Path heldoutDir) throws IOException {
 		Map<String, Batch5cCase> dev = new TreeMap<>();
@@ -125,8 +126,13 @@ final class Batch5cFixtures {
 		byte[] manifestBytes = manifest.toString().getBytes(StandardCharsets.UTF_8);
 		Files.write(heldoutDir.resolve(Batch5cHeldout.MANIFEST), manifestBytes);
 		Files.write(committedDir.resolve(Batch5cHeldout.MANIFEST), manifestBytes);
+		// The archive itself never exists in a test: only the owner's record of its hash.
+		byte[] archiveRecord = (Batch5cHeldout.sha256("not an archive".getBytes(StandardCharsets.UTF_8)) + "  "
+				+ Batch5cHeldout.ARCHIVE + "\n").getBytes(StandardCharsets.UTF_8);
+		Files.write(committedDir.resolve(Batch5cHeldout.ARCHIVE_RECORD), archiveRecord);
 		return new Freeze(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3),
-				Batch5cHeldout.sha256(manifestBytes), null, committedDir, heldoutDir);
+				Batch5cHeldout.sha256(manifestBytes), Batch5cHeldout.sha256(archiveRecord), null, committedDir,
+				heldoutDir);
 	}
 
 	private static Map<String, String> sources() {

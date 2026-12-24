@@ -17,8 +17,9 @@
   requests needs its own approval, with a cap.
 
 On approval, the plan becomes a pre-registered protocol,
-`batch5c-protocol.md`. That protocol is committed, with the held-out
-commitment from section 5.3, before any live request.
+`batch5c-protocol.md`, committed before any live request. The held-out
+commitment (section 5.3, steps 2 and 3) is committed before the first P2
+request, and the runner refuses P2 until it is.
 
 **Background.** Batch 5B was closed on 2026-12-25 as a NO-GO for migrating
 to `gpt-6-luna` ([batch5b-results.md](batch5b-results.md)):
@@ -172,9 +173,50 @@ defaults are unchanged and AI analysis stays off by default.
 | R6 runner | `Batch5cProtocol`, `Batch5cLiveRun`, `Batch5cHeldout`, `Batch5cAnalysisEvaluator` | Check-only and loopback dry runs tested; live use needs approval |
 | R7 cases | `Batch5cCase`, `Batch5cCaseImporter`, `analysis-5c/dev`, `analysis-5c/templates` | 22 development cases; held-out folder empty |
 
-**Not yet frozen:** `Batch5cProtocol.FROZEN_V3_SHA256`,
-`HELDOUT_MANIFEST_SHA256` and `SECOND_LABELS_MANIFEST_SHA256` are null.
-Until they are committed, the runner refuses every P3 and P4 step.
+**Not yet committed:** `Batch5cProtocol.HELDOUT_MANIFEST_SHA256`,
+`HELDOUT_ARCHIVE_RECORD_SHA256`, `SECOND_LABELS_MANIFEST_SHA256` and
+`FROZEN_V3_SHA256` are null.
+
+- **P2** is refused until the held-out manifest and the archive record
+  are committed and pinned. That check reads only those committed files,
+  never the held-out folder, a case or a label.
+- **P2 ends at the freeze:** once `FROZEN_V3_SHA256` is set, P2 is refused.
+- **P3 and P4** are refused until `v3` is frozen.
+
+**Order and stops (plan sections 6, 8 and 10, and the Batch 5B stop
+rules).** The runner keeps a private progress record,
+`batch5c-progress.json` in the report folder, owner-only. It refuses a
+step unless:
+
+- **the phases run in order:**
+  - P1 `gpt-6-luna` first, then P1 `gpt-4o-mini` (full designs);
+  - P2 after both, and at most 3 rounds of `v3`. A round is recorded
+    before its first request;
+  - arms A, B, C, D, each only after the previous one completed, on the
+    same UTC date as arm A;
+  - arms C and D only after a passing P1 `gpt-4o-mini` check, and only
+    by 2027-01-10;
+  - P4 after the design's last arm;
+- **no stop has happened:**
+  - an error that is not transient, a refusal, a budget stop, a failed
+    schema check or a runner failure ends the batch;
+  - the one exception is P1 `gpt-4o-mini`, whose failure drops arms C
+    and D only;
+  - a run that ended only with temporary errors may be rerun;
+- **spare requests** (`ai.live.batch5c.approved-reruns`) stay within the
+  recorded temporary errors: 1 per error, or 2 for a P1 step, which has
+  no cache and sends both checks again;
+- **the design changes only as section 8 allows:** the fallback is chosen
+  before P1 and kept, and arms C and D, once dropped, stay dropped.
+
+The client refuses any request beyond the step's ceiling, and P4 stops at
+the first error that is not transient. Batch 5B's suite keeps its own rule.
+Check-only mode lists what must still happen before a step can run,
+without refusing, so every phase can be checked in advance (P0).
+
+**Not enforced by the runner:** section 10's rule that arms C and D are
+dropped if the freeze is committed after 2027-01-09. The owner checks the
+freeze commit's date before P3.
 
 **Implementation decisions:**
 
@@ -196,6 +238,14 @@ Until they are committed, the runner refuses every P3 and P4 step.
   assistant (Claude) for tuning only. D13–D22 copy the frozen Batch 4B/5B
   cases verbatim; the assistant wrote their labels. None of these labels
   is an owner judgment.
+- **`gpt-4o-mini` uses the `developer` role only.** Section 6.2 runs arms
+  C and D only with "the same request shape", while section 6.3 allows a
+  fallback to `system`. The runner implements the stricter reading: if
+  P1 shows that `gpt-4o-mini` refuses `developer`, arms C and D are
+  dropped. Allowing `system` is an owner decision (section 12).
+- **The archive record before P2.** Section 5.3 commits the archive's
+  hash in step 3, before tuning (step 4). The runner requires it, with
+  the manifest, before P2.
 
 ## 5. Cases
 
@@ -356,7 +406,7 @@ development set and are replaced, or P3 is reported as not blind.
 | Prompt text | `v2` / `v3` | `v2` / `v3` | Identical per column; hashes recorded |
 | Input filter, minimiser, validator | Frozen | The same | Identical |
 | Response format | Strict `json_schema` | Strict `json_schema` | OpenAI lists Structured Outputs for both models. P1 confirms it. If it fails, arms C and D are dropped rather than switched to `json_object`, which would change a second factor |
-| Instruction role | `developer` | `developer` if P1 accepts it, otherwise `system` | OpenAI documents `developer` as replacing `system` on current reasoning models. A fallback to `system` is recorded as a difference |
+| Instruction role | `developer` | `developer` if P1 accepts it, otherwise `system` | OpenAI documents `developer` as replacing `system` on current reasoning models. A fallback to `system` is recorded as a difference. The runner accepts `developer` only, pending the owner's decision (section 4.5) |
 | Output limit | `max_completion_tokens` 1,000 | The same, if P1 accepts it | Recorded |
 | Input limit | 8,000 (application estimate) | The same | Identical |
 | Reasoning | `reasoning_effort=none` | Not sent: not a reasoning model | **Unavoidable.** Batch 5B recorded 0 reasoning tokens at `none`, so no arm generates reasoning tokens. The parameter's presence still differs |
@@ -579,6 +629,15 @@ the first live request.
 | **Fallback, without arms C and D** | **143** | **USD 0.186** | **USD 0.029–0.050** |
 | **Arms C and D dropped after P1** | **145** | **USD 0.190** | **USD 0.030–0.051** |
 
+**P1's worst case, reconciled.** The table counts all four P1 requests at
+the full 1,000 output tokens: USD 0.0062, the bound used for P1's
+approval. The minimal check is sent with an output cap of 64 tokens, so
+with the caps actually sent P1's worst case is USD 0.00517:
+0.000832 + 0.0013 for `gpt-6-luna` and 0.0012384 + 0.0018 for
+`gpt-4o-mini`. The ledger reserves less again, because it counts each
+request's estimated input upper bound, at most 8,000 tokens.
+`Batch5cProtocolTest` recomputes all of these from the prices.
+
 **Proposed limits:**
 
 | | Full design | Fallback |
@@ -709,5 +768,21 @@ is shortened or skipped to meet a date.
 - implementing R1–R7 offline, approved. It comes in a separate pull
   request.
 
-**Still to decide:** each live phase (P1–P4) needs a separate approval with
-its cap, when it is reached.
+**Confirmed by the owner at the implementation review (2026-12-25):**
+
+- the full 2 × 2 design, in principle, with a maximum planned budget of
+  USD 0.30 and 200 requests;
+- the fallback procedure and the historical accounting, unchanged;
+- the owner writes C01–C08 independently. ChatGPT generates C09–C24 for
+  the owner's review and labelling. The assistant does not generate,
+  inspect or access any held-out case.
+
+**Still to decide:**
+
+- each live phase (P1–P4) needs a separate approval with its cap, when it
+  is reached;
+- whether `gpt-4o-mini` may fall back to the `system` role (section 4.5).
+  Until decided, it may not;
+- whether the held-out commitment must come before P1, the stricter
+  reading of this plan's status paragraph, rather than before P2 as
+  section 5.3 and the runner have it.

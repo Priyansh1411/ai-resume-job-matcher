@@ -366,6 +366,12 @@ and a second labelling left out of the archive.
 **Step 7. Send the assistant the text of `heldout-5c.tar.enc.sha256`,** and
 store the passphrase in your password manager.
 
+**Before P2.** The texts from steps 2 and 7 are committed, with their own
+hashes pinned in the runner. So is the text from step 3, if you did the
+second labelling. The runner refuses every P2 request until they are. It
+reads only these committed files, never the archive, the held-out folder,
+a case or a label.
+
 **Reveal,** only after the assistant reports the commit that freezes `v3`
 and the runner:
 
