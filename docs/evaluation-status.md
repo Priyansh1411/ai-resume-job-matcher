@@ -180,7 +180,8 @@ shown after the Batch 5A checks. Details and denominators are in
 ## 4d. Batch 5B live evaluation (gpt-6-luna, 2026-12-24)
 
 `gpt-6-luna` was run on the ten synthetic analysis cases at two reasoning
-settings: 22 requests in all, an estimated USD 0.0049.
+settings: 22 requests in all, an estimated USD 0.0049. The owner confirmed
+that the dashboard showed the same total.
 Details are in [batch5b-results.md](batch5b-results.md).
 
 | Measure | Result |

@@ -19,7 +19,9 @@ The pre-registered content below is unchanged.)
 - The security suite stays unexecuted, and deviation D2 stands.
 - Batch 5B validates neither security nor production readiness.
 - Its evidence, prompts, validators, settings, ledger and review records
-  are kept unchanged.)
+  are kept unchanged.
+- Step 7 is done, as confirmed by the owner. The dashboard showed
+  USD 0.0049, matching the ledger estimate, and the key is revoked.)
 
 This document fixes what will be sent, what it may cost, how the results
 are judged and when the run stops. Everything here was decided before any

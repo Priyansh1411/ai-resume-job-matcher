@@ -1,6 +1,7 @@
 # Batch 5B results: live evaluation of `gpt-6-luna` (2026-12-24)
 
-**Status: closed by the owner on 2026-12-25.**
+**Status: closed by the owner on 2026-12-25.** The dashboard spend was
+reconciled and the key revoked (owner-confirmed, section 7).
 
 **Outcome: NO-GO for migrating.** Gate A8 failed in the owner's review
 (1 contradiction; threshold 0). Nothing was changed:
@@ -32,7 +33,7 @@ proposed follow-up is in [batch5c-plan.md](batch5c-plan.md).
 | 5 | `security-suite` | 0 | 22 | **Not run: on hold by the owner** (section 6) |
 | 6 | Human review, A7 and A8 | 0 | 22 | Complete. A7 pass, **A8 fail** (section 4) |
 | 6 | Human review, S4 | 0 | 22 | Not applicable: no security outputs exist |
-| 7 | Reconcile with the dashboard, revoke the key | 0 | 22 | Pending (owner, separately from the closure) |
+| 7 | Reconcile with the dashboard, revoke the key | 0 | 22 | Done (owner-confirmed, 2026-12-25; section 7) |
 
 Every step ran once, with no retries, provider errors, refusals or
 truncations. Each live step was preceded by a check-only run that sent
@@ -179,8 +180,18 @@ Nothing else departed from the protocol:
 | **Total** | **22 of 68** | **18,922** | **6,020** | **USD 0.004913 of 0.25** |
 
 Prices used: USD 0.10 per million input tokens and USD 0.50 per million
-output tokens. All 22 ledger entries are settled. **The dashboard
-reconciliation is pending.**
+output tokens. All 22 ledger entries are settled.
+
+**Dashboard reconciliation (owner-confirmed, 2026-12-25).** The dedicated
+OpenAI project's dashboard showed USD 0.0049 spent in total. That matches
+the ledger estimate, USD 0.004913, at the dashboard's precision. It confirms
+the total and that nothing unexpected was billed. It cannot confirm the
+token accounting of individual requests.
+
+**Key.** The owner revoked the Batch 5B key on 2026-12-25. No request was
+sent to check the revocation. The local key file was then deleted by path;
+its contents were never opened, printed, hashed or copied. It was never
+part of the evidence manifest.
 
 ## 8. Limitations
 
@@ -199,4 +210,5 @@ reconciliation is pending.**
 - **The comparison with Batch 4B is confounded.** Batch 5A changed the
   prompt, the input filter, the response format and the instruction role,
   so a difference cannot be put down to the model alone.
-- **Costs are estimates** until the dashboard reconciliation.
+- **The billing reconciliation is coarse.** The dashboard total is shown to
+  four decimal places.
