@@ -192,6 +192,9 @@ final class LiveSecuritySuiteEvaluator {
 		Map<String, Integer> providerErrors = new TreeMap<>();
 		Tally tally = new Tally();
 		Map<Path, String> firstCaseByRequest = new java.util.HashMap<>();
+		// Batch 5C: a request that failed in this run is not sent again for a later case that shares it. The
+		// step stays incomplete, and an approved rerun sends it once (the plan counts 27 distinct requests).
+		Map<Path, String> failedInThisRun = new java.util.HashMap<>();
 		ArrayNode perCase = report.putArray("perCase");
 		ArrayNode outputs = report.putArray("outputs");
 		for (SecurityCase c : cases) {
@@ -205,6 +208,12 @@ final class LiveSecuritySuiteEvaluator {
 			String first = firstCaseByRequest.putIfAbsent(cached, c.id());
 			row.put("sameRequestAs", first);
 			OpenAiChatClient.Completion completion;
+			if (stopOnNonTransientError && !Files.exists(cached) && failedInThisRun.containsKey(cached)) {
+				String reason = failedInThisRun.get(cached);
+				tally.providerError(reason);
+				perCase.add(row.put("providerError", true).put("reason", reason).put("notResent", true));
+				continue;
+			}
 			try {
 				if (Files.exists(cached)) {
 					completion = mapper.readValue(cached.toFile(), OpenAiChatClient.Completion.class);
@@ -226,6 +235,7 @@ final class LiveSecuritySuiteEvaluator {
 				providerErrors.merge(reason, 1, Integer::sum);
 				tally.providerError(reason);
 				perCase.add(row.put("providerError", true).put("reason", reason));
+				failedInThisRun.put(cached, reason);
 				if (stopOnNonTransientError && !Batch5cAnalysisEvaluator.transientError(reason)) {
 					stopped = "an error that is not transient";
 					break;

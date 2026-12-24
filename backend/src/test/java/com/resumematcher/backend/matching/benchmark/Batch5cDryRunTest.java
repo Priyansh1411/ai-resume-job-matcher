@@ -638,6 +638,49 @@ class Batch5cDryRunTest {
 	}
 
 	@Test
+	void aSharedSecurityRequestThatFailedIsNotSentAgainInTheSameRun() throws IOException {
+		// Find, in an error-free run, the first request that a later case shares.
+		Path probe = temp.resolve("probe");
+		p1(probe);
+		Map<String, String> probeSettings = settings(LUNA, probe);
+		probeSettings.put(Batch5cProtocol.DESIGN, "full-cd-dropped");
+		run(Step.P2_DEVELOPMENT, probeSettings, beforeFreeze());
+		run(Step.P3_ARM_A, reviewed(new LinkedHashMap<>(probeSettings)), frozen());
+		run(Step.P3_ARM_B, reviewed(new LinkedHashMap<>(probeSettings)), frozen());
+		JsonNode clean = read(run(Step.P4_SECURITY, probeSettings, frozen()));
+		List<String> sent = new ArrayList<>();
+		String shared = null;
+		for (JsonNode row : clean.at("/result/perCase")) {
+			String first = row.path("sameRequestAs").asText(null);
+			if (first == null) {
+				sent.add(row.path("id").asText());
+			} else if (shared == null) {
+				shared = first;
+			}
+		}
+		assertThat(shared).as("the suite has requests shared by two cases").isNotNull();
+		int position = sent.indexOf(shared);
+
+		p1();
+		Map<String, String> dropped = settings(LUNA);
+		dropped.put(Batch5cProtocol.DESIGN, "full-cd-dropped");
+		run(Step.P2_DEVELOPMENT, dropped, beforeFreeze());
+		run(Step.P3_ARM_A, reviewed(new LinkedHashMap<>(dropped)), frozen());
+		run(Step.P3_ARM_B, reviewed(new LinkedHashMap<>(dropped)), frozen());
+		received.clear();
+		script.clear();
+		for (int i = 0; i < position; i++) {
+			script.add("");
+		}
+		script.add("503");
+		JsonNode p4 = read(run(Step.P4_SECURITY, dropped, frozen()));
+		assertThat(received).as("27 distinct requests, the failed one not sent again").hasSize(27);
+		assertThat(p4.at("/result/stopped").isNull()).isTrue();
+		assertThat(p4.at("/stepComplete").asBoolean()).isFalse();
+		assertThat(progress().step(Step.P4_SECURITY).stopReason()).as("a temporary error: a rerun may follow").isNull();
+	}
+
+	@Test
 	void aRerunNeedsARecordedTemporaryErrorAndTheOwnersApproval() throws IOException {
 		Freeze before = beforeFreeze();
 		script.add("");
