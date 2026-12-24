@@ -60,6 +60,20 @@ format is requested:
   - only supported keywords are used;
   - nesting, property and enum counts are within the limits.
 
+`analysis.prompt-version` selects the system prompt. It is not set in
+`application.properties`, so the default applies:
+- `v2` (default): the prompt used since Batch 5A and in Batch 5B,
+  unchanged. `PromptVersionTest` pins its SHA-256 (`e816c699…9d10`).
+- `v3`: the Batch 5C candidate, for offline tests and the Batch 5C
+  evaluation only ([batch5c-plan.md](batch5c-plan.md), section 4.1). It
+  keeps every `v2` security and grounding sentence verbatim and changes
+  only the evidence wording. It is a draft until it is frozen at the end
+  of Batch 5C phase P2, and it is not approved for production.
+
+Any other value refuses to start. The user message, the response format
+and the server checks below are the same for both versions. AI analysis
+stays off by default (`analysis.enabled=false`).
+
 ## What the server checks, item by item
 
 Items that fail a check are removed. The response lists each removal as

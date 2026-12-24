@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +148,31 @@ class LedgerBudgetGuardTest {
 		pool.shutdown();
 		assertThat(granted).isEqualTo(25);
 		assertThat(guard.totals().embeddingRequests()).isEqualTo(25);
+	}
+
+	@Test
+	void theLedgerAndItsLockFileAreOwnerOnlyFromCreation() throws Exception {
+		Path ledger = dir.resolve("ledger.json");
+		Path lock = dir.resolve("ledger.json.lock");
+		assertThat(lock).doesNotExist();
+		guard(BATCH4).reserve(chat(100, 50)).settle(90, 40);
+
+		// Read straight after creation: no code path changes them later.
+		assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(lock))).isEqualTo("rw-------");
+		assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(ledger))).isEqualTo("rw-------");
+		try (var listing = Files.list(dir)) {
+			assertThat(listing.map(p -> p.getFileName().toString())).containsExactlyInAnyOrder("ledger.json",
+					"ledger.json.lock");
+		}
+	}
+
+	@Test
+	void anExistingLockFileIsUsedAsItIs() throws Exception {
+		Path lock = dir.resolve("ledger.json.lock");
+		Files.createFile(lock);
+		Files.setPosixFilePermissions(lock, PosixFilePermissions.fromString("rw-r-----"));
+		guard(BATCH4).totals();
+		assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(lock))).isEqualTo("rw-r-----");
 	}
 
 	@Test

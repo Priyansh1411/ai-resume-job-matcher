@@ -185,6 +185,53 @@ class OpenAiChatClientReasoningTest {
 		assertThat(old.outputTokens()).isEqualTo(5);
 	}
 
+	@Test
+	void theReturnedModelAndSystemFingerprintAreRecordedAsReturned() {
+		reply = REPLY.replace("\"model\": \"test-model\"",
+				"\"model\": \"test-model-2026-12-01\", \"system_fingerprint\": \"fp_0123abcd\"");
+		OpenAiChatClient.Completion completion = client("max_completion_tokens", "none", "developer",
+				ProviderBudgetGuard.UNLIMITED).complete("rules", "documents", OpenAiChatClient.JSON_OBJECT_FORMAT);
+
+		assertThat(completion.returnedModel()).isEqualTo("test-model-2026-12-01");
+		assertThat(completion.systemFingerprint()).isEqualTo("fp_0123abcd");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", ", \"system_fingerprint\": null", ", \"system_fingerprint\": \"\"",
+			", \"system_fingerprint\": 42", ", \"system_fingerprint\": {\"id\": \"x\"}"})
+	void aMissingNullOrNonTextFingerprintIsRecordedAsNotProvidedNeverInvented(String fingerprint) {
+		reply = REPLY.replace("\"model\": \"test-model\"", "\"model\": \"test-model\"" + fingerprint);
+		OpenAiChatClient.Completion completion = client("max_completion_tokens", "none", "developer",
+				ProviderBudgetGuard.UNLIMITED).complete("rules", "documents", OpenAiChatClient.JSON_OBJECT_FORMAT);
+
+		assertThat(completion.systemFingerprint()).isNull();
+		assertThat(completion.returnedModel()).isEqualTo("test-model");
+	}
+
+	@Test
+	void theModelCheckIsUnchangedByTheNewFields() {
+		reply = REPLY.replace("\"model\": \"test-model\"",
+				"\"model\": \"other-model\", \"system_fingerprint\": \"fp_1\"");
+		assertThatThrownBy(() -> client("max_completion_tokens", "none", "developer", ProviderBudgetGuard.UNLIMITED)
+				.complete("rules", "documents")).isInstanceOf(AnalysisUnavailableException.class)
+				.hasMessage("Chat completion API answered with an unexpected model");
+	}
+
+	@Test
+	void cachedCompletionsWrittenBeforeTheMetadataFieldsStillReadWithTheFieldsAbsent() throws IOException {
+		OpenAiChatClient.Completion batch5b = MAPPER.readValue(
+				"{\"content\":\"{}\",\"inputTokens\":10,\"outputTokens\":5,\"reasoningTokens\":0}",
+				OpenAiChatClient.Completion.class);
+		assertThat(batch5b.reasoningTokens()).isZero();
+		assertThat(batch5b.returnedModel()).isNull();
+		assertThat(batch5b.systemFingerprint()).isNull();
+		OpenAiChatClient.Completion now = new OpenAiChatClient.Completion("{}", 1L, 2L, 0L, "m", "fp");
+		assertThat(MAPPER.readValue(MAPPER.writeValueAsString(now), OpenAiChatClient.Completion.class))
+				.isEqualTo(now);
+		assertThat(new OpenAiChatClient.Completion("{}", 1L, 2L))
+				.isEqualTo(new OpenAiChatClient.Completion("{}", 1L, 2L, null, null, null));
+	}
+
 	/** An enforcing guard that records what it reserved and settled. */
 	private static final class RecordingGuard implements ProviderBudgetGuard {
 		long reservedOutput = -1;

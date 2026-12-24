@@ -219,8 +219,8 @@ final class LiveAnalysisEvaluator {
 				} else {
 					requests++;
 					completion = chat.complete(prompt.system(), prompt.user(), generator.responseFormat());
-					Files.createDirectories(cacheDir);
-					mapper.writeValue(cached.toFile(), completion);
+					// R5 (docs/batch5c-plan.md section 4.3): owner-only from creation.
+					PrivateFiles.writeAtomically(cached, mapper.writeValueAsBytes(completion));
 				}
 			} catch (AnalysisUnavailableException e) {
 				if (causedByBudget(e)) {

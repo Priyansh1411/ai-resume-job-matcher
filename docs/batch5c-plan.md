@@ -9,6 +9,9 @@
   - a blinded second labelling;
   - the timeline (section 10);
   - implementing R1–R7 offline, in a separate pull request.
+- **Implemented offline (2026-12-25):** R1–R7, in a separate pull request
+  (section 4.5). Nothing is frozen and no request has been sent. The `v3`
+  prompt is a draft until the freeze at the end of P2.
 - **Not yet authorized:** paid requests, live evaluation, changes to
   production defaults, and threshold changes. Each phase that sends
   requests needs its own approval, with a cap.
@@ -153,6 +156,46 @@ must:
   - the `v3` prompt does not match its frozen SHA-256.
 - **Reports** record the prompt version and its hash, the arm, timestamps
   and the R4 metadata.
+
+### 4.5 Implementation status (offline, 2026-12-25)
+
+All of this is test code, except R1, R4 and the ledger lock (R5). Production
+defaults are unchanged and AI analysis stays off by default.
+
+| Item | Where | Status |
+|---|---|---|
+| R1 prompt `v3` | `GroundedAnalysisGenerator` (`analysis.prompt-version`, default `v2`) | Draft; `PromptVersionTest` pins the `v2` hash and checks that every `v2` security and grounding clause is in `v3` verbatim |
+| R2 screen | `Batch5cMeasures.screen` | Report-only; changes nothing |
+| R3 proxies | `Batch5cMeasures.proxies`, `pairs`, `contrast`, `agreement` | Diagnostics, never gates |
+| R4 metadata | `OpenAiChatClient.Completion` | Recorded as returned; "not provided" when absent |
+| R5 permissions | `PrivateFiles`, `LedgerBudgetGuard` lock file | Owner-only at creation |
+| R6 runner | `Batch5cProtocol`, `Batch5cLiveRun`, `Batch5cHeldout`, `Batch5cAnalysisEvaluator` | Check-only and loopback dry runs tested; live use needs approval |
+| R7 cases | `Batch5cCase`, `Batch5cCaseImporter`, `analysis-5c/dev`, `analysis-5c/templates` | 22 development cases; held-out folder empty |
+
+**Not yet frozen:** `Batch5cProtocol.FROZEN_V3_SHA256`,
+`HELDOUT_MANIFEST_SHA256` and `SECOND_LABELS_MANIFEST_SHA256` are null.
+Until they are committed, the runner refuses every P3 and P4 step.
+
+**Implementation decisions:**
+
+- **R2 records two sources separately.** A flag records whether the check
+  or the label disagrees with the reply (`byCheck`, `byLabel`). Section 7.4
+  names only the check; adding the label is an extension of that rule.
+  Precision and recall are reported against the owner's judgments only.
+- **Credit for the C1 proxies** comes from a shown strength's point or
+  its quote. **C2** counts only a strength whose point names a skill
+  labelled not credit-worthy.
+- **The 5B classes change only where R4 and R5 need it.** Their caches and
+  reports are now written owner-only at creation, and the security suite
+  records the returned model and fingerprint. Requests, scoring and gates
+  are unchanged, and the Batch 5B tests pass unchanged.
+- **Leak check:** word sequences are compared line by line, case-folded
+  and without trailing punctuation. Every hit needs the owner's review,
+  recorded as `ai.live.batch5c.leak-hits-reviewed`, before P3 can run.
+- **Development cases:** D01–D12 were written and labelled by the
+  assistant (Claude) for tuning only. D13–D22 copy the frozen Batch 4B/5B
+  cases verbatim; the assistant wrote their labels. None of these labels
+  is an owner judgment.
 
 ## 5. Cases
 

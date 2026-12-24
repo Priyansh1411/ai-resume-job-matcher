@@ -2,10 +2,7 @@ package com.resumematcher.backend.matching.benchmark;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -197,20 +194,11 @@ final class Batch5bProtocol {
 	 * the configured report directory and never over an existing file.
 	 */
 	static Path writePrivateReport(LiveEvaluationConfig config, String name, JsonNode report) throws IOException {
-		Path dir = config.reportDir();
-		Files.createDirectories(dir, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+		// R5 (docs/batch5c-plan.md section 4.3): created owner-only, never changed afterwards.
+		Path dir = PrivateFiles.directory(config.reportDir());
 		String stem = name + "-" + STAMP.format(Instant.now());
-		String content = MAPPER.writeValueAsString(report) + "\n";
-		for (int n = 1; ; n++) {
-			Path out = dir.resolve(stem + (n == 1 ? "" : "-" + n) + ".json");
-			try {
-				Files.writeString(out, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-			} catch (java.nio.file.FileAlreadyExistsException e) {
-				continue;
-			}
-			Files.setPosixFilePermissions(out, PosixFilePermissions.fromString("rw-------"));
-			return out;
-		}
+		return PrivateFiles.writeNewNumbered(dir, stem,
+				(MAPPER.writeValueAsString(report) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
 	}
 
 	private static void expect(List<String> problems, LiveEvaluationConfig config, String key, String expected) {

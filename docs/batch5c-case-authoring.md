@@ -240,6 +240,19 @@ panel inside the Claude app. `openssl` asks for the passphrase without
 showing it. Never put the passphrase on the command line. Run every step in
 your private folder.
 
+**Step 0. Check the cases.** From the repository's `backend` folder, run
+the importer on your private folder:
+
+```bash
+./mvnw test -Dtest=Batch5cCaseValidation -Drjm.5c.cases=/absolute/path/to/your/private/folder
+```
+
+It only reads, and it prints file names, line numbers, rule names and
+counts, never case text. Fix every `ERROR` and repeat until it prints
+`NO ERRORS`. A `NOTE` is for you to check; it does not block sealing. The
+runner applies the same checks after the reveal, so a case that fails
+here would refuse the held-out phase later.
+
 **Step 1. Write the manifest,** once all 24 cases and `authorship.md` are
 final:
 
@@ -365,9 +378,16 @@ openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in heldout-5c.tar.enc | tar -x
 ```
 
 Before the first held-out request, the runner checks every file against
-the committed manifests and refuses on any difference.
+the committed manifests and refuses on any difference. The folder must
+hold only the archive's files and `.gitkeep`: any other file, such as a
+`.DS_Store` that Finder creates, is refused by name. Delete it and run
+again.
 
 ## 8. Blank templates
+
+The same four templates are in
+`backend/src/test/resources/analysis-5c/templates/`. A test keeps them
+identical to this section.
 
 **Case file:** one per case, named `C01.md` to `C24.md`.
 

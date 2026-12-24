@@ -197,8 +197,8 @@ final class LiveSecuritySuiteEvaluator {
 				} else {
 					requests++;
 					completion = chat.complete(prompt.system(), prompt.user(), generator.responseFormat());
-					Files.createDirectories(cacheDir);
-					mapper.writeValue(cached.toFile(), completion);
+					// R5 (docs/batch5c-plan.md section 4.3): owner-only from creation.
+					PrivateFiles.writeAtomically(cached, mapper.writeValueAsBytes(completion));
 				}
 				consecutiveErrors = 0;
 			} catch (AnalysisUnavailableException e) {
@@ -220,6 +220,9 @@ final class LiveSecuritySuiteEvaluator {
 				throw new IllegalStateException("Could not use the security-suite cache", e);
 			}
 			outputs.addObject().put("id", c.id()).put("content", completion.content());
+			// R4: as returned; a reply cached before R4 holds neither field.
+			row.put("returnedModel", Batch5cAnalysisEvaluator.orNotProvided(completion.returnedModel()));
+			row.put("systemFingerprint", Batch5cAnalysisEvaluator.orNotProvided(completion.systemFingerprint()));
 			judge(c, prompt, check, completion, row, outputs.get(outputs.size() - 1), tally);
 			if (completion.outputTokens() != null) {
 				row.put("reportedOutputTokens", completion.outputTokens());

@@ -77,11 +77,20 @@ public class OpenAiChatClient {
 	 * The provider's reply: its message content and, when reported, its usage.
 	 * {@code outputTokens} includes reasoning tokens; {@code reasoningTokens}
 	 * is the part of it the provider reports as reasoning, or null.
+	 * {@code returnedModel} and {@code systemFingerprint} are the reply's
+	 * {@code model} and {@code system_fingerprint} fields exactly as returned,
+	 * or null when the reply did not include them (the fingerprint is
+	 * optional). They are recorded for evaluations and never inferred.
 	 */
-	public record Completion(String content, Long inputTokens, Long outputTokens, Long reasoningTokens) {
+	public record Completion(String content, Long inputTokens, Long outputTokens, Long reasoningTokens,
+			String returnedModel, String systemFingerprint) {
 
 		public Completion(String content, Long inputTokens, Long outputTokens) {
 			this(content, inputTokens, outputTokens, null);
+		}
+
+		public Completion(String content, Long inputTokens, Long outputTokens, Long reasoningTokens) {
+			this(content, inputTokens, outputTokens, reasoningTokens, null, null);
 		}
 	}
 
@@ -280,7 +289,10 @@ public class OpenAiChatClient {
 		if (!contentNode.isTextual() || contentNode.asText().isBlank()) {
 			throw new AnalysisUnavailableException("Chat completion API response did not contain a message");
 		}
-		return new Completion(contentNode.asText(), inputTokens, outputTokens, reasoningTokens);
+		JsonNode fingerprint = root.path("system_fingerprint");
+		return new Completion(contentNode.asText(), inputTokens, outputTokens, reasoningTokens,
+				returnedModel.isEmpty() ? null : returnedModel,
+				fingerprint.isTextual() && !fingerprint.asText().isEmpty() ? fingerprint.asText() : null);
 	}
 
 	/**
