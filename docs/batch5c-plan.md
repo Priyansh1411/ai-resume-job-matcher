@@ -17,7 +17,8 @@
   requests needs its own approval, with a cap.
 
 On approval, the plan becomes a pre-registered protocol,
-`batch5c-protocol.md`, committed before any live request. The held-out
+[batch5c-protocol.md](batch5c-protocol.md), committed before any live
+request. The held-out
 commitment (section 5.3, steps 2 and 3) is committed before the first P2
 request, and the runner refuses P2 until it is.
 
