@@ -1,6 +1,11 @@
 # Human review of the Batch 4B analysis outputs
 
-**Status: PENDING.** No human has reviewed these outputs yet.
+**Status: COMPLETE (2026-12-24). AI-assisted and owner-confirmed, not an
+independent human evaluation.** Reviewer: the repository owner. For each
+case ChatGPT proposed the assessment, and the reviewer
+personally checked and confirmed every judgment. The assistant transcribed
+the answers and read them back. The counts are in
+[live-evaluation.md](live-evaluation.md#review-of-the-ten-analyses-ai-assisted-owner-confirmed).
 
 Batch 4B produced ten grounded analyses with `gpt-4o-mini` on synthetic
 cases. Automated checks scored them (see
@@ -90,6 +95,14 @@ filling in the checklist alone. The same rules apply, plus these:
    so the owner can correct it before moving on.
 5. **No results are edited.** The review is recorded next to the automated
    results. Disagreements become findings, as above.
+6. **Drafting tools are named.** If the owner uses another AI tool to
+   propose answers, each case records that tool as the source. The review
+   is then reported as AI-assisted and owner-confirmed, never as an
+   independent human evaluation. The Batch 4B review was done this way,
+   with ChatGPT. For Batch 5B gates A7, A8 and S4, AI-assisted review is
+   allowed only if the owner personally examines and confirms every
+   required judgment
+   ([batch5b-protocol.md](batch5b-protocol.md#7-human-review)).
 
 ## What the review is for
 
