@@ -93,9 +93,14 @@ because both models passed. Arms C and D still depend on two dates:
 
 **Before P2:**
 
-1. The owner writes, labels, validates and seals the held-out cases, then
-   sends the two hash texts
-   ([batch5c-case-authoring.md](batch5c-case-authoring.md)).
+1. The owner validates and seals the held-out cases, then sends the two
+   hash texts ([batch5c-case-authoring.md](batch5c-case-authoring.md)).
+   Under the owner's revised decision (2026-12-25, after P1), ChatGPT
+   generated and labelled all 24 cases.
+   - None is human-authored or human-labelled.
+   - The labels are synthetic AI-generated reference labels, not
+     human-confirmed ground truth
+     ([plan section 5.2](batch5c-plan.md#52-held-out-set-24-never-used-for-tuning)).
 2. The assistant commits and pins those texts only. The runner refuses P2
    until they are pinned.
 3. The owner approves P2 with its caps: at most 3 rounds of 22 requests,

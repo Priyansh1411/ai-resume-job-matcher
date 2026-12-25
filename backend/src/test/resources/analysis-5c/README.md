@@ -6,7 +6,7 @@ See [docs/batch5c-plan.md](../../../../../docs/batch5c-plan.md) and
 | Folder | What it holds |
 |---|---|
 | `dev/` | The 22 development cases, D01–D22, for tuning `v3` in phase P2. D01–D12 were written and labelled by the assistant (Claude). D13–D22 copy the frozen Batch 4B/5B cases verbatim; the assistant wrote their labels. None of these labels is an owner judgment. |
-| `heldout/` | Empty until the reveal. The owner's 24 held-out cases are extracted here only after `v3` and the runner are frozen. |
+| `heldout/` | Empty until the reveal. The 24 held-out cases are extracted here only after `v3` and the runner are frozen. ChatGPT generated and labelled all 24 (the owner's decision of 2026-12-25). Their labels are synthetic AI-generated reference labels, not human-confirmed ground truth. |
 | `templates/` | The guide's blank templates (section 8), kept identical to it by `Batch5cTemplatesTest`. |
 
 Before P2 starts, the owner's manifest, `heldout-5c.sha256`, and the

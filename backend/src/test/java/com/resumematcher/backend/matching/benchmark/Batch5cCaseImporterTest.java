@@ -61,10 +61,13 @@ class Batch5cCaseImporterTest {
 	static Stream<Arguments> brokenRules() {
 		String python = "| python | required | contextual | yes | \"Nightly ingestion jobs in Python for partner sales files\" |";
 		return Stream.of(
-				Arguments.of("C01.md", "- Author: owner", "- Author: Claude", "Author must be owner or ChatGPT"),
-				Arguments.of("C01.md", "- AI assistance (tool and what it did): none",
-						"- AI assistance (tool and what it did): ChatGPT drafted it", "has AI assistance: none"),
-				Arguments.of("C11.md", "- AI assistance (tool and what it did): ChatGPT generated the case "
+				Arguments.of("C01.md", "- Author: ChatGPT", "- Author: Claude", "Author must be owner or ChatGPT"),
+				Arguments.of("C01.md", "- Authorship: AI-generated, AI-labelled",
+						"- Authorship: AI-generated, human-labelled", "Authorship must be one of the guide's five values"),
+				Arguments.of("C01.md", "- Author: ChatGPT", "- Author: owner", "Authorship does not fit the Author"),
+				Arguments.of("C01.md", "- Author: ChatGPT\n- Authorship: AI-generated, AI-labelled",
+						"- Author: owner\n- Authorship: owner, independent", "has AI assistance: none"),
+				Arguments.of("C11.md", "- AI assistance (tool and what it did): ChatGPT generated the case and its labels "
 						+ Batch5cFixtures.ASSISTANCE_MARKER, "- AI assistance (tool and what it did): none",
 						"say which AI tool helped and how"),
 				Arguments.of("C01.md", "- Written on: 2026-12-27", "- Written on: YYYY-MM-DD",
@@ -131,17 +134,43 @@ class Batch5cCaseImporterTest {
 	}
 
 	@Test
+	void theRevisedAuthorshipValueImportsAndTheEarlierValuesStillDo() {
+		Batch5cCaseImporter.Result result = new Batch5cCaseImporter().importFiles(files, Batch5cCaseImporter.Kind.HELDOUT);
+		assertThat(result.cases()).allSatisfy(c -> {
+			assertThat(c.about().author()).isEqualTo("ChatGPT");
+			assertThat(c.about().authorship()).isEqualTo(Batch5cCaseImporter.AI_LABELLED);
+		});
+		assertThat(result.problems()).isEmpty();
+		assertThat(Batch5cCaseImporter.HELDOUT_PLAN.values()).allSatisfy(plan -> assertThat(plan[2]).isEqualTo("ChatGPT"));
+
+		// An owner-written pair is still recorded truthfully: no error, and a
+		// note that it differs from the decided authorship.
+		Map<String, String> changed = new TreeMap<>(files);
+		for (String f : List.of("C01.md", "C02.md")) {
+			changed.put(f, changed.get(f).replace("- Author: ChatGPT\n", "- Author: owner\n")
+					.replace("- Authorship: " + Batch5cCaseImporter.AI_LABELLED + "\n", "- Authorship: owner, independent\n")
+					.replaceFirst("- AI assistance \\(tool and what it did\\): [^\n]*\n",
+							"- AI assistance (tool and what it did): none\n"));
+		}
+		Batch5cCaseImporter.Result owner = new Batch5cCaseImporter().importFiles(changed, Batch5cCaseImporter.Kind.HELDOUT);
+		assertThat(owner.errors()).isEmpty();
+		assertThat(owner.problems()).hasSize(2).allSatisfy(p -> assertThat(p.blocking()).isFalse())
+				.anySatisfy(p -> assertThat(p.toString()).contains("C01.md").contains("decided authorship"));
+	}
+
+	@Test
 	void theOwnersValidationReportPrintsCountsAndRulesOnly() throws IOException {
 		String report = Batch5cCaseValidation.report(temp.resolve("heldout"));
 		assertThat(report).contains("Cases read: 24 of 24").contains("Strong: 12")
-				.contains("Written \"owner, independent\": 8").contains("NO ERRORS");
+				.contains("Written \"owner, independent\": 0").contains("\"AI-generated, AI-labelled\": 24")
+				.contains("NO ERRORS");
 		for (String marker : Batch5cFixtures.MARKERS) {
 			assertThat(report).doesNotContain(marker);
 		}
 		assertThat(report).doesNotContain("Nightly ingestion").doesNotContain("Data platform engineer");
 
 		Path c03 = temp.resolve("heldout/C03.md");
-		Files.writeString(c03, Files.readString(c03).replace("- Author: owner", "- Author: someone"));
+		Files.writeString(c03, Files.readString(c03).replace("- Author: ChatGPT", "- Author: someone"));
 		assertThat(Batch5cCaseValidation.report(temp.resolve("heldout"))).contains("ERROR C03.md:")
 				.contains("Author must be owner or ChatGPT").contains("ERRORS. Fix them before writing the manifest.");
 		assertThat(Batch5cCaseValidation.report(Path.of("relative/folder"))).startsWith("Give the absolute path");
@@ -161,10 +190,10 @@ class Batch5cCaseImporterTest {
 		String record = Files.readString(temp.resolve("heldout/authorship.md"), StandardCharsets.UTF_8);
 		assertThat(Batch5cCaseImporter.checkAuthorship(record, cases)).isEmpty();
 
-		assertThat(Batch5cCaseImporter.checkAuthorship(record.replace("| C03 | matched-terse | P2 | owner |",
-				"| C03 | matched-terse | P2 | ChatGPT |"), cases))
+		assertThat(Batch5cCaseImporter.checkAuthorship(record.replace("| C03 | matched-terse | P2 | ChatGPT |",
+				"| C03 | matched-terse | P2 | owner |"), cases))
 				.anySatisfy(p -> assertThat(p.toString()).contains("Author differs from C03.md"));
-		assertThat(Batch5cCaseImporter.checkAuthorship(record.replace("independent\": 8", "independent\": 7"), cases))
+		assertThat(Batch5cCaseImporter.checkAuthorship(record.replace("independent\": 0", "independent\": 1"), cases))
 				.anySatisfy(p -> assertThat(p.toString()).contains("differs from the case files"));
 		String withoutC09 = String.join("\n", record.lines().filter(l -> !l.startsWith("| C09 ")).toList());
 		assertThat(Batch5cCaseImporter.checkAuthorship(withoutC09, cases))

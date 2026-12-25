@@ -45,9 +45,10 @@ final class Batch5cMeasures {
 
 	/**
 	 * One flag of the screen. {@code byCheck}: the application's check
-	 * disagrees with what the sentence says; {@code byLabel}: the owner's (or,
-	 * for development cases, the assistant's) label does. Null when there is
-	 * no label for the skill.
+	 * disagrees with what the sentence says; {@code byLabel}: the case's
+	 * reference label does (for held-out cases, ChatGPT's AI-generated label;
+	 * for development cases, the assistant's). Null when there is no label for
+	 * the skill.
 	 */
 	record Flag(String section, int index, String skill, String check, Boolean byCheck, Boolean byLabel) {
 	}

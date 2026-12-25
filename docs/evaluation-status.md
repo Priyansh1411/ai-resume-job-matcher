@@ -226,6 +226,15 @@ It used the frozen `v2` prompt. Details are in
 It is a schema check of two replies per model. The full 2 × 2 design is
 kept. P2 to P4 have not started.
 
+**Held-out authorship, revised after P1 (owner decision, 2026-12-25).**
+ChatGPT generated and labelled all 24 held-out cases. None is
+human-authored or human-labelled.
+
+- Any held-out result will be measured against synthetic AI-generated
+  reference labels. It will not be a human-confirmed result.
+- The owner's review of the replies stays as planned
+  ([plan section 5.2](batch5c-plan.md#52-held-out-set-24-never-used-for-tuning)).
+
 ## 5. Production readiness
 
 **Not production-ready.** Known blockers and gaps:

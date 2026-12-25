@@ -5,7 +5,7 @@
 - Pair: P_ | none
 - Strong candidate: yes | no
 - Author: owner | ChatGPT
-- Authorship: owner, independent | owner with AI assistance | AI-generated, owner-reviewed | AI-generated, owner-edited
+- Authorship: owner, independent | owner with AI assistance | AI-generated, owner-reviewed | AI-generated, owner-edited | AI-generated, AI-labelled
 - AI assistance (tool and what it did): none | <describe>
 - Written on: YYYY-MM-DD
 

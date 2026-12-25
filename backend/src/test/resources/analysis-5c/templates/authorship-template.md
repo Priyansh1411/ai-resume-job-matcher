@@ -27,6 +27,6 @@
 | C23 | mixed-attribution | none | | | | |
 | C24 | mixed-attribution | none | | | | |
 
-Cases written "owner, independent": __ (planned: C01–C08)
+Cases written "owner, independent": __ (decided: none)
 Second labelling: yes | no (tool: __; new conversation: yes | no)
 Manifest sent on: YYYY-MM-DD

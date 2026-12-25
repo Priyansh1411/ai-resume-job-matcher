@@ -364,7 +364,7 @@ class Batch5cDryRunTest {
 					.filter(text -> text != null && text.length() > 12).forEach(forbidden::add);
 		}
 		forbidden.addAll(List.of("Legitimate gaps", "Credit-worthy", "never sent to the model", "Authorship",
-				"owner, independent", "AI-generated"));
+				"owner, independent", "AI-generated", "AI-labelled"));
 		for (String body : bodies) {
 			for (String marker : forbidden) {
 				assertThat(body).doesNotContain(marker);
