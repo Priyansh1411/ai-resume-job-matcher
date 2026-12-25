@@ -808,12 +808,13 @@ is shortened or skipped to meet a date.
   production deployment
   ([deployment.md](deployment.md#open-dependency-alert-reassess-before-a-production-deployment)).
 
+- **The January spend limit:** the dashboard's limit is monthly. Before
+  the first request in January, December's spending is reconciled and
+  the monthly hard limit is lowered accordingly. The batch's total then
+  stays within USD 0.30
+  ([protocol section 3.3](batch5c-protocol.md#33-set-the-hard-spend-limit)).
+
 None of these changes a threshold or the scope.
 
-**Still to decide:**
-
-- each live phase (P1–P4) needs a separate approval with its cap, when it
-  is reached;
-- the handling of the dashboard's monthly spend limit in January
-  ([protocol section 3.3](batch5c-protocol.md#33-set-the-hard-spend-limit)),
-  proposed and awaiting approval.
+**Still to decide:** each live phase (P1–P4) needs a separate approval
+with its cap, when it is reached. P1 has not been approved.

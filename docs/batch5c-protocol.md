@@ -22,7 +22,7 @@ that differs from them is refused before the key is read.
 | 6 | The setup report (section 3.6), then P1's approval with its caps (section 8) | Owner | Before P1 |
 | 7 | The held-out cases written, labelled, validated and sealed, and the two hash texts sent ([batch5c-case-authoring.md](batch5c-case-authoring.md) section 7) | Owner | Before P2 |
 | 8 | The held-out commitment committed and pinned, from the owner's hash texts only | Assistant | Before P2 |
-| 9 | The January spend limit (section 3.3), if the owner approves it | Owner | Before the first request in January 2027 |
+| 9 | The January spend limit (section 3.3), approved by the owner on 2026-12-25: December reconciled, then the monthly hard limit lowered | Owner, with the assistant | Before the first request in January 2027 |
 | 10 | The freeze checkpoint (section 7) | Owner, with the assistant | Before P3 |
 
 P1 needs no held-out case. P2 is refused until item 8 is done, and P3
@@ -50,6 +50,9 @@ until item 10 is done.
   and it is reassessed before any production deployment
   ([deployment.md](deployment.md#open-dependency-alert-reassess-before-a-production-deployment)).
   This is not a claim that production security has been validated.
+- **The January spend limit** (section 3.3), approved by the owner. The
+  total for the batch stays within USD 0.30 on the dashboard as well as
+  in the ledger.
 
 ## 3. The OpenAI project, limits and key (owner, in the browser)
 
@@ -105,11 +108,27 @@ spend-limit guide:
 - **The limit is monthly.** It resets at the start of each calendar
   month. The batch spans December 2026 and January 2027, so a USD 0.30
   monthly limit alone would allow up to USD 0.60 in total.
-  **Proposed, pending the owner's approval:** before the first request
-  in January, lower the monthly limit to USD 0.30 minus the December
-  spend the dashboard shows, rounded down to the cent, with the hard
-  limit still on. The two months together then stay within USD 0.30.
   P1 does not depend on this, since its own cap is USD 0.0062.
+
+**The January adjustment** (approved by the owner on 2026-12-25). Before
+the first request in January 2027:
+
+1. **Reconcile December.** Compare the ledger's December attempts and
+   estimated cost with the dashboard's December spend for the project,
+   and settle any unsettled attempt (section 6).
+2. **Lower the monthly hard limit.** Set it to USD 0.30 minus December's
+   spend, rounded down to the cent. Use the higher of the two December
+   figures, the dashboard's and the ledger's. Lower the key's own
+   monthly limit the same way, if it has one. **Enforce a hard limit**
+   stays on.
+3. **Report the new limit.** No January step is approved until it is
+   reported. The assistant records it in the private setup record.
+
+The two months together then stay within USD 0.30. The application's
+caps never exceed the plan's maximum for the whole batch, which already
+counts December. If nothing was sent in December, the limit stays at
+USD 0.30. The runner cannot see the dashboard, so the owner makes and
+reports this check.
 
 ### 3.4 Check the data settings (look only)
 
