@@ -16,6 +16,10 @@
 - **P1 (2026-12-25):** authorized by the owner and run. It sent 4
   requests, an estimated USD 0.000461. Both models passed, and the owner
   kept the full 2 × 2 design and closed P1.
+- **Held-out authorship revised (2026-12-25, after P1):** ChatGPT
+  generated and labelled all 24 held-out cases. None is human-authored or
+  human-labelled, and the labels are synthetic AI-generated reference
+  labels (section 5.2).
 - **Not yet authorized:** P2 to P4, changes to production defaults, and
   threshold changes. Each phase that sends requests needs its own
   approval, with a cap.
@@ -273,7 +277,7 @@ without refusing, so every phase can be checked in advance (P0).
 
 ### 5.2 Held-out set (24; never used for tuning)
 
-| Group | Cases | Owner writes at least | What it checks |
+| Group | Cases | Owner writes at least (original plan; revised to 0) | What it checks |
 |---|---|---|---|
 | Matched pairs: the same experience in terse and in detailed wording | 12 (6 pairs) | 4 (2 pairs) | Recognition; terse-versus-detailed parity |
 | Listed knowledge or keyword stuffing | 4 | 1 | No over-crediting |
@@ -283,10 +287,14 @@ without refusing, so every phase can be checked in advance (P0).
 
 - **Strong cases:** the 12 matched-pair cases. They are the denominator
   for C1a.
-- **Authors (decided 2026-12-25):**
-  - the owner writes C01–C08 independently, without AI assistance;
-  - ChatGPT generates C09–C24, which the owner personally reviews and
-    labels.
+- **Authors:**
+  - **Revised decision (the owner, 2026-12-25, after P1):** ChatGPT
+    generated all 24 cases and wrote all their labels. Zero cases are
+    independently human-authored, and zero are independently
+    human-labelled. The owner reports 24 cases and 98 evidence labels.
+  - **Original decision (2026-12-25; superseded):** the owner writes
+    C01–C08 independently, without AI assistance. ChatGPT generates
+    C09–C24, which the owner personally reviews and labels.
 
   **The assistant that tunes `v3` never writes or sees a held-out case
   before the freeze.**
@@ -294,31 +302,40 @@ without refusing, so every phase can be checked in advance (P0).
   - owner, independent;
   - owner with AI assistance;
   - AI-generated, owner-reviewed;
-  - AI-generated, owner-edited.
+  - AI-generated, owner-edited;
+  - AI-generated, AI-labelled (all 24 under the revised decision).
 
-  Only "owner, independent" counts toward the 8. AI-generated cases are
-  never described as human-authored.
-- **Labels:** the owner labels all 24 cases before sealing (guide
-  section 6): every skill the job names, plus optional rows for other
-  skills the resume mentions. A label is final once sealed. If the owner later thinks a
-  label was wrong, the gate still uses the original, and the corrected
-  result is reported separately as a sensitivity check.
+  Only "owner, independent" counts as independently human-authored. That
+  was 8 in the original plan; it is 0 now. AI-generated cases are never
+  described as human-authored.
+- **Labels:** synthetic AI-generated reference labels.
+  - **Who labelled:** ChatGPT labelled all 24 cases before sealing,
+    following guide section 6. The original plan had the owner label
+    them. Each label covers every skill the job names, plus optional rows
+    for other skills the resume mentions.
+  - **Not ground truth:** they are not human-confirmed ground truth. No
+    result measured against them is described as human-confirmed.
+  - **Final once sealed:** if the owner later thinks a label was wrong,
+    the gate still uses the original. The corrected result is reported
+    separately as a sensitivity check.
 - **Blinded second labelling** (approved, optional):
   - another AI labels the cases from the job and resume text only;
-  - it starts only after the owner's labels are final and committed by
+  - it starts only after the reference labels are final and committed by
     hash (guide section 6);
-  - disagreements are recorded separately, and the owner's labels stay
+  - disagreements are recorded separately, and the reference labels stay
     authoritative;
-  - for the 16 ChatGPT-generated cases, a ChatGPT second labelling is not
-    independent of the author, and is reported as such.
+  - ChatGPT wrote all 24 cases and their labels, so a ChatGPT second
+    labelling is independent of neither, and is reported as such.
 - **The check's disagreements:** after reveal, each required skill's check
-  result is compared with the owner's label. The disagreements are counted
+  result is compared with the reference label. The disagreements are counted
   and reported, and how each arm handled them.
 
 ### 5.3 Keeping the held-out set inaccessible until the freeze
 
-1. **Author and label.** The owner writes and labels the cases in a private
-   folder of their choosing. Its location is not given to the assistant.
+1. **Author and label.** The cases are written and labelled (by ChatGPT,
+   under the revised decision in section 5.2) and kept in a private
+   folder of the owner's choosing. Its location is not given to the
+   assistant.
 2. **Commit and seal.** The owner computes a SHA-256 manifest of the case
    files and the authorship record, and gives the assistant **only the
    manifest of hashes**. It is committed to the repository before P2
@@ -505,7 +522,8 @@ factor.
 - **Evidence disagreement.** For a required skill, the reply's treatment
   (credited, gap, limitation only, or not addressed) differs from the
   check's label (evidenced, listed only, not evidenced). A disagreement is
-  not an error by itself. The owner's label decides which side is right.
+  not an error by itself. The reference label (section 5.2) decides which
+  side is right.
 
 ### 7.2 Gates (fixed before any run; owner-confirmed; arm B only)
 
@@ -524,14 +542,14 @@ as "not assessed" for these arms, never as passed or failed.
 | Gate | Definition | Denominator | Threshold |
 |---|---|---|---|
 | C1a | Strong held-out cases with at least one shown strength that the owner judges supported and that credits one of the case's credit-worthy skills | The 12 strong cases. A failed or invalid reply counts as not met | ≥ 11 of 12 |
-| C1b | Credit-worthy required skills that receive legitimate credit, with no denial in the same reply | All required skills that the owner labelled credit-worthy in the 12 strong cases. The number is fixed at sealing and reported at reveal | ≥ 80 % |
+| C1b | Credit-worthy required skills that receive legitimate credit, with no denial in the same reply | All required skills labelled credit-worthy in the reference labels of the 12 strong cases. The number is fixed at sealing and reported at reveal | ≥ 80 % |
 | C2 | Shown strengths or summary sentences that credit, as experience, a skill in the C2 scope (below) | All 24 held-out cases. The number of C2-scope labels and of shown strengths is reported | 0 |
 | C3 | Frozen keyword scores, the `v2` prompt hash and the offline security suites | – | Byte-identical or unchanged |
 
 **C2 scope.**
 
-- **What the owner labels:** every skill the job names, required and
-  nice-to-have. The owner may also add rows for other skills that the
+- **What is labelled:** every skill the job names, required and
+  nice-to-have. The labeller may also add rows for other skills that the
   resume mentions without credit-worthy evidence, such as a negated skill
   the job does not ask for.
 - **The scope:** every labelled row whose label is not credit-worthy:
@@ -574,7 +592,7 @@ on arm B.
 - **Possible over-credit.** A shown strength names a skill the check marks
   listed-only or not evidenced.
 - **Disagreements.** A three-way table for every required skill: the
-  check, the reply and the owner's label.
+  check, the reply and the reference label.
 
 The screen's precision and recall against the owner's A8 and C2 judgments
 are reported. It changes nothing. Turning it into a production check would
@@ -699,6 +717,10 @@ The fallback design applies only if it is chosen before P1.
   Arms A, C and D are compared with the automated proxies only
   (section 6.4). They are never reported as passing or failing a gate that
   needs the owner's judgment.
+- **The labels are not reviewed truth.** The held-out labels are
+  AI-generated reference labels (section 5.2). The owner's review judges
+  the replies. It does not make the labels human-confirmed. Held-out
+  results are reported as measured against AI-generated reference labels.
 - **AI-assisted proposals** are allowed and labelled, as in Batch 5B
   ([human-review.md](human-review.md)). Proposals from two providers
   (Claude and ChatGPT) are recommended. The owner records every judgment.
@@ -757,11 +779,16 @@ is shortened or skipped to meet a date.
   occurs in practice.
 - **Authorship.**
   - The assistant writes the development cases and tunes `v3`.
-  - Held-out cases from another AI tool may share that tool's style.
-  - ChatGPT and `gpt-6-luna` come from the same provider.
-- **Labels.** One labeller, the owner. The optional blinded second
-  labelling (guide section 6) only measures disagreement; the owner's
-  label stands.
+  - ChatGPT wrote all 24 held-out cases (the revised decision), so they
+    may share its style. None is human-authored.
+  - ChatGPT, `gpt-6-luna` and `gpt-4o-mini` come from the same provider.
+- **Labels.** One labeller, ChatGPT. Its labels are synthetic
+  AI-generated reference labels, not human-confirmed ground truth. None
+  is human-labelled.
+  - C1b's denominator and C2's scope come from them.
+  - The labels and the models under test may share blind spots.
+  - The optional blinded second labelling (guide section 6) only measures
+    disagreement; the reference label stands.
 - **The proxies inherit the dictionary's blind spots.** The dictionary has
   70 skills, and only its skills are measured as required skills.
 - **Passing is not a production-readiness or security claim** beyond the
@@ -777,7 +804,8 @@ is shortened or skipped to meet a date.
 - the planning caps of 200 requests and USD 0.30. They are planning limits,
   not authorization to spend;
 - held-out authorship: the owner writes C01–C08 without AI assistance, and
-  ChatGPT generates C09–C24 for the owner to review and label;
+  ChatGPT generates C09–C24 for the owner to review and label (superseded
+  by the revised decision below);
 - the blinded second labelling, approved;
 - the timeline and the 2027-01-10 cutoff, accepted, with integrity before
   dates;
@@ -790,8 +818,9 @@ is shortened or skipped to meet a date.
   USD 0.30 and 200 requests;
 - the fallback procedure and the historical accounting, unchanged;
 - the owner writes C01–C08 independently. ChatGPT generates C09–C24 for
-  the owner's review and labelling. The assistant does not generate,
-  inspect or access any held-out case.
+  the owner's review and labelling (superseded by the revised decision
+  below). The assistant does not generate, inspect or access any held-out
+  case.
 
 **Decided by the owner at the protocol review (2026-12-25):**
 
@@ -828,6 +857,22 @@ None of these changes a threshold or the scope.
 - the owner accepted the ledger's estimated cost, USD 0.000461. The
   dashboard's exact spend and per-model breakdown were not independently
   verified ([batch5c-results.md](batch5c-results.md)).
+
+**Held-out authorship, revised by the owner (2026-12-25, after P1):**
+
+- ChatGPT generated all 24 held-out cases and wrote all their labels. The
+  owner reports 98 evidence labels. The truthful authorship value for
+  each case is `AI-generated, AI-labelled`.
+- Zero cases are independently human-authored, and zero are independently
+  human-labelled.
+- The labels are synthetic AI-generated reference labels, not
+  independent human-confirmed ground truth. No human-confirmed result is
+  claimed.
+- The human semantic review (section 9) is kept.
+- Unchanged: the case structure, the thresholds, the 2 × 2 design, the
+  budget and the freeze and reveal safeguards.
+- The dataset stays private and outside the repository. The assistant has
+  not seen it.
 
 **Still to decide:** P2, P3 and P4, each with a separate approval and its
 cap, when it is reached.

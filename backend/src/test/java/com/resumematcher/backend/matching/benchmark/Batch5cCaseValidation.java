@@ -53,12 +53,15 @@ class Batch5cCaseValidation {
 		problems.forEach(p -> out.append(p).append('\n'));
 		Map<String, Long> groups = result.cases().stream().collect(Collectors.groupingBy(c -> c.about().group(),
 				TreeMap::new, Collectors.counting()));
-		long independent = result.cases().stream().filter(c -> "owner, independent".equals(c.about().authorship()))
-				.count();
+		long independent = result.cases().stream()
+				.filter(c -> Batch5cCaseImporter.OWNER_INDEPENDENT.equals(c.about().authorship())).count();
+		long aiLabelled = result.cases().stream()
+				.filter(c -> Batch5cCaseImporter.AI_LABELLED.equals(c.about().authorship())).count();
 		long errors = problems.stream().filter(Batch5cCaseImporter.Problem::blocking).count();
 		out.append("Cases read: ").append(result.cases().size()).append(" of 24. Groups: ").append(groups)
 				.append(". Strong: ").append(result.cases().stream().filter(c -> c.about().strong()).count())
-				.append(". Written \"owner, independent\": ").append(independent).append(".\n");
+				.append(". Written \"owner, independent\": ").append(independent)
+				.append(". \"").append(Batch5cCaseImporter.AI_LABELLED).append("\": ").append(aiLabelled).append(".\n");
 		out.append(errors == 0 ? "NO ERRORS. Notes, if any, are for you to check; then continue with step 1."
 				: errors + " ERRORS. Fix them before writing the manifest.");
 		return out.toString();

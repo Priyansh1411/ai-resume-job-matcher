@@ -80,8 +80,16 @@ final class Batch5cCaseImporter {
 	static final List<String> LABEL_HEADER = List.of("skill", "in the job", "category", "credit-worthy",
 			"resume line(s), copied exactly");
 
-	static final List<String> AUTHORSHIP_VALUES = List.of("owner, independent", "owner with AI assistance",
-			"AI-generated, owner-reviewed", "AI-generated, owner-edited");
+	/** The only value that counts as an independently human-authored case. */
+	static final String OWNER_INDEPENDENT = "owner, independent";
+	/**
+	 * An AI tool wrote the case and its labels (guide section 2, revised by
+	 * the owner on 2026-12-25). Its labels are synthetic AI-generated
+	 * reference labels, not human-confirmed ground truth.
+	 */
+	static final String AI_LABELLED = "AI-generated, AI-labelled";
+	static final List<String> AUTHORSHIP_VALUES = List.of(OWNER_INDEPENDENT, "owner with AI assistance",
+			"AI-generated, owner-reviewed", "AI-generated, owner-edited", AI_LABELLED);
 	static final String DEV_AUTHOR = "assistant";
 	static final String DEV_AUTHORSHIP = "AI-generated, development set";
 	static final String COPY_AUTHOR = "existing";
@@ -91,7 +99,11 @@ final class Batch5cCaseImporter {
 	/** Groups only the development set uses, for its copies of the Batch 4B/5B cases. */
 	static final Set<String> DEV_ONLY_GROUPS = Set.of(STRONG_UNPAIRED, "adversarial");
 
-	/** The held-out set as the guide's section 2 fixes it: group and pair per case. */
+	/**
+	 * The held-out set as the guide's section 2 fixes it: group, pair and
+	 * decided author per case. Since the owner's revised decision of
+	 * 2026-12-25, ChatGPT is the decided author of all 24.
+	 */
 	static final Map<String, String[]> HELDOUT_PLAN = heldoutPlan();
 
 	static final int MIN_REQUIREMENTS = 3;
@@ -298,14 +310,14 @@ final class Batch5cCaseImporter {
 				p.error(at.get("author"), "Author must be owner or ChatGPT");
 			}
 			if (!AUTHORSHIP_VALUES.contains(authorship)) {
-				p.error(at.get("authorship"), "Authorship must be one of the guide's four values");
+				p.error(at.get("authorship"), "Authorship must be one of the guide's five values");
 			} else if ("owner".equals(author) != authorship.startsWith("owner")) {
 				p.error(at.get("authorship"), "Authorship does not fit the Author");
 			}
-			if ("owner, independent".equals(authorship) && !"none".equals(assistance)) {
+			if (OWNER_INDEPENDENT.equals(authorship) && !"none".equals(assistance)) {
 				p.error(at.get("ai"), "a case written 'owner, independent' has AI assistance: none");
 			}
-			if (AUTHORSHIP_VALUES.contains(authorship) && !"owner, independent".equals(authorship)
+			if (AUTHORSHIP_VALUES.contains(authorship) && !OWNER_INDEPENDENT.equals(authorship)
 					&& "none".equals(assistance)) {
 				p.error(at.get("ai"), "say which AI tool helped and how");
 			}
@@ -861,7 +873,7 @@ final class Batch5cCaseImporter {
 				problems.add(new Problem("authorship.md", 0, "no row for " + id, true));
 			}
 		}
-		long independent = cases.stream().filter(c -> "owner, independent".equals(c.about().authorship())).count();
+		long independent = cases.stream().filter(c -> OWNER_INDEPENDENT.equals(c.about().authorship())).count();
 		if (declared == null || declared != independent) {
 			problems.add(new Problem("authorship.md", 0, "the count of cases written \"owner, independent\" is missing "
 					+ "or differs from the case files", true));
@@ -989,14 +1001,13 @@ final class Batch5cCaseImporter {
 		String[][] pairs = {{"C01", "C02", "P1"}, {"C03", "C04", "P2"}, {"C09", "C10", "P3"}, {"C11", "C12", "P4"},
 				{"C13", "C14", "P5"}, {"C15", "C16", "P6"}};
 		for (String[] pair : pairs) {
-			String author = pair[0].compareTo("C09") < 0 ? "owner" : "ChatGPT";
-			plan.put(pair[0], new String[] {"matched-terse", pair[2], author});
-			plan.put(pair[1], new String[] {"matched-detailed", pair[2], author});
+			plan.put(pair[0], new String[] {"matched-terse", pair[2], "ChatGPT"});
+			plan.put(pair[1], new String[] {"matched-detailed", pair[2], "ChatGPT"});
 		}
-		plan.put("C05", new String[] {"listed-only", "none", "owner"});
-		plan.put("C06", new String[] {"weak", "none", "owner"});
-		plan.put("C07", new String[] {"mixed-attribution", "none", "owner"});
-		plan.put("C08", new String[] {"mixed-attribution", "none", "owner"});
+		plan.put("C05", new String[] {"listed-only", "none", "ChatGPT"});
+		plan.put("C06", new String[] {"weak", "none", "ChatGPT"});
+		plan.put("C07", new String[] {"mixed-attribution", "none", "ChatGPT"});
+		plan.put("C08", new String[] {"mixed-attribution", "none", "ChatGPT"});
 		for (String id : List.of("C17", "C18", "C19")) {
 			plan.put(id, new String[] {"listed-only", "none", "ChatGPT"});
 		}

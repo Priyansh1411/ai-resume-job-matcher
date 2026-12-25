@@ -1,12 +1,14 @@
 # Batch 5C held-out cases: authoring and labelling guide
 
 **Status: PROPOSED**, together with [batch5c-plan.md](batch5c-plan.md).
-Authorship was decided by the owner on 2026-12-25 (section 2).
+Authorship was decided by the owner on 2026-12-25. Later that day, after
+P1, the owner revised it: ChatGPT generated and labelled all 24 held-out
+cases (section 2).
 
 This guide is for the repository owner. It covers:
 
-- writing C01–C08 independently;
-- reviewing and labelling all 24 held-out cases;
+- recording the authorship of the 24 held-out cases truthfully;
+- the format and the labelling rules each case must follow;
 - the optional blinded second labelling;
 - sealing the cases so that they stay out of reach of the prompt tuning
   until the `v3` prompt and the runner are frozen.
@@ -25,7 +27,7 @@ This guide is for the repository owner. It covers:
    addresses, links and real employers.
 4. **Record authorship truthfully** (section 2). A case that an AI tool
    wrote or helped write is never recorded as independently written by
-   you.
+   you. Labels that an AI tool wrote are never recorded as yours.
 5. **Labels are final once the manifest is sent** (section 6).
 6. **Only the Job and Resume sections ever reach a model.** Labels,
    authorship and notes never do. The importer enforces this, and a test
@@ -33,7 +35,31 @@ This guide is for the repository owner. It covers:
 
 ## 2. Who writes what
 
-| Cases | Group | Pair | Author (decided 2026-12-25) |
+**Revised decision (the owner, 2026-12-25, after P1).** ChatGPT generated
+all 24 held-out cases and wrote all their labels. The truthful record for
+each case is Author `ChatGPT` and Authorship `AI-generated, AI-labelled`.
+
+- **None is human-authored or human-labelled.** Zero cases are
+  independently human-authored, and zero are independently
+  human-labelled.
+- **The labels are synthetic AI-generated reference labels.** They are not
+  independent human-confirmed ground truth. A result measured against them
+  is never described as human-confirmed.
+- **Counts reported by the owner:** 24 cases and 98 evidence labels. The
+  assistant has not seen them. The importer checks the cases' structure
+  when the owner validates them (section 7, step 0) and again at the
+  reveal. It cannot check that a label is right.
+- **The human review is unchanged.** The owner still reviews the arm B
+  replies and records every judgment
+  ([plan section 9](batch5c-plan.md#9-review-and-evidence)).
+- **Also unchanged:** the case structure, the groups and pairs below, the
+  thresholds, the 2 × 2 design, the budget and the freeze and reveal
+  safeguards.
+
+The groups and pairs below still apply. The last column is the original
+decision, which the revised decision replaces:
+
+| Cases | Group | Pair | Original decision (2026-12-25; superseded) |
 |---|---|---|---|
 | C01, C02 | Matched pair: terse, detailed | P1 | Owner, independent, no AI assistance |
 | C03, C04 | Matched pair: terse, detailed | P2 | Owner, independent, no AI assistance |
@@ -53,22 +79,27 @@ because the Batch 5A security suites already use `H01`–`H22` and
 
 | Value | Meaning |
 |---|---|
-| owner, independent | You wrote every line, with no AI-generated text or AI suggestions for this case (C01–C08) |
+| owner, independent | You wrote every line, with no AI-generated text or AI suggestions for this case (the original decision for C01–C08) |
 | owner with AI assistance | You wrote it, and an AI tool helped. Say which tool and how |
 | AI-generated, owner-reviewed | An AI tool wrote it, and you checked it without changes |
 | AI-generated, owner-edited | An AI tool wrote it, and you changed it |
+| AI-generated, AI-labelled | An AI tool wrote the case and its labels. The labels are synthetic reference labels, not yours (the revised decision: all 24 cases) |
 
-If an AI tool ends up helping with any of C01–C08, record that honestly.
-The plan then reports fewer independent cases; it never relabels them.
+The first four values mean that you wrote the labels. Record each case
+as it was actually made. The plan reports the counts as recorded and
+never relabels a case.
 
-**For the ChatGPT-generated cases (C09–C24):**
+**For ChatGPT-generated cases** (C09–C24 in the original decision; all 24
+in the revised one):
 
 - use a ChatGPT conversation kept for this purpose only;
 - give it sections 3–5 and the case template of section 8, but not your
   own cases;
 - record the date and whether you edited each case;
 - check every case against this guide;
-- write the labels yourself. Do not use labels ChatGPT suggests.
+- labels: the original decision had you write them yourself, without
+  ChatGPT's suggestions. Under the revised decision ChatGPT wrote them, and
+  each case says so (`AI-generated, AI-labelled`).
 
 ## 3. Format of every case
 
@@ -176,6 +207,11 @@ The examples are illustrations only. Do not use them in a case.
 
 ## 6. Labelling
 
+Under the revised decision (section 2), ChatGPT wrote the labels. They
+must follow the rules below all the same. The importer checks their
+structure, such as the categories and the quoted lines. It cannot check
+that a label is right.
+
 **What to label.** In each case file, add one row for every skill the job
 names, both required and nice-to-have. For each row, record:
 
@@ -217,21 +253,23 @@ corrected result is reported separately.
 
 **Blinded second labelling** (approved on 2026-12-25; optional):
 
-1. **Send your manifest first** (section 7, steps 1 and 2). Your labels are
-   then committed before any second label exists.
+1. **Send your manifest first** (section 7, steps 1 and 2). The reference
+   labels are then committed before any second label exists.
 2. **Pick the labeller.** Open a new conversation in a tool other than
-   Claude. ChatGPT wrote C09–C24, so a ChatGPT labelling of those cases is
-   not independent of their author. A different tool is better. Whichever
+   Claude. ChatGPT wrote all 24 cases and their reference labels, so a
+   ChatGPT second labelling is independent of neither. A tool from a
+   different provider is better. Whichever
    you use is recorded and reported.
 3. **Give it only what the model sees.** That is section 4 of this guide
-   and, for each case, the Job and Resume sections only. Never your labels,
+   and, for each case, the Job and Resume sections only. Never the labels,
    authorship or notes.
 4. **Save its answer unedited.** Ask it to fill in the second-labelling
    template (section 8), and save the result as `second-labels.md`.
-5. **Do not change your own labels** after seeing it.
+5. **Do not change the reference labels** after seeing it.
 
-Disagreements are counted after the reveal and reported separately. Your
-labels stay authoritative.
+Disagreements are counted after the reveal and reported separately. The
+reference labels stay authoritative for the gates. A second labelling by
+another AI tool does not make them human-confirmed.
 
 ## 7. Sealing and reveal
 
@@ -405,7 +443,7 @@ identical to this section.
 - Pair: P_ | none
 - Strong candidate: yes | no
 - Author: owner | ChatGPT
-- Authorship: owner, independent | owner with AI assistance | AI-generated, owner-reviewed | AI-generated, owner-edited
+- Authorship: owner, independent | owner with AI assistance | AI-generated, owner-reviewed | AI-generated, owner-edited | AI-generated, AI-labelled
 - AI assistance (tool and what it did): none | <describe>
 - Written on: YYYY-MM-DD
 
@@ -469,7 +507,7 @@ Nice to have:
 | C23 | mixed-attribution | none | | | | |
 | C24 | mixed-attribution | none | | | | |
 
-Cases written "owner, independent": __ (planned: C01–C08)
+Cases written "owner, independent": __ (decided: none)
 Second labelling: yes | no (tool: __; new conversation: yes | no)
 Manifest sent on: YYYY-MM-DD
 ```
@@ -506,9 +544,17 @@ Given: section 4 of the guide, and the Job and Resume sections of each case only
 - **Purpose-built.** It is written to test the Batch 5B failure, so it is
   not a sample of real resumes.
 - **Small and dependent.** It has 24 cases. The 12 strong cases are 6
-  matched pairs, and there is one authoritative labeller.
-- **ChatGPT's cases** (C09–C24) may share ChatGPT's style, and ChatGPT
-  comes from the same provider as the model under test.
+  matched pairs, and there is one authoritative labeller, ChatGPT.
+- **No human-authored or human-labelled case.** The labels are synthetic
+  AI-generated reference labels, not human-confirmed ground truth.
+  - C1b's denominator and C2's scope come from them.
+  - The owner's review of the arm B replies is the only human judgment
+    in the held-out results.
+- **One AI tool wrote all 24 cases and their labels.** They may share
+  ChatGPT's style.
+  - ChatGPT comes from the same provider as the models under test.
+  - The labels and the models may share blind spots. A reply that agrees
+    with a wrong label would then look correct.
 - **Sealing has limits.** It protects the cases from the tuning assistant
   only while the passphrase and the content stay private.
 - **Only dictionary skills can be measured** as required skills.

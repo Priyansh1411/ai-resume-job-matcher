@@ -101,10 +101,9 @@ final class Batch5cFixtures {
 			String id = e.getKey();
 			Batch5cCase source = dev.get(e.getValue());
 			String[] plan = Batch5cCaseImporter.HELDOUT_PLAN.get(id);
-			boolean owner = "owner".equals(plan[2]);
 			Batch5cCase.About about = new Batch5cCase.About(id, plan[0], plan[1], source.about().strong(), plan[2],
-					owner ? "owner, independent" : "AI-generated, owner-reviewed",
-					owner ? "none" : "ChatGPT generated the case " + ASSISTANCE_MARKER, "2026-12-27", null);
+					Batch5cCaseImporter.AI_LABELLED, "ChatGPT generated the case and its labels " + ASSISTANCE_MARKER,
+					"2026-12-27", null);
 			String suffix = about.matched() ? about.pair() : id;
 			String job = source.input().job().replaceFirst("\n", " (fixture " + suffix + ")\n");
 			Batch5cCase.Labels labels = new Batch5cCase.Labels(source.labels().rows(),
@@ -119,7 +118,7 @@ final class Batch5cFixtures {
 				.append("| Case | Group | Pair | Author | Authorship | AI assistance (tool, what) | Written on |\n")
 				.append("|---|---|---|---|---|---|---|\n");
 		authorshipRows.forEach(r -> authorship.append(r).append('\n'));
-		authorship.append("\nCases written \"owner, independent\": 8 (planned: C01\u2013C08)\n")
+		authorship.append("\nCases written \"owner, independent\": 0 (decided: none)\n")
 				.append("Second labelling: no\n");
 		files.put(Batch5cHeldout.AUTHORSHIP, authorship.toString());
 		StringBuilder manifest = new StringBuilder();
