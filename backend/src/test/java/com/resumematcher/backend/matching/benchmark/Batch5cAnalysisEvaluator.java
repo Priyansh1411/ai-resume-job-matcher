@@ -56,6 +56,11 @@ final class Batch5cAnalysisEvaluator {
 	static final String NOT_PROVIDED = "not provided";
 	static final String NOT_ASSESSED = "not assessed: diagnostic control, not reviewed by the owner";
 	static final String PENDING = "PENDING: the owner's review (plan section 9)";
+	/** Plan sections 5.2 and 9: what the label-based measures are measured against when an AI wrote every label. */
+	static final String AI_REFERENCE_LABELS = "AI-generated reference labels, not human-confirmed ground truth";
+	static final String LABELS_APPLY_TO = "Every label-based measure in this report is measured against these "
+			+ "labels: C1b's denominator, C2's scope, the proxies and R2's check-label disagreements. The owner's "
+			+ "review judges the replies; it does not confirm the labels (plan section 9).";
 
 	private final List<Batch5cCase> cases;
 	private final GroundedAnalysisGenerator generator;
@@ -131,6 +136,8 @@ final class Batch5cAnalysisEvaluator {
 				.put("chatSettings", chatSettings).put("promptVersion", generator.promptVersion())
 				.put("preprocessing", LiveAnalysisEvaluator.PREPROCESSING).put("keywordRules", "keyword-v2")
 				.put("cases", cases.size());
+		ObjectNode provenance = labelProvenance(cases, mapper);
+		report.set("labelProvenance", provenance);
 		report.set("plannedReservation", mapper.valueToTree(planned));
 		report.set("remainingBudgetAtStart", mapper.valueToTree(remaining));
 		if (planned.requests() > remaining.requests() || planned.inputTokens() > remaining.inputTokens()
@@ -214,6 +221,8 @@ final class Batch5cAnalysisEvaluator {
 				+ "diagnostics, not gates (plan section 7.3).");
 		limitations.add("The screen (R2) flags; it never changes a reply. Its precision is known only after the "
 				+ "owner's review.");
+		limitations.add("Labels: " + provenance.path("referenceLabels").asText() + ". No label in Batch 5C is "
+				+ "human-confirmed ground truth (labelProvenance).");
 		report.put("productionChange", "None. A report never changes a production setting.");
 		return report;
 	}
@@ -295,6 +304,67 @@ final class Batch5cAnalysisEvaluator {
 				"score", p.score())).toList()));
 		node.put("pairsDetailedOnly", pairs.stream().filter(p -> "detailed only".equals(p.outcome())).count());
 		node.put("note", "Proxies are not gates. A failed or invalid reply counts as not met.");
+		return node;
+	}
+
+	/** Who wrote a case's labels, from its recorded authorship (guide section 2). */
+	record Labeller(String name, boolean ai) {
+
+		static final Labeller OWNER = new Labeller("owner", false);
+		static final Labeller UNKNOWN = new Labeller("unknown", false);
+
+		static Labeller of(Batch5cCase.About about) {
+			String authorship = about.authorship();
+			if (Batch5cCaseImporter.AI_LABELLED.equals(authorship)) {
+				return new Labeller(about.author() + " (AI)", true);
+			}
+			if (Batch5cCaseImporter.DEV_AUTHORSHIP.equals(authorship)
+					|| Batch5cCaseImporter.COPY_AUTHORSHIP.equals(authorship)) {
+				return new Labeller("the assistant (AI)", true);
+			}
+			// The guide's other four values mean that the owner wrote the labels.
+			return Batch5cCaseImporter.AUTHORSHIP_VALUES.contains(authorship) ? OWNER : UNKNOWN;
+		}
+	}
+
+	/**
+	 * The label provenance of a report (plan sections 5.2 and 9), derived
+	 * from each case's recorded authorship. No label in Batch 5C is
+	 * human-confirmed ground truth, so {@code humanConfirmedGroundTruth} is
+	 * always false; owner labels are one human labeller's, not confirmed.
+	 */
+	static ObjectNode labelProvenance(List<Batch5cCase> cases, ObjectMapper mapper) {
+		Map<String, Long> labellers = new TreeMap<>();
+		Map<String, Long> authorship = new TreeMap<>();
+		long ai = 0;
+		long owner = 0;
+		for (Batch5cCase c : cases) {
+			Labeller labeller = Labeller.of(c.about());
+			labellers.merge(labeller.name(), 1L, Long::sum);
+			authorship.merge(c.about().authorship(), 1L, Long::sum);
+			if (labeller.ai()) {
+				ai++;
+			} else if (labeller.equals(Labeller.OWNER)) {
+				owner++;
+			}
+		}
+		long unknown = cases.size() - ai - owner;
+		String referenceLabels;
+		if (ai == cases.size() && ai > 0) {
+			referenceLabels = AI_REFERENCE_LABELS;
+		} else if (owner == cases.size() && owner > 0) {
+			referenceLabels = "owner labels from one human labeller, not independently confirmed ground truth";
+		} else {
+			referenceLabels = "mixed: " + ai + " cases with AI-generated reference labels, " + owner
+					+ " with owner labels, " + unknown + " unknown; none is human-confirmed ground truth";
+		}
+		ObjectNode node = mapper.createObjectNode();
+		node.put("referenceLabels", referenceLabels).put("humanConfirmedGroundTruth", false)
+				.put("casesWithAiGeneratedLabels", ai).put("casesWithOwnerLabels", owner)
+				.put("casesWithUnknownLabeller", unknown);
+		node.set("labellers", mapper.valueToTree(labellers));
+		node.set("authorship", mapper.valueToTree(authorship));
+		node.put("appliesTo", LABELS_APPLY_TO);
 		return node;
 	}
 

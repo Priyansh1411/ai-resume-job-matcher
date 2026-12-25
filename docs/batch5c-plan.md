@@ -721,6 +721,9 @@ The fallback design applies only if it is chosen before P1.
   AI-generated reference labels (section 5.2). The owner's review judges
   the replies. It does not make the labels human-confirmed. Held-out
   results are reported as measured against AI-generated reference labels.
+  Every P2 and P3 report says so in its `labelProvenance` field, which
+  is derived from each case's recorded authorship and always has
+  `humanConfirmedGroundTruth: false`.
 - **AI-assisted proposals** are allowed and labelled, as in Batch 5B
   ([human-review.md](human-review.md)). Proposals from two providers
   (Claude and ChatGPT) are recommended. The owner records every judgment.

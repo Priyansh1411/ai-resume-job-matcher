@@ -463,6 +463,13 @@ approved values, never above that maximum.
   before the next step.
 - **Owner judgments** are recorded only as the owner confirms them. An
   assistant assessment is never presented as human review.
+- **Label provenance:** every P2 and P3 report has a `labelProvenance`
+  field, derived from each case's recorded authorship.
+  - For the held-out arms it reads "AI-generated reference labels, not
+    human-confirmed ground truth", with `humanConfirmedGroundTruth`
+    false and the count of cases per labeller.
+  - Results drawn from a report carry the same wording
+    ([plan section 9](batch5c-plan.md#9-review-and-evidence)).
 - **At the end of the batch:** reconcile with the dashboard, then revoke
   the key.
 
