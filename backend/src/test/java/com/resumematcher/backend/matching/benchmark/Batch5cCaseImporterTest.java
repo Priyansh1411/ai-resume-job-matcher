@@ -159,6 +159,36 @@ class Batch5cCaseImporterTest {
 	}
 
 	@Test
+	void theReportsLabelProvenanceFollowsTheRecordedAuthorship() {
+		com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+		List<Batch5cCase> ai = new Batch5cCaseImporter().importFiles(files, Batch5cCaseImporter.Kind.HELDOUT).cases();
+		var provenance = Batch5cAnalysisEvaluator.labelProvenance(ai, mapper);
+		assertThat(provenance.path("referenceLabels").asText())
+				.isEqualTo("AI-generated reference labels, not human-confirmed ground truth");
+		assertThat(provenance.path("humanConfirmedGroundTruth").asBoolean(true)).isFalse();
+		assertThat(provenance.path("casesWithAiGeneratedLabels").asInt()).isEqualTo(24);
+		assertThat(provenance.path("appliesTo").asText()).contains("C1b").contains("C2").contains("does not confirm");
+
+		// A case recorded with one of the owner values counts as owner-labelled, never as AI or confirmed.
+		Map<String, String> changed = new TreeMap<>(files);
+		for (String f : List.of("C01.md", "C02.md")) {
+			changed.put(f, changed.get(f).replace("- Authorship: " + Batch5cCaseImporter.AI_LABELLED + "\n",
+							"- Authorship: AI-generated, owner-reviewed\n"));
+		}
+		List<Batch5cCase> mixed = new Batch5cCaseImporter().importFiles(changed, Batch5cCaseImporter.Kind.HELDOUT)
+				.cases();
+		var mixedProvenance = Batch5cAnalysisEvaluator.labelProvenance(mixed, mapper);
+		assertThat(mixedProvenance.path("referenceLabels").asText()).startsWith("mixed: 22 cases with AI-generated")
+				.contains("2 with owner labels").contains("none is human-confirmed ground truth");
+		assertThat(mixedProvenance.path("humanConfirmedGroundTruth").asBoolean(true)).isFalse();
+		assertThat(mixedProvenance.path("casesWithOwnerLabels").asInt()).isEqualTo(2);
+		List<Batch5cCase> ownerOnly = mixed.stream().filter(c -> List.of("C01", "C02").contains(c.id())).toList();
+		assertThat(ownerOnly).hasSize(2);
+		assertThat(Batch5cAnalysisEvaluator.labelProvenance(ownerOnly, mapper).path("referenceLabels").asText())
+				.startsWith("owner labels from one human labeller, not independently confirmed");
+	}
+
+	@Test
 	void theOwnersValidationReportPrintsCountsAndRulesOnly() throws IOException {
 		String report = Batch5cCaseValidation.report(temp.resolve("heldout"));
 		assertThat(report).contains("Cases read: 24 of 24").contains("Strong: 12")

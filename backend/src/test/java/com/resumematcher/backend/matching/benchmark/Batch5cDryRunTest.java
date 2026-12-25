@@ -304,6 +304,22 @@ class Batch5cDryRunTest {
 				.isEqualTo(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3)));
 		assertThat(progress.requests()).isEqualTo(totals().totalRequests());
 
+		// Every analysis report names its labels as AI-generated reference labels, never as ground truth.
+		arms.values().forEach(r -> {
+			JsonNode provenance = r.at("/result/labelProvenance");
+			assertThat(provenance.path("referenceLabels").asText())
+					.isEqualTo("AI-generated reference labels, not human-confirmed ground truth");
+			assertThat(provenance.path("humanConfirmedGroundTruth").asBoolean(true)).isFalse();
+			assertThat(provenance.path("casesWithAiGeneratedLabels").asInt()).isEqualTo(24);
+			assertThat(provenance.path("casesWithOwnerLabels").asInt()).isZero();
+			assertThat(provenance.path("labellers").path("ChatGPT (AI)").asInt()).isEqualTo(24);
+			assertThat(provenance.path("authorship").path("AI-generated, AI-labelled").asInt()).isEqualTo(24);
+			assertThat(r.at("/result/limitations").toString()).contains("not human-confirmed ground truth");
+		});
+		assertThat(p2.at("/result/labelProvenance/referenceLabels").asText())
+				.isEqualTo(Batch5cAnalysisEvaluator.AI_REFERENCE_LABELS);
+		assertThat(p2.at("/result/labelProvenance/labellers/the assistant (AI)").asInt()).isEqualTo(22);
+
 		// Only arm B is gated, and only by the owner's review; the controls are never passed or failed.
 		assertThat(arms.get("B").at("/result/gates/C1a").asText()).startsWith("PENDING");
 		for (String control : List.of("A", "C", "D")) {
