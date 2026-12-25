@@ -158,8 +158,12 @@ public class GroundedAnalysisGenerator {
 			percentage, rating or ranking: the application computes its own score.
 			The application's deterministic requirement check is a dictionary-based hint, not an authority, and
 			it is not exhaustive. "Not evidenced" means the check did not find the skill in the resume's
-			experience, not that the candidate lacks it. Judge each skill from the resume text itself. Where
-			your reading differs from the check, say so in "limitations" and quote the resume line. The check:
+			experience, not that the candidate lacks it. Judge each skill from the resume text itself. When
+			your reading of a required skill differs from the check (for example, the check says evidenced but
+			the resume shows the skill only as negated, aspirational, listed or someone else's; or the check
+			says not evidenced but a line shows the candidate's own work with it), use one of the
+			"limitations" to say so: name the skill, the check's result and your reading, and quote the resume
+			line. The check:
 			%s
 			Respond with ONLY a JSON object with exactly these keys:
 			"summary": one or two sentences, at most 400 characters, on how the resume fits the role.

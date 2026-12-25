@@ -157,8 +157,11 @@ class PromptVersionTest {
 				+ "named or only listed when the resume shows the candidate's experience or practical exposure with it.");
 		assertThat(v3).contains("Missing depth, scale, duration or project detail is a limitation, not a gap.");
 		assertThat(v3).contains("a dictionary-based hint, not an authority");
-		assertThat(v3).contains("Where your reading differs from the check, say so in \"limitations\" and quote the "
-				+ "resume line.");
+		assertThat(v3).contains("When your reading of a required skill differs from the check (for example, the "
+				+ "check says evidenced but the resume shows the skill only as negated, aspirational, listed or someone "
+				+ "else's; or the check says not evidenced but a line shows the candidate's own work with it), use one "
+				+ "of the \"limitations\" to say so: name the skill, the check's result and your reading, and quote "
+				+ "the resume line.");
 	}
 
 	@Test

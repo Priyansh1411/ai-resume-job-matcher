@@ -24,6 +24,11 @@
   archive's hash record are committed and pinned (section 12). P2 has not
   started; its proposal is in
   [protocol section 8a](batch5c-protocol.md#8a-proposed-p2-authorization).
+- **P2 (2026-12-25):** approved by the owner per protocol section 8a.
+  Round 1 ran
+  ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)).
+  One `v3` sentence was then clarified, with the owner's approval, for
+  round 2. `v3` is not frozen.
 - **Not yet authorized:** P2 to P4, changes to production defaults, and
   threshold changes. Each phase that sends requests needs its own
   approval, with a cap.

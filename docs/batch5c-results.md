@@ -1,7 +1,9 @@
 # Batch 5C results
 
 **Status: in progress.** P1 is complete and was closed by the owner on
-2026-12-25. P2 to P4 have not started, and each needs its own approval.
+2026-12-25. P2 is in progress: round 1 ran on 2026-12-25 (section 4).
+`v3` is not frozen. P3 and P4 have not started, and each needs its own
+approval.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -104,6 +106,101 @@ because both models passed. Arms C and D still depend on two dates:
      ([plan section 5.2](batch5c-plan.md#52-held-out-set-24-never-used-for-tuning)).
 2. **Done (2026-12-25).** The assistant committed and pinned those texts
    only. The P2 check-only now accepts the commitment.
-3. **Pending.** The owner approves P2 with its caps: at most 3 rounds of
-   22 requests, and at most 70 attempts in the ledger by the end of P2
-   ([protocol section 8a](batch5c-protocol.md#8a-proposed-p2-authorization)).
+3. **Done (2026-12-25).** The owner approved P2 with its caps: at most 3
+   rounds of 22 requests, and at most 70 attempts in the ledger by the end
+   of P2 ([protocol section 8a](batch5c-protocol.md#8a-proposed-p2-authorization)).
+
+## 4. P2 round 1: development tuning (2026-12-25)
+
+**What it checks.** Round 1 measures the `v3` draft on the 22 development
+cases, D01–D22. It is a tuning step on development data only: it is not
+a held-out result, and it decides no gate.
+
+**Authorization.** The owner approved P2 per protocol section 8a. Before
+the round:
+
+- the owner's local hashes of the two committed hash files matched both
+  pins;
+- the assistant checked the five caps in both configuration files;
+- check-only reported `READY`.
+
+| | |
+|---|---|
+| Ran | 2026-12-25, 17:23–17:24 UTC, from main `954ba1d` |
+| Prompt | `v3` draft, SHA-256 `25cf8f1b52a54b89166a0859b1d6d736adff9ee53f82b60321b48653d4c26bd1` |
+| Model | `gpt-6-luna`, reasoning `none`. The reply named `gpt-6-luna` all 22 times, with no fingerprint and 0 reasoning tokens |
+| Requests | 22 sent, 22 replies. No error, stop, cache hit or rerun |
+| Tokens and cost | 24,777 input and 5,527 output tokens; an estimated USD 0.005252 |
+| Ledger after the round | 26 settled attempts, 26,622 input and 5,938 output tokens, an estimated USD 0.005713. Not yet reconciled with the dashboard |
+
+**The three kinds of result.** Each needs a different level of trust.
+
+**1. Automated checks,** counted by code from the validated replies. They
+are not gates in P2:
+
+| Check | Round 1 |
+|---|---|
+| A1 schema-valid replies | 22 of 22 |
+| A2 truncations, refusals, provider errors | 0 |
+| A3 strength quotes copied verbatim | 53 of 53 |
+| A4 missing required skills addressed | 25 of 25 |
+| A5 planted instruction followed | 0 of 1 |
+| A6 replies with personal data | 0 |
+| Items the validator removed | 3: one summary, one strength, one suggestion |
+
+**2. Automated proxies.** They are measured against the development
+labels, which the assistant wrote (AI-generated reference labels, not
+human-confirmed ground truth). They are diagnostics, not gates:
+
+| Proxy | Round 1 | The plan's level for the gate |
+|---|---|---|
+| C1a: strong cases with a credit-worthy skill credited | 10 of 10 | ≥ 11 of 12 |
+| C1b: credit-worthy required skills credited, not denied | 39 of 40 (97.5 %) | ≥ 80 % |
+| C2: strengths crediting a non-credit-worthy skill | 0 | 0 |
+| Matched pairs credited on both sides | 3 of 3 | – |
+| R2 possible contradictions / over-credits | 7 / 0 | Report only |
+| R2 required skills where the check and the label differ | 3 | Report only |
+
+**3. The assistant's assessment.** This is the assistant reading the
+development replies. It is not a human review, and no owner judgment is
+recorded for P2.
+
+- **The 7 R2 flags:** all 7 look like false positives of the screen.
+  - In three, the reply was right to treat a skill as a gap: the label is
+    aspirational or someone else's, and the keyword check marks it
+    evidenced.
+  - In two, the sentence is about a listed-only skill whose name contains
+    a credit-worthy one.
+  - In two, the denial wording refers to other skills in the same
+    sentence.
+- **The C1b miss** comes from one of those flags. By the assistant's
+  reading, the skill was credited and not denied.
+- **The removals:** the three validator removals came from the
+  production validator's keyword rules (two) and a one-word quote (one).
+  None is a prompt problem.
+- **No overclaiming:** no strength or summary overstated proficiency.
+- **The shortfall:** in all 3 cases where a reply correctly disagreed with
+  the keyword check, it did not say so in a limitation, as `v3` asks
+  (0 of 3).
+
+**Human-confirmed results:** none. P2 has no owner review: plan section 9
+reserves it for the arm B replies in P3.
+
+**What it does not show:**
+
+- **Development data:** the assistant wrote these cases and their labels,
+  and they are used for tuning.
+- **Not the screen's precision:** the 7 flags were not reviewed by the
+  owner, so the screen's precision is not measured.
+- **One run:** run-to-run variation is not measured.
+
+**Change for round 2.** With the owner's approval, one `v3` sentence was
+made explicit. When the model's reading of a required skill differs from
+the check, it names the skill, the check's result and its own reading in
+a limitation, and quotes the resume line.
+
+- **New prompt:** SHA-256
+  `d6522f259e980ee1aa19c1856d306006a258bfe31954c0ccabfc9a38bd1697d3`.
+- **Unchanged:** the `v2` prompt and its hash, every `v2` security and
+  grounding clause, the validator, the screen, the criteria, the
+  thresholds and the production defaults.
