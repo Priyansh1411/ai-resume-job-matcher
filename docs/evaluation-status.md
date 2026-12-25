@@ -235,7 +235,14 @@ human-authored or human-labelled.
 - The owner's review of the replies stays as planned
   ([plan section 5.2](batch5c-plan.md#52-held-out-set-24-never-used-for-tuning)).
 - The held-out manifest and the sealed archive's hash record were
-  committed and pinned on 2026-12-25. P2 has not started.
+  committed and pinned on 2026-12-25.
+- P2 round 1 ran on the development set on 2026-12-25. It used 22
+  requests, an estimated USD 0.005252.
+  - All automated checks passed.
+  - The proxies, measured against AI-written development labels, met the
+    plan's levels.
+  - The figures are not gates and include no human review
+    ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)).
 
 ## 5. Production readiness
 
