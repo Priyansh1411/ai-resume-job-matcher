@@ -15,6 +15,10 @@ in this folder. If there was a second labelling, `second-labels.sha256` is
 committed with them. They hold hashes only, and the runner refuses P2
 until each one matches its pinned SHA-256.
 
+**Committed on 2026-12-25:** `heldout-5c.sha256` and
+`heldout-5c.tar.enc.sha256`, from the owner's text, with their SHA-256s
+pinned in `Batch5cProtocol`. There was no second labelling.
+
 Only the Job and Resume sections of a case are sent to a model. The
 importer returns them as a separate object from the labels and metadata,
 and the request builder accepts only that object. `Batch5cDryRunTest`

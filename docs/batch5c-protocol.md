@@ -2,9 +2,10 @@
 
 **Status: pre-registered.** The owner completed the setup (sections 3–5)
 on 2026-12-25. P1 then ran with the owner's approval and passed
-([batch5c-results.md](batch5c-results.md)). Nothing is frozen. Each later
-phase needs the owner's explicit approval, with its cap, given in chat
-when the phase is reached.
+([batch5c-results.md](batch5c-results.md)). The held-out commitment was
+committed and pinned on 2026-12-25. `v3` is not frozen. Each later phase
+needs the owner's explicit approval, with its cap, given in chat when the
+phase is reached. P2's proposal is in section 8a.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop
@@ -452,6 +453,103 @@ The caps sit well inside the dashboard limit of USD 0.30 and inside the
 plan's maximum for the whole batch, 200 requests and USD 0.30, which is
 unchanged. Each later phase raises the caps in both files to its own
 approved values, never above that maximum.
+
+## 8a. Proposed P2 authorization
+
+To be approved separately, in chat. P1 passed and was closed on
+2026-12-25. The held-out commitment was committed and pinned the same day
+(plan section 12).
+
+| | |
+|---|---|
+| Step | `p2-development`, with `luna.properties` |
+| What is sent | Only the Job and Resume sections of the 22 development cases, D01–D22. They go to `gpt-6-luna` with reasoning `none`, the `developer` role and the strict schema, at most 8,000 input and 1,000 output tokens a request. No held-out material is sent |
+| Round 1 prompt | The `v3` draft, SHA-256 `25cf8f1b52a54b89166a0859b1d6d736adff9ee53f82b60321b48653d4c26bd1` |
+| Per round | 22 requests, at most 176,000 input and 22,000 output tokens. Worst case USD 0.0286; expected USD 0.0045–0.0077 |
+| All of P2 | At most 3 rounds: 66 requests, 528,000 input and 66,000 output tokens. Worst case USD 0.0858; expected USD 0.013–0.023 (plan section 8) |
+| Ledger before P2 | 4 settled attempts: 1,845 input and 411 output tokens, USD 0.000461 |
+| Ledger ceiling | 70 after P2 |
+| Spare requests | 0 (`approved-reruns=0`). The ceiling of 70 leaves no room for a rerun if all 3 rounds are used |
+
+**The caps.** The budget caps count the whole ledger, not one step. So
+each one is the ledger before P2 plus P2's worst case. Set them in both
+files:
+
+| Setting | P1 | P2 |
+|---|---|---|
+| `ai.budget.max-chat-requests` | 4 | 70 |
+| `ai.budget.max-total-requests` | 4 | 70 |
+| `ai.budget.max-chat-input-tokens` | 32000 | 529845 |
+| `ai.budget.max-chat-output-tokens` | 2128 | 66411 |
+| `ai.budget.max-cost-usd` | 0.0062 | 0.086261 |
+
+Only after the P2 approval, in Terminal:
+
+```bash
+(umask 077 && D="$HOME/.resume-match-eval/batch5c" && for f in luna mini; do sed -e 's/^ai\.budget\.max-chat-requests=.*/ai.budget.max-chat-requests=70/' -e 's/^ai\.budget\.max-total-requests=.*/ai.budget.max-total-requests=70/' -e 's/^ai\.budget\.max-chat-input-tokens=.*/ai.budget.max-chat-input-tokens=529845/' -e 's/^ai\.budget\.max-chat-output-tokens=.*/ai.budget.max-chat-output-tokens=66411/' -e 's/^ai\.budget\.max-cost-usd=.*/ai.budget.max-cost-usd=0.086261/' "$D/$f.properties" > "$D/$f.properties.new" && mv "$D/$f.properties.new" "$D/$f.properties"; done)
+```
+
+**Check the caps before any P2 request.** Check-only confirms the
+settings, but it does not compare the caps with the step's worst case. It
+reports `READY` even with P1's caps.
+
+- A live run under P1's caps would refuse to send anything.
+- That refusal is a registered stop, and it ends the batch (section 6).
+- So the assistant reads the five lines in both files before the first
+  round.
+
+**Before the first round:**
+
+1. **Confirm the committed hash files.** In your private folder, run
+   `shasum -a 256 heldout-5c.sha256 heldout-5c.tar.enc.sha256`. It must
+   print:
+   - `666bd65848cf65ed30dd93fd1251e0507932051c19e44cf7b8a1da0f5f94a226`
+     for the manifest;
+   - `cce4cdeb89349a520657cf247e1e7d77b5fa1653ae7177318d2b89b9dc895d64`
+     for the archive record.
+
+   At the reveal, the runner compares the committed manifest with the
+   archived one byte for byte. If either value differs, stop and report:
+   the committed files are corrected before any P2 request.
+2. **Prices:** checked again on the day of each round, if it is not
+   2026-12-25.
+3. **The month:** a round in January waits for the January limit
+   adjustment (section 3.3). Even at P2's worst case in December, that
+   limit stays at least USD 0.21.
+
+**Between rounds:**
+
+- **What `v3` changes from:** the assistant revises `v3` from the
+  previous round's private development report only.
+- **How it lands:** each revision goes through its own pull request. The
+  offline tests must pass, the `v2` security clauses must stay verbatim,
+  and the `v2` hash must stay unchanged. It is merged before the next
+  round, so each round's prompt is in main's history.
+- **Checkpoint:** after each round, the assistant stops and reports
+  counts only:
+  - the automated checks A1–A6;
+  - the proxies for C1a, C1b and C2;
+  - the `v3` change.
+
+  The next round runs on the owner's go-ahead.
+- **Unchanged:** the default prompt stays `v2`, and analysis stays off.
+
+**Stops** (section 6, and plan section 10):
+
+- Any error that is not temporary, a budget refusal or stop, or a runner
+  failure ends the batch.
+- Two temporary errors in a row stop the phase.
+- After 3 rounds, if the development cases still miss C1a or C1b, or
+  break A3–A6, P2 stops and arm B does not run.
+
+**Not authorized by a P2 approval:**
+
+- the `v3` freeze, which needs its own approval and keeps arms C and D
+  only if it is done by 2027-01-09;
+- P3 and P4;
+- any rerun;
+- any change to a threshold, a setting other than the five caps, or a
+  production default.
 
 ## 9. Reporting
 
