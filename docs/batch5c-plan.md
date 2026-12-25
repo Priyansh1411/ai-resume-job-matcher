@@ -175,14 +175,15 @@ defaults are unchanged and AI analysis stays off by default.
 | R7 cases | `Batch5cCase`, `Batch5cCaseImporter`, `analysis-5c/dev`, `analysis-5c/templates` | 22 development cases; held-out folder empty |
 
 **Not yet committed:** `Batch5cProtocol.HELDOUT_MANIFEST_SHA256`,
-`HELDOUT_ARCHIVE_RECORD_SHA256`, `SECOND_LABELS_MANIFEST_SHA256` and
-`FROZEN_V3_SHA256` are null.
+`HELDOUT_ARCHIVE_RECORD_SHA256`, `SECOND_LABELS_MANIFEST_SHA256`,
+`FROZEN_V3_SHA256` and `FROZEN_V3_DATE` are null.
 
 - **P2** is refused until the held-out manifest and the archive record
   are committed and pinned. That check reads only those committed files,
   never the held-out folder, a case or a label.
 - **P2 ends at the freeze:** once `FROZEN_V3_SHA256` is set, P2 is refused.
 - **P3 and P4** are refused until `v3` is frozen.
+- **P3** also needs the freeze checkpoint (below).
 
 **Order and stops (plan sections 6, 8 and 10, and the Batch 5B stop
 rules).** The runner keeps a private progress record,
@@ -215,9 +216,16 @@ the first error that is not transient. Batch 5B's suite keeps its own rule.
 Check-only mode lists what must still happen before a step can run,
 without refusing, so every phase can be checked in advance (P0).
 
-**Not enforced by the runner:** section 10's rule that arms C and D are
-dropped if the freeze is committed after 2027-01-09. The owner checks the
-freeze commit's date before P3.
+**The freeze deadline** (section 10) is a mandatory checkpoint before P3
+([protocol section 7](batch5c-protocol.md#7-before-p3-the-freeze-checkpoint-mandatory)).
+
+- `FROZEN_V3_DATE`, the freeze commit's UTC date, is pinned with the
+  `v3` hash. A test fails if one is set without the other.
+- The owner checks the date against the freeze commit and records it as
+  `ai.live.batch5c.freeze-date-verified`.
+- The runner refuses P3 until that record matches the pinned date. With
+  the full design, it also refuses P3 if the date is after 2027-01-09:
+  arms C and D are then dropped.
 
 **Implementation decisions:**
 
@@ -239,14 +247,15 @@ freeze commit's date before P3.
   assistant (Claude) for tuning only. D13–D22 copy the frozen Batch 4B/5B
   cases verbatim; the assistant wrote their labels. None of these labels
   is an owner judgment.
-- **`gpt-4o-mini` uses the `developer` role only.** Section 6.2 runs arms
-  C and D only with "the same request shape", while section 6.3 allows a
-  fallback to `system`. The runner implements the stricter reading: if
-  P1 shows that `gpt-4o-mini` refuses `developer`, arms C and D are
-  dropped. Allowing `system` is an owner decision (section 12).
+- **`gpt-4o-mini` uses the `developer` role only.** The owner decided
+  this on 2026-12-25 (section 12), resolving a conflict between section
+  6.2 ("the same request shape") and an earlier draft of section 6.3,
+  which allowed a fallback to `system`. If P1 shows that `gpt-4o-mini`
+  refuses `developer`, arms C and D are dropped.
 - **The archive record before P2.** Section 5.3 commits the archive's
   hash in step 3, before tuning (step 4). The runner requires it, with
-  the manifest, before P2.
+  the manifest, before P2 and not before P1, as the owner confirmed on
+  2026-12-25.
 
 ## 5. Cases
 
@@ -407,13 +416,13 @@ development set and are replaced, or P3 is reported as not blind.
 | Prompt text | `v2` / `v3` | `v2` / `v3` | Identical per column; hashes recorded |
 | Input filter, minimiser, validator | Frozen | The same | Identical |
 | Response format | Strict `json_schema` | Strict `json_schema` | OpenAI lists Structured Outputs for both models. P1 confirms it. If it fails, arms C and D are dropped rather than switched to `json_object`, which would change a second factor |
-| Instruction role | `developer` | `developer` if P1 accepts it, otherwise `system` | OpenAI documents `developer` as replacing `system` on current reasoning models. A fallback to `system` is recorded as a difference. The runner accepts `developer` only, pending the owner's decision (section 4.5) |
+| Instruction role | `developer` | `developer` | OpenAI documents `developer` as replacing `system` on current reasoning models. There is no fallback to `system` (owner decision, 2026-12-25): if P1 shows that `gpt-4o-mini` refuses `developer`, arms C and D are dropped |
 | Output limit | `max_completion_tokens` 1,000 | The same, if P1 accepts it | Recorded |
 | Input limit | 8,000 (application estimate) | The same | Identical |
 | Reasoning | `reasoning_effort=none` | Not sent: not a reasoning model | **Unavoidable.** Batch 5B recorded 0 reasoning tokens at `none`, so no arm generates reasoning tokens. The parameter's presence still differs |
 | Sampling | No temperature or seed sent (current client) | The same | Each model's provider defaults apply, and they may differ. **Unavoidable** |
 | Tokenizer | The model's own | The model's own | Token counts and costs are reported per model, not compared |
-| Time | The same day, arms in the order A, B, C, D | | Timestamps, returned model and fingerprint recorded |
+| Time | The same UTC date, arms in the order A, B, C, D | | Timestamps, returned model and fingerprint recorded |
 | Cache | Keyed by model, settings and prompt | | No reply is shared between arms |
 | Repetitions | 1 | 1 | **Run-to-run variation is not measured** |
 
@@ -703,10 +712,12 @@ The fallback design applies only if it is chosen before P1.
 | 2026-12-31 | Held-out cases written, labelled and sealed; manifest committed (S0). R1–R7 implemented offline, if approved |
 | 2027-01-03 | P0 offline checks; P1 schema checks |
 | 2027-01-08 | P2 tuning and the `v3` freeze |
-| 2027-01-10 | P3, all four arms on the same day; P4 |
+| 2027-01-10 | P3, all four arms on the same UTC date; P4 |
 
-If the freeze slips past 2027-01-09, arms C and D are dropped. The requests
-already sent stay in the ledger (section 8).
+If the freeze slips past 2027-01-09, arms C and D are dropped. This is
+checked at a mandatory checkpoint before P3 ([protocol section
+7](batch5c-protocol.md#7-before-p3-the-freeze-checkpoint-mandatory)). The
+requests already sent stay in the ledger (section 8).
 
 **The dates never override integrity.** No check, review or sealing step
 is shortened or skipped to meet a date.
@@ -715,8 +726,8 @@ is shortened or skipped to meet a date.
 ([batch5b-protocol.md section 4](batch5b-protocol.md#4-stop-rules)), plus:
 
 - **P0:** any offline check fails. Stop before any request.
-- **P1:** `gpt-4o-mini` rejects `json_schema` or `max_completion_tokens`.
-  Drop arms C and D; nothing else changes.
+- **P1:** `gpt-4o-mini` rejects `json_schema`, `max_completion_tokens` or
+  the `developer` role. Drop arms C and D; nothing else changes.
 - **P2:** after 3 rounds, the development cases still miss the C1a or C1b
   levels, or break A3–A6. Stop. P3 does not run arm B, and arm A runs only
   if the owner approves.
@@ -778,12 +789,31 @@ is shortened or skipped to meet a date.
   the owner's review and labelling. The assistant does not generate,
   inspect or access any held-out case.
 
+**Decided by the owner at the protocol review (2026-12-25):**
+
+- **Instruction role:** `developer` for both models, with no fallback to
+  `system`. If `gpt-4o-mini` fails the compatibility check, arms C and D
+  are dropped as pre-registered.
+- **Held-out commitment:** the manifest and the sealed archive's hash are
+  committed and pinned before P2, not before P1. P1 stays a fixed `v2`
+  compatibility check, with no tuning and no held-out access.
+- **Same day:** the held-out arms run on the same UTC date.
+- **Freeze deadline:** 2027-01-09 is kept. Checking it is a mandatory
+  checkpoint before P3, and missing it drops arms C and D.
+- **Design and limits:** the full 2 × 2 design is kept, with at most 200
+  requests and USD 0.30. P1's limits are 4 requests, 32,000 input
+  tokens, 2,128 output tokens and USD 0.0062, with no reruns.
+- **Dependabot alert #9:** the assessment is accepted for this isolated
+  evaluation only. The alert stays open and is reassessed before any
+  production deployment
+  ([deployment.md](deployment.md#open-dependency-alert-reassess-before-a-production-deployment)).
+
+None of these changes a threshold or the scope.
+
 **Still to decide:**
 
 - each live phase (P1–P4) needs a separate approval with its cap, when it
   is reached;
-- whether `gpt-4o-mini` may fall back to the `system` role (section 4.5).
-  Until decided, it may not;
-- whether the held-out commitment must come before P1, the stricter
-  reading of this plan's status paragraph, rather than before P2 as
-  section 5.3 and the runner have it.
+- the handling of the dashboard's monthly spend limit in January
+  ([protocol section 3.3](batch5c-protocol.md#33-set-the-hard-spend-limit)),
+  proposed and awaiting approval.

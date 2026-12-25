@@ -183,3 +183,31 @@ Nothing here bakes credentials into an image. `JWT_SECRET`, the database
 credentials, and any provider API keys are all supplied at container start
 via environment variables sourced from your own `.env` file, which is
 gitignored and was never committed (see `.gitignore` and `.env.example`).
+
+## Open dependency alert: reassess before a production deployment
+
+GitHub Dependabot alert #9 is open for `io.jsonwebtoken:jjwt-impl` 0.13.0
+(GHSA-j78m-9g88-c867, CVE-2026-142242). The flaw is unbounded
+decompression of compressed encrypted tokens (JWE), which can exhaust
+memory. No fixed version had been released on 2026-12-25.
+
+**The assessment of 2026-12-25.** It was read-only, prepared by the
+assistant and accepted by the owner for the isolated Batch 5C evaluation
+only, which never uses JWTs. In the code of that date, the vulnerable path
+was not reachable:
+
+- the backend accepts only HMAC-signed tokens (`verifyWith`);
+- it configures no decryption key, so an encrypted token is rejected
+  before anything is decompressed;
+- a signed token is decompressed only after its signature has been
+  verified.
+
+**This is not a validation of production security.** Before any
+production deployment:
+
+- reassess the alert against the code and the JJWT version deployed at
+  that time;
+- upgrade JJWT once a fixed release exists, as a separate, approved
+  change.
+
+The alert stays open until then. It is not dismissed.

@@ -203,8 +203,13 @@ class Batch5cLiveRun {
 		}
 		if (design != null) {
 			String v3Sha256 = AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3);
-			pending.addAll(Batch5cProtocol.sequence(design, step, progress, v3Sha256,
-					LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)));
+			LocalDate today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
+			pending.addAll(Batch5cProtocol.sequence(design, step, progress, v3Sha256, today));
+			if (step.phase == Phase.P3 && freeze.v3Sha256() != null) {
+				// The mandatory freeze checkpoint (plan section 10, protocol section 5).
+				pending.addAll(Batch5cProtocol.freezeCheckpoint(design, freeze.v3FrozenOn(),
+						config.property(Batch5cProtocol.FREEZE_DATE_VERIFIED), today));
+			}
 		}
 		try {
 			Batch5cProtocol.check(config, step, dryRun, used, view, progress, planned);

@@ -97,6 +97,34 @@ class Batch5cProtocolTest {
 		assertThat(Batch5cProtocol.HELDOUT_MANIFEST_SHA256).isNull();
 		assertThat(Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256).isNull();
 		assertThat(Batch5cProtocol.SECOND_LABELS_MANIFEST_SHA256).isNull();
+		assertThat(Batch5cProtocol.FROZEN_V3_DATE).isNull();
+	}
+
+	@Test
+	void theFreezeDateIsCommittedWithTheV3Hash() {
+		assertThat(Batch5cProtocol.FROZEN_V3_DATE == null).as("FROZEN_V3_DATE and FROZEN_V3_SHA256 are set together")
+				.isEqualTo(Batch5cProtocol.FROZEN_V3_SHA256 == null);
+	}
+
+	@Test
+	void theFreezeCheckpointAppliesTheDeadline() {
+		LocalDate deadline = LocalDate.of(2027, 1, 9);
+		LocalDate late = deadline.plusDays(1);
+		assertThat(Batch5cProtocol.FREEZE_DEADLINE).isEqualTo(deadline);
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, deadline, "2027-01-09", deadline)).isEmpty();
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, null, "", deadline)).singleElement().asString()
+				.contains("the freeze date is not pinned yet");
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, deadline, "", deadline)).singleElement().asString()
+				.contains(Batch5cProtocol.FREEZE_DATE_VERIFIED);
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, deadline, "2027-01-08", deadline)).singleElement()
+				.asString().contains("does not record the owner's check");
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, deadline, "2027-01-09", deadline.minusDays(1)))
+				.singleElement().asString().contains("is after today");
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FULL, late, "2027-01-10", late)).singleElement().asString()
+				.contains("arms C and D are dropped").contains("full-cd-dropped");
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.ARMS_C_D_DROPPED_AFTER_P1, late, "2027-01-10", late))
+				.isEmpty();
+		assertThat(Batch5cProtocol.freezeCheckpoint(Design.FALLBACK, late, "2027-01-10", late)).isEmpty();
 	}
 
 	Map<String, String> live(String model) {

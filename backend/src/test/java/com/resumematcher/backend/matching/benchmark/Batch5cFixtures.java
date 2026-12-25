@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,12 +77,16 @@ final class Batch5cFixtures {
 		return out.toString();
 	}
 
+	/** The fixture freeze's date: the dry runs' clock date. */
+	static final LocalDate FROZEN_ON = LocalDate.of(2026, 12, 27);
+
 	/**
 	 * A synthetic, valid held-out set in {@code heldoutDir}: 24 case files,
 	 * {@code authorship.md} and {@code heldout-5c.sha256}, with the manifest
 	 * also committed to {@code committedDir}.
 	 *
-	 * @return a freeze for an offline dry run, with the current {@code v3} hash; {@code withV3(null)} gives
+	 * @return a freeze for an offline dry run, with the current {@code v3} hash, frozen on
+	 *         {@link #FROZEN_ON}; {@code withV3(null)} gives
 	 *         the state before the freeze, with the commitments only
 	 */
 	static Freeze heldoutSet(Path committedDir, Path heldoutDir) throws IOException {
@@ -132,7 +137,7 @@ final class Batch5cFixtures {
 		Files.write(committedDir.resolve(Batch5cHeldout.ARCHIVE_RECORD), archiveRecord);
 		return new Freeze(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3),
 				Batch5cHeldout.sha256(manifestBytes), Batch5cHeldout.sha256(archiveRecord), null, committedDir,
-				heldoutDir);
+				heldoutDir, FROZEN_ON);
 	}
 
 	private static Map<String, String> sources() {
