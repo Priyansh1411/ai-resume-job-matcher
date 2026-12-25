@@ -6,7 +6,9 @@ offline Batch 5B preflight in section 4b. Every number here comes from synthetic
 job posting was involved. Sections 1–3 involve no AI model. Section 4
 reports the first live runs against a real provider (OpenAI), on synthetic
 inputs only. (Update, 2026-12-24: the live Batch 5B run is in
-[section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24).)
+[section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24). Update,
+2026-12-25: the Batch 5C compatibility check is in
+[section 4e](#4e-batch-5c-p1-compatibility-check-live-2026-12-25).)
 
 These are five different questions, and an answer to one is not an answer to
 another:
@@ -196,9 +198,33 @@ Details are in [batch5b-results.md](batch5b-results.md).
 **Outcome: NO-GO for migrating.** The default model, the prompts and the
 thresholds are unchanged. The owner closed Batch 5B on 2026-12-25, with the
 security suite unexecuted.
-[batch5c-plan.md](batch5c-plan.md) proposes a remediation. Its design was
-approved in principle on 2026-12-25; no implementation or request is
-authorized yet.
+[batch5c-plan.md](batch5c-plan.md) proposes a remediation, now in progress
+(section 4e).
+
+## 4e. Batch 5C P1 compatibility check (live, 2026-12-25)
+
+P1 checked whether `gpt-6-luna` and `gpt-4o-mini` accept the exact request
+shape of the Batch 5C evaluation:
+
+- Chat Completions, with a `developer` message;
+- `max_completion_tokens`;
+- the strict analysis schema;
+- for `gpt-6-luna`, `reasoning_effort=none`.
+
+It used the frozen `v2` prompt. Details are in
+[batch5c-results.md](batch5c-results.md).
+
+| Measure | Result |
+|---|---|
+| `gpt-6-luna` | Pass: minimal strict schema and full analysis schema, keys in order |
+| `gpt-4o-mini` | Pass: the same. The reply named the snapshot `gpt-4o-mini-2024-07-18` |
+| Requests and tokens | 4 requests, 1,845 input and 411 output tokens, 0 reasoning tokens. The dashboard's counts match (owner-confirmed) |
+| Cost | USD 0.000461, the ledger's estimate, accepted by the owner. The dashboard's exact spend was not independently verified |
+| Errors, stops, reruns | None |
+
+**What it does not show.** P1 measures nothing about analysis quality.
+It is a schema check of two replies per model. The full 2 × 2 design is
+kept. P2 to P4 have not started.
 
 ## 5. Production readiness
 

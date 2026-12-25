@@ -253,8 +253,11 @@ changes:
   replacement is configured, and the keyword features are unaffected.
 
 The results are in [batch5b-results.md](batch5b-results.md). The proposed remediation is in
-[batch5c-plan.md](batch5c-plan.md). Its design was approved in principle on
-2026-12-25; no implementation or request is authorized yet.
+[batch5c-plan.md](batch5c-plan.md), now in progress. On 2026-12-25 its
+P1 check found that both `gpt-6-luna` and `gpt-4o-mini` accept the
+evaluation's request shape ([batch5c-results.md](batch5c-results.md)).
+Nothing about the migration has changed: the default stays
+`gpt-4o-mini`.
 
 ## Limits of this recommendation
 

@@ -1,8 +1,10 @@
 # Batch 5C protocol: preflight and live steps
 
-**Status: pre-registered, offline.** No request has been sent, no key
-exists and nothing is frozen. Each live phase needs the owner's explicit
-approval, with its cap, given in chat when the phase is reached.
+**Status: pre-registered.** The owner completed the setup (sections 3–5)
+on 2026-12-25. P1 then ran with the owner's approval and passed
+([batch5c-results.md](batch5c-results.md)). Nothing is frozen. Each later
+phase needs the owner's explicit approval, with its cap, given in chat
+when the phase is reached.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop
