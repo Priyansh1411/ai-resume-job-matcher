@@ -7,6 +7,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -49,21 +50,35 @@ final class Batch5cHeldout {
 	 *
 	 * @param committedDir where the owner's manifests are committed
 	 * @param heldoutDir   where the archive is revealed
+	 * @param v3FrozenOn   the freeze commit's UTC date, pinned with the {@code v3} hash
 	 */
 	record Freeze(String v3Sha256, String manifestSha256, String archiveRecordSha256,
-			String secondLabelsManifestSha256, Path committedDir, Path heldoutDir) {
+			String secondLabelsManifestSha256, Path committedDir, Path heldoutDir, LocalDate v3FrozenOn) {
+
+		/** A freeze whose date is not pinned. */
+		Freeze(String v3Sha256, String manifestSha256, String archiveRecordSha256, String secondLabelsManifestSha256,
+				Path committedDir, Path heldoutDir) {
+			this(v3Sha256, manifestSha256, archiveRecordSha256, secondLabelsManifestSha256, committedDir, heldoutDir,
+					null);
+		}
 
 		static Freeze committed(Path repositoryRoot) {
 			Path dir = repositoryRoot.resolve("backend/src/test/resources/analysis-5c");
 			return new Freeze(Batch5cProtocol.FROZEN_V3_SHA256, Batch5cProtocol.HELDOUT_MANIFEST_SHA256,
 					Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256, Batch5cProtocol.SECOND_LABELS_MANIFEST_SHA256, dir,
-					dir.resolve("heldout"));
+					dir.resolve("heldout"), Batch5cProtocol.FROZEN_V3_DATE);
 		}
 
-		/** The same commitments with another {@code v3} hash: null before the freeze. */
+		/** The same commitments with another {@code v3} hash: null, and no date, before the freeze. */
 		Freeze withV3(String sha256) {
 			return new Freeze(sha256, manifestSha256, archiveRecordSha256, secondLabelsManifestSha256, committedDir,
-					heldoutDir);
+					heldoutDir, sha256 == null ? null : v3FrozenOn);
+		}
+
+		/** The same freeze with another pinned date. */
+		Freeze frozenOn(LocalDate date) {
+			return new Freeze(v3Sha256, manifestSha256, archiveRecordSha256, secondLabelsManifestSha256, committedDir,
+					heldoutDir, date);
 		}
 	}
 

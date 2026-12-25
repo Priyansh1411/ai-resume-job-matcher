@@ -1,0 +1,173 @@
+package com.resumematcher.backend.matching.benchmark;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.StringReader;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.resumematcher.backend.matching.benchmark.Batch5cHeldout.Freeze;
+import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Design;
+import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Step;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The owner's setup commands in docs/batch5c-protocol.md (sections 4.1 and
+ * 4.3), run as written in a temporary home folder, then checked with the
+ * live check-only mode, the committed freeze and a dummy key that is never
+ * read. Nothing is sent.
+ */
+class Batch5cProtocolDocTest {
+
+	private static final Path REPOSITORY = Path.of("..").toAbsolutePath().normalize();
+	private static final Path PROTOCOL = REPOSITORY.resolve("docs/batch5c-protocol.md");
+	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC);
+
+	@TempDir
+	Path home;
+	private String text;
+	private Path folder;
+
+	@BeforeEach
+	void setUp() throws IOException, InterruptedException {
+		text = Files.readString(PROTOCOL, StandardCharsets.UTF_8);
+		folder = home.resolve(".resume-match-eval/batch5c");
+		shell(block("mkdir -p ~/.resume-match-eval/batch5c/key"));
+		// Section 4.2 pastes the real key from the clipboard; a dummy stands in for it, owner-only.
+		Path key = folder.resolve("key/openai.key");
+		Files.writeString(key, "not a key: check-only never reads it");
+		Files.setPosixFilePermissions(key, PosixFilePermissions.fromString("rw-------"));
+		shell(block("cat > \"$D/luna.properties\" <<EOF"));
+		shell(block("> \"$D/mini.properties\""));
+	}
+
+	/** The one fenced bash block of the document that contains {@code marker}. */
+	private String block(String marker) {
+		List<String> found = new ArrayList<>();
+		Matcher m = Pattern.compile("```bash\\n(.*?)```", Pattern.DOTALL).matcher(text);
+		while (m.find()) {
+			if (m.group(1).contains(marker)) {
+				found.add(m.group(1));
+			}
+		}
+		assertThat(found).as("the command with " + marker).hasSize(1);
+		return found.get(0);
+	}
+
+	/** Runs a command as the owner would paste it, with the temporary folder as the home folder. */
+	private void shell(String command) throws IOException, InterruptedException {
+		ProcessBuilder builder = new ProcessBuilder("sh", "-c", command).redirectErrorStream(true);
+		builder.environment().put("HOME", home.toString());
+		Process process = builder.start();
+		String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+		assertThat(process.exitValue()).as(output).isZero();
+	}
+
+	private String checkOnly(String file, Step step) throws IOException {
+		return Batch5cLiveRun.checkOnly(folder.resolve(file), step, REPOSITORY, false, Freeze.committed(REPOSITORY),
+				CLOCK);
+	}
+
+	private Properties properties(String file) throws IOException {
+		Properties p = new Properties();
+		p.load(new StringReader(Files.readString(folder.resolve(file))));
+		return p;
+	}
+
+	@Test
+	void theSetupCommandsCreateOwnerOnlyFilesThatPassTheCheckOnlyForP1() throws IOException {
+		for (Path dir : List.of(folder, folder.resolve("key"))) {
+			assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(dir))).as(dir.toString())
+					.isEqualTo("rwx------");
+		}
+		for (String file : List.of("luna.properties", "mini.properties")) {
+			assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(file)))).as(file)
+					.isEqualTo("rw-------");
+		}
+		assertThat(checkOnly("luna.properties", Step.P1_LUNA)).contains("Would send at most 2 requests")
+				.contains("at most 2 by the end of this step").contains("READY")
+				.contains("Nothing was sent and the key file was not read");
+		assertThat(checkOnly("mini.properties", Step.P1_MINI)).contains("Would send at most 2 requests")
+				.contains("NOT RUNNABLE YET: p1-schema-luna has not passed yet");
+		assertThat(Files.exists(folder.resolve("ledger/ledger.json"))).as("no attempt recorded").isFalse();
+	}
+
+	@Test
+	void theTwoFilesDifferOnlyInTheModelAndTheReasoningSetting() throws IOException {
+		Properties luna = properties("luna.properties");
+		Properties mini = properties("mini.properties");
+		assertThat(luna.getProperty("chat.api.model")).isEqualTo("gpt-6-luna");
+		assertThat(luna.getProperty("chat.api.reasoning-effort")).isEqualTo("none");
+		assertThat(mini.getProperty("chat.api.model")).isEqualTo("gpt-4o-mini");
+		assertThat(mini.getProperty("chat.api.reasoning-effort")).isNull();
+		luna.remove("chat.api.model");
+		luna.remove("chat.api.reasoning-effort");
+		mini.remove("chat.api.model");
+		assertThat(mini).isEqualTo(luna);
+		assertThat(luna.getProperty("ai.budget.ledger-path")).isEqualTo(folder.resolve("ledger/ledger.json").toString());
+		assertThat(luna.getProperty("chat.api.instruction-role")).isEqualTo("developer");
+	}
+
+	@Test
+	void p2ReportsTheMissingHeldOutCommitment() throws IOException {
+		assertThat(checkOnly("luna.properties", Step.P2_DEVELOPMENT)).contains("NOT RUNNABLE YET")
+				.contains("the held-out manifest is not committed yet")
+				.contains("the sealed archive's hash is not committed yet")
+				.contains("p1-schema-luna has not passed yet");
+	}
+
+	@Test
+	void theP1CapsAreThePlansBound() throws IOException {
+		Properties p = properties("luna.properties");
+		assertThat(p.getProperty("ai.budget.max-total-requests")).isEqualTo("4");
+		assertThat(p.getProperty("ai.budget.max-chat-requests")).isEqualTo("4");
+		assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-input-tokens")))
+				.isEqualTo(4 * Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST);
+		assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-output-tokens")))
+				.isEqualTo(2L * Batch5cProtocol.MINIMAL_OUTPUT_CAP + 2L * Batch5cProtocol.OUTPUT_CAP);
+		assertThat(new BigDecimal(p.getProperty("ai.budget.max-cost-usd")))
+				.isEqualByComparingTo(Batch5cProtocol.P1_WORST_CASE_USD);
+		assertThat(p.getProperty(Batch5cProtocol.APPROVED_RERUNS)).isEqualTo("0");
+		assertThat(p.getProperty(Batch5cProtocol.DESIGN)).isEqualTo(Design.FULL.id);
+	}
+
+	@Test
+	void theStepTableMatchesTheRunnersCeilings() {
+		for (Step step : Step.values()) {
+			Matcher row = Pattern.compile("\\| `" + Pattern.quote(step.id) + "` \\| `(luna|mini)` \\| [^|]+ \\| (\\d+) \\|")
+					.matcher(text);
+			assertThat(row.find()).as(step.id).isTrue();
+			assertThat(Long.parseLong(row.group(2))).as(step.id).isEqualTo(Batch5cProtocol.ceiling(Design.FULL, step, 0));
+			assertThat(row.group(1)).as(step.id).isEqualTo(Batch5cProtocol.LUNA.equals(step.model) ? "luna" : "mini");
+		}
+	}
+
+	@Test
+	void theFreezeCheckpointNamesTheRunnersSettingAndFile() {
+		String check = block("TZ=UTC git log");
+		Matcher path = Pattern.compile(" -- (\\S+)").matcher(check);
+		assertThat(path.find()).isTrue();
+		assertThat(REPOSITORY.resolve(path.group(1))).isRegularFile();
+		assertThat(check).contains("FROZEN_V3_SHA256 = ");
+		assertThat(text).contains(Batch5cProtocol.FREEZE_DATE_VERIFIED + "=<the date>")
+				.contains(Batch5cProtocol.DESIGN + "=" + Design.ARMS_C_D_DROPPED_AFTER_P1.id)
+				.contains(Batch5cProtocol.FREEZE_DEADLINE.toString());
+	}
+
+}

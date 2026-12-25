@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -208,11 +209,15 @@ class Batch5cDryRunTest {
 		p1(temp);
 	}
 
-	/** The fixture's leak-check hits, as the owner would record them after reviewing. */
+	/**
+	 * The owner's checks before P3, as the owner would record them: the
+	 * fixture's leak-check hits, reviewed, and the freeze date, verified.
+	 */
 	private Map<String, String> reviewed(Map<String, String> settings) throws IOException {
 		int hits = Batch5cHeldout.leakCheck(Batch5cHeldout.verifiedCases(frozen()),
 				Batch5cLiveRun.developmentCases(REPOSITORY)).stream().mapToInt(Batch5cCaseImporter.LeakHit::count).sum();
 		settings.put(Batch5cProtocol.LEAK_HITS_REVIEWED, String.valueOf(hits));
+		settings.put(Batch5cProtocol.FREEZE_DATE_VERIFIED, Batch5cFixtures.FROZEN_ON.toString());
 		return settings;
 	}
 
@@ -415,6 +420,35 @@ class Batch5cDryRunTest {
 		refused(Step.P3_ARM_C, reviewed(settings(MINI)), frozen(), afterDeadline, "run only by 2027-01-10");
 		assertThat(read(run(Step.P3_ARM_C, reviewed(settings(MINI)), frozen())).at("/stepComplete").asBoolean())
 				.isTrue();
+	}
+
+	@Test
+	void theFreezeDateIsAMandatoryCheckpointBeforeP3() throws IOException {
+		p1();
+		run(Step.P2_DEVELOPMENT, beforeFreeze());
+		Map<String, String> unverified = reviewed(settings(LUNA));
+		unverified.remove(Batch5cProtocol.FREEZE_DATE_VERIFIED);
+		refused(Step.P3_ARM_A, unverified, frozen(), CLOCK,
+				Batch5cProtocol.FREEZE_DATE_VERIFIED + " does not record the owner's check");
+		Map<String, String> wrong = reviewed(settings(LUNA));
+		wrong.put(Batch5cProtocol.FREEZE_DATE_VERIFIED, "2026-12-26");
+		refused(Step.P3_ARM_A, wrong, frozen(), CLOCK, "does not record the owner's check of the freeze commit's date");
+		refused(Step.P3_ARM_A, reviewed(settings(LUNA)), frozen().frozenOn(null), CLOCK,
+				"the freeze date is not pinned yet");
+		refused(Step.P3_ARM_A, reviewed(settings(LUNA)), frozen().frozenOn(LocalDate.of(2026, 12, 28)), CLOCK,
+				"is after today");
+		// A freeze after 2027-01-09 drops arms C and D: the full design is refused, the dropped one runs.
+		LocalDate late = LocalDate.of(2027, 1, 10);
+		Clock onTheTenth = Clock.fixed(Instant.parse("2027-01-10T09:00:00Z"), ZoneOffset.UTC);
+		Map<String, String> full = reviewed(settings(LUNA));
+		full.put(Batch5cProtocol.FREEZE_DATE_VERIFIED, late.toString());
+		refused(Step.P3_ARM_A, full, frozen().frozenOn(late), onTheTenth,
+				"after 2027-01-09: arms C and D are dropped");
+		Map<String, String> dropped = new LinkedHashMap<>(full);
+		dropped.put(Batch5cProtocol.DESIGN, "full-cd-dropped");
+		assertThat(read(run(Step.P3_ARM_A, dropped, frozen().frozenOn(late), onTheTenth)).at("/stepComplete")
+				.asBoolean()).isTrue();
+		assertThat(totals().totalRequests()).isEqualTo(4 + 22 + 24);
 	}
 
 	@Test

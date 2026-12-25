@@ -45,6 +45,12 @@ final class Batch5cProtocol {
 	static final String UNSETTLED_RECONCILED = "ai.live.batch5c.unsettled-reconciled";
 	/** Leak-check hits the owner has reviewed (plan section 5.3, step 7). */
 	static final String LEAK_HITS_REVIEWED = "ai.live.batch5c.leak-hits-reviewed";
+	/**
+	 * The freeze commit's UTC date, as the owner found it at the checkpoint
+	 * before P3 (protocol section 5). P3 is refused unless it equals
+	 * {@link #FROZEN_V3_DATE}.
+	 */
+	static final String FREEZE_DATE_VERIFIED = "ai.live.batch5c.freeze-date-verified";
 	static final String OPENAI_BASE_URL = "https://api.openai.com/v1";
 
 	static final String LUNA = "gpt-6-luna";
@@ -65,6 +71,8 @@ final class Batch5cProtocol {
 	static final int LEAK_WORDS = 8;
 	/** Plan sections 6.2 and 10: arms C and D run only by this date (UTC); {@value #MINI}'s shutdown is 2027-01-14. */
 	static final LocalDate MINI_ARMS_LAST_DAY = LocalDate.of(2027, 1, 10);
+	/** Plan section 10: if {@code v3} is frozen after this date (UTC), arms C and D are dropped. */
+	static final LocalDate FREEZE_DEADLINE = LocalDate.of(2027, 1, 9);
 	/**
 	 * Plan section 8, the conservative worst case of P1: four requests, each
 	 * counted at the full 8,000 input and 1,000 output tokens. The output caps
@@ -81,6 +89,12 @@ final class Batch5cProtocol {
 	 * held-out request (P3) and the security suite (P4) are refused.
 	 */
 	static final String FROZEN_V3_SHA256 = null;
+	/**
+	 * The UTC date of the freeze commit, the one that sets
+	 * {@link #FROZEN_V3_SHA256}, committed with it. Null until then. Before
+	 * P3 the owner checks it against that commit (protocol section 5).
+	 */
+	static final LocalDate FROZEN_V3_DATE = null;
 	/**
 	 * SHA-256 of the committed {@code analysis-5c/heldout-5c.sha256}, the
 	 * owner's manifest (plan section 5.3, step 2). Null until the owner sends
@@ -366,6 +380,37 @@ final class Batch5cProtocol {
 				}
 			}
 			case P4_SECURITY -> after(pending, progress, design.armsCAndD ? Step.P3_ARM_D : Step.P3_ARM_B, false);
+		}
+		return pending;
+	}
+
+	/**
+	 * The freeze checkpoint before P3 (plan section 10, protocol section 5):
+	 * the freeze date is pinned, it is not in the future, the owner has
+	 * recorded checking it against the freeze commit, and a freeze after
+	 * {@link #FREEZE_DEADLINE} has dropped arms C and D. Empty when it is
+	 * passed.
+	 *
+	 * @param frozenOn the pinned {@link #FROZEN_V3_DATE}
+	 * @param verified the {@link #FREEZE_DATE_VERIFIED} setting, empty if absent
+	 * @param today    the current date, UTC
+	 */
+	static List<String> freezeCheckpoint(Design design, LocalDate frozenOn, String verified, LocalDate today) {
+		List<String> pending = new ArrayList<>();
+		if (frozenOn == null) {
+			pending.add("the freeze date is not pinned yet (FROZEN_V3_DATE, committed with the v3 hash)");
+			return pending;
+		}
+		if (frozenOn.isAfter(today)) {
+			pending.add("the pinned freeze date " + frozenOn + " is after today, " + today + " (UTC)");
+		}
+		if (!frozenOn.toString().equals(verified)) {
+			pending.add(FREEZE_DATE_VERIFIED + " does not record the owner's check of the freeze commit's date, "
+					+ frozenOn + " (protocol section 5)");
+		}
+		if (design == Design.FULL && frozenOn.isAfter(FREEZE_DEADLINE)) {
+			pending.add("v3 was frozen on " + frozenOn + ", after " + FREEZE_DEADLINE + ": arms C and D are dropped "
+					+ "(plan section 10); set " + DESIGN + "=" + Design.ARMS_C_D_DROPPED_AFTER_P1.id);
 		}
 		return pending;
 	}

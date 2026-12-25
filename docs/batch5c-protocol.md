@@ -1,0 +1,508 @@
+# Batch 5C protocol: preflight and live steps
+
+**Status: pre-registered, offline.** No request has been sent, no key
+exists and nothing is frozen. Each live phase needs the owner's explicit
+approval, with its cap, given in chat when the phase is reached.
+
+This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
+owner runs. It adds no new criterion: the design, gates, budget and stop
+rules are the plan's (sections 6–10). The limits are enforced in code
+(`Batch5cProtocol`, `Batch5cLiveRun`). A configuration, ledger or order
+that differs from them is refused before the key is read.
+
+## 1. What must be in place, in order
+
+| # | Prerequisite | Who | When |
+|---|---|---|---|
+| 1 | This protocol merged | Assistant, with the owner's authorization | Before P1 |
+| 2 | Prices, models and API compatibility checked on OpenAI's official pages (section 10) | Assistant | Done 2026-12-25; repeated on the day P1 is approved |
+| 3 | The OpenAI project, its limits and a restricted key (section 3) | Owner | Before P1 |
+| 4 | The private folder, the key file and the two configuration files (section 4) | Owner | Before P1 |
+| 5 | The offline dry run and the P1 check-only commands pass on the owner's machine (section 5) | Owner | Before P1 |
+| 6 | The setup report (section 3.6), then P1's approval with its caps (section 8) | Owner | Before P1 |
+| 7 | The held-out cases written, labelled, validated and sealed, and the two hash texts sent ([batch5c-case-authoring.md](batch5c-case-authoring.md) section 7) | Owner | Before P2 |
+| 8 | The held-out commitment committed and pinned, from the owner's hash texts only | Assistant | Before P2 |
+| 9 | The January spend limit (section 3.3), if the owner approves it | Owner | Before the first request in January 2027 |
+| 10 | The freeze checkpoint (section 7) | Owner, with the assistant | Before P3 |
+
+P1 needs no held-out case. P2 is refused until item 8 is done, and P3
+until item 10 is done.
+
+## 2. Owner decisions (2026-12-25)
+
+- **Instruction role.** Both models use the `developer` role. There is no
+  fallback to `system`. If P1 shows that `gpt-4o-mini` refuses any part
+  of the request shape, including the `developer` role, arms C and D are
+  dropped as the plan pre-registers, and nothing else changes.
+- **Held-out commitment.** The manifest and the sealed archive's hash are
+  committed and pinned before P2, not before P1. P1 is a fixed
+  compatibility check of the frozen `v2` prompt, with no tuning and no
+  access to held-out material.
+- **Same day.** Arms A to D run on the same UTC date.
+- **Freeze deadline.** `v3` is frozen by 2027-01-09. Checking the freeze
+  date is a mandatory checkpoint before P3 (section 7). If the deadline
+  is missed, arms C and D are dropped.
+- **Design and caps.** The full 2 × 2 design stays, within at most 200
+  requests and USD 0.30 for the whole batch. P1 keeps the limits of
+  section 8.
+- **Dependabot alert #9** (`jjwt-impl`). The assessment is accepted for
+  this isolated evaluation, which never uses JWTs. The alert stays open,
+  and it is reassessed before any production deployment
+  ([deployment.md](deployment.md#open-dependency-alert-reassess-before-a-production-deployment)).
+  This is not a claim that production security has been validated.
+
+## 3. The OpenAI project, limits and key (owner, in the browser)
+
+Sign in at [platform.openai.com](https://platform.openai.com) as the
+organization owner: only owners can create projects. The labels below
+are those of OpenAI's help pages on 2026-12-25 (section 10). If the
+dashboard shows something different, stop and report what you see.
+
+Never paste the key into a chat, an email, a file in the repository or
+any command except the one in section 4.2.
+
+### 3.1 Create the project
+
+1. Open the project selector at the top left and choose **Create
+   project**.
+2. Name it `rjm-batch5c-eval`. Never reuse the Batch 4B or 5B project or
+   key.
+3. Under **Data and Inference Residency**, leave **Global** selected and
+   **Enable per-request data residency** off.
+4. Choose **Create**. Check that the project selector now shows
+   `rjm-batch5c-eval`.
+
+### 3.2 Allow only the two models
+
+1. Open **Settings** (the gear icon), select the project, and open
+   **Limits**.
+2. Under **Model usage**, allow only `gpt-6-luna` and `gpt-4o-mini`. With
+   the fallback design (plan section 8), allow `gpt-6-luna` only.
+
+### 3.3 Set the hard spend limit
+
+1. On the same **Limits** page, under **Spend**, choose **Edit spend
+   limit**.
+2. Set **Monthly spend limit** to `0.30` and turn on **Enforce a hard
+   limit**. An alert under **Alert when spend reaches** is optional.
+3. Choose **Save**. Open it again and check that it shows USD 0.30 with
+   the hard limit on.
+
+**If the dashboard will not accept USD 0.30 with a hard limit,** for
+example because of a minimum amount or whole dollars only, stop. Do not
+save another amount. Report what it accepts. An alternative needs the
+owner's explicit approval before P1, and it is recorded as a deviation,
+as D1 was in Batch 5B.
+
+**What this limit does, and what it does not do,** according to OpenAI's
+spend-limit guide:
+
+- **It is a backup.** The binding cap is the application's ledger
+  (section 4.3). The ledger reserves each request's worst-case cost
+  before sending it, and it is never reset.
+- **Enforcement is not instantaneous,** so recorded spend can slightly
+  exceed the limit. One request here costs at most USD 0.0018.
+- **The limit is monthly.** It resets at the start of each calendar
+  month. The batch spans December 2026 and January 2027, so a USD 0.30
+  monthly limit alone would allow up to USD 0.60 in total.
+  **Proposed, pending the owner's approval:** before the first request
+  in January, lower the monthly limit to USD 0.30 minus the December
+  spend the dashboard shows, rounded down to the cent, with the hard
+  limit still on. The two months together then stay within USD 0.30.
+  P1 does not depend on this, since its own cap is USD 0.0062.
+
+### 3.4 Check the data settings (look only)
+
+Open **Settings**, then the organization's **Data controls**, and note
+the API call logging setting.
+
+- **"Enabled per call"** (the value Batch 5B's organization showed): the
+  application never sends `store`, so its requests are not stored for
+  later retrieval. No change is needed.
+- **Any other value:** report it before P1.
+
+Whatever the setting, OpenAI keeps abuse-monitoring logs for up to 30
+days by default. The batch sends synthetic data only.
+
+### 3.5 Create the restricted key
+
+1. In **Settings**, select the project, open **API Keys** and choose
+   **+ Create new secret key**.
+2. Make the key owned by **You**, not a service account: service-account
+   keys get full project access by default. Name it `rjm-batch5c`, in
+   the project `rjm-batch5c-eval`.
+3. Under **Permissions**, choose **Restricted**. Set **Chat completions**
+   to **Request**, as for the Batch 5B key, and every other resource and
+   endpoint to **None**. If there is no Chat completions entry, stop and
+   report what is offered.
+4. **Expiration:** choose the shortest option that still lasts through
+   2027-01-10, the last planned day. If a custom date is offered, choose
+   2027-01-14. If every option ends before 2027-01-10, stop and report:
+   a key that expires during the batch ends it (plan section 10). The
+   7 days the Batch 5B key had would end before P3.
+5. **Monthly spend limit for the key,** if offered: choose **Set hard
+   limit** and enter `0.30`.
+6. Choose **Create**. The key is shown only once. Copy it with the copy
+   button and go straight to section 4.2.
+
+### 3.6 Report back
+
+Report the following, without the key:
+
+- the project's name and its allowed models;
+- the project limit's amount, and whether **Enforce a hard limit** is on;
+- the key's permissions, expiry date and own limit;
+- the API call logging value;
+- that the key file exists with mode `-rw-------` (section 4.2).
+
+The assistant records these in a private setup record, outside the
+repository.
+
+## 4. The private folder, key file and configuration (owner, in Terminal)
+
+Use the macOS **Terminal** app. Each grey block below is one command:
+copy all of it, paste it into Terminal and press Return.
+
+### 4.1 The folder
+
+```bash
+(umask 077 && mkdir -p ~/.resume-match-eval/batch5c/key)
+```
+
+`umask 077` makes every folder the command creates owner-only. Check:
+
+```bash
+ls -ld ~/.resume-match-eval/batch5c ~/.resume-match-eval/batch5c/key
+```
+
+Both lines must start with `drwx------`.
+
+### 4.2 The key file
+
+With the key copied (section 3.5, step 6), run this. It writes the key
+without showing it:
+
+```bash
+(umask 077 && pbpaste > ~/.resume-match-eval/batch5c/key/openai.key)
+```
+
+Then empty the clipboard:
+
+```bash
+pbcopy < /dev/null
+```
+
+Check the file's mode:
+
+```bash
+ls -l ~/.resume-match-eval/batch5c/key/openai.key
+```
+
+It must start with `-rw-------`. Never open or print the file. The
+runner creates the `ledger`, `cache` and `reports` folders itself,
+owner-only. It refuses if a private file is readable by others or is a
+link. Check-only leaves an empty, owner-only `ledger/ledger.json.lock`;
+that is not an attempt.
+
+### 4.3 The two configuration files
+
+This command writes `luna.properties`, for every `gpt-6-luna` step, with
+P1's caps. The shell fills in your home folder (`$HOME`), so nothing
+needs editing:
+
+```bash
+(umask 077 && D="$HOME/.resume-match-eval/batch5c" && cat > "$D/luna.properties" <<EOF
+ai.live-evaluation=true
+ai.live.protocol=batch5c
+ai.live.batch5c.design=full
+ai.budget.enabled=true
+ai.budget.ledger-path=$D/ledger/ledger.json
+ai.budget.max-embedding-requests=0
+ai.budget.max-embedding-input-tokens=0
+# The approved phase's caps (section 8). P1:
+ai.budget.max-chat-requests=4
+ai.budget.max-total-requests=4
+ai.budget.max-chat-input-tokens=32000
+ai.budget.max-chat-output-tokens=2128
+ai.budget.max-cost-usd=0.0062
+ai.budget.allowed-base-urls=https://api.openai.com/v1
+ai.budget.priced-models=gpt-6-luna,gpt-4o-mini
+ai.budget.price.gpt-6-luna.input-usd-per-million=0.10
+ai.budget.price.gpt-6-luna.output-usd-per-million=0.50
+ai.budget.price.gpt-4o-mini.input-usd-per-million=0.15
+ai.budget.price.gpt-4o-mini.output-usd-per-million=0.60
+ai.live.key-file=$D/key/openai.key
+ai.live.cache-dir=$D/cache
+ai.live.report-dir=$D/reports
+ai.provider.max-attempts=1
+chat.api.base-url=https://api.openai.com/v1
+chat.api.model=gpt-6-luna
+chat.api.reasoning-effort=none
+chat.api.output-token-parameter=max_completion_tokens
+chat.api.instruction-role=developer
+chat.api.max-input-tokens=8000
+chat.api.max-output-tokens=1000
+analysis.response-format=json_schema
+# Recorded owner decisions, changed only as section 6 says:
+ai.live.batch5c.approved-reruns=0
+ai.live.batch5c.unsettled-reconciled=0
+EOF
+)
+```
+
+This one writes `mini.properties` from it. The model changes, and the
+`chat.api.reasoning-effort` line is removed: `gpt-4o-mini` is not a
+reasoning model, and the runner refuses the setting for it.
+
+```bash
+(umask 077 && D="$HOME/.resume-match-eval/batch5c" && sed -e 's/^chat.api.model=gpt-6-luna$/chat.api.model=gpt-4o-mini/' -e '/^chat.api.reasoning-effort=/d' "$D/luna.properties" > "$D/mini.properties")
+```
+
+Check both files:
+
+```bash
+ls -l ~/.resume-match-eval/batch5c/*.properties
+```
+
+Both must start with `-rw-------`.
+
+- **Both files share** the ledger, the cache and the reports.
+- **Keep them identical** apart from those two lines. When a later phase
+  is approved, change its caps in both files, and never above the plan's
+  maximum.
+- **A test checks these commands offline.** `Batch5cProtocolDocTest` runs
+  the four commands of sections 4.1 and 4.3 in a temporary home folder
+  and checks the result with the live check-only mode.
+
+## 5. Check-only and the offline dry run
+
+In Terminal, go to the repository's `backend` folder, for example
+`cd ~/ai-resume-job-matcher/backend`. None of these commands sends a
+request or reads the key file.
+
+**The offline dry run** of every phase, against a local test server:
+
+```bash
+./mvnw test -Dtest='Batch5cDryRunTest,Batch5cProtocolTest,Batch5cProtocolDocTest'
+```
+
+It must end with `BUILD SUCCESS`.
+
+**Check-only for P1**, first for `gpt-6-luna`:
+
+```bash
+./mvnw test -Dtest=Batch5cLiveRun -Drjm.live.config="$HOME/.resume-match-eval/batch5c/luna.properties" -Drjm.live.step=p1-schema-luna -Drjm.live.check-only=true
+```
+
+Then for `gpt-4o-mini`:
+
+```bash
+./mvnw test -Dtest=Batch5cLiveRun -Drjm.live.config="$HOME/.resume-match-eval/batch5c/mini.properties" -Drjm.live.step=p1-schema-mini -Drjm.live.check-only=true
+```
+
+Each prints one line starting `Batch 5C p1-schema-…`. It gives what the
+step would send and the ledger's ceiling, then one of:
+
+- `READY: nothing else must happen first.` This is expected for
+  `p1-schema-luna`.
+- `NOT RUNNABLE YET:` and what must happen first. For `p1-schema-mini`,
+  `p1-schema-luna has not passed yet` is expected.
+
+**If a command refuses** with `nothing was sent` and names settings,
+report it. Never edit a setting to get around a refusal (plan section
+10). Send both lines back; they contain no secret.
+
+**A live step** is the same command without `-Drjm.live.check-only=true`.
+Run it only after its approval. The report goes to the private `reports`
+folder only.
+
+## 6. The steps
+
+| Step (`-Drjm.live.step=`) | File | Requests | Ledger may hold after | Runs only after |
+|---|---|---|---|---|
+| `p1-schema-luna` | `luna` | 2 | 2 | A new, empty ledger |
+| `p1-schema-mini` | `mini` | 2 | 4 | `p1-schema-luna` passed |
+| `p2-development` | `luna` | 22 per round, at most 3 rounds | 70 | P1; the held-out commitment pinned; `v3` not frozen |
+| `p3-arm-a` | `luna` | 24 | 94 | P2 complete; `v3` frozen; the freeze checkpoint (section 7); the reveal verified; the leak review recorded |
+| `p3-arm-b` | `luna` | 24 | 118 | Arm A complete, on the same UTC date |
+| `p3-arm-c` | `mini` | 24 | 142 | Arm B complete; `p1-schema-mini` passed; by 2027-01-10 |
+| `p3-arm-d` | `mini` | 24 | 166 | Arm C complete; the same conditions |
+| `p4-security` | `luna` | 27 | 193 | The design's last arm complete |
+
+The ceilings are the full design's (plan section 8).
+
+**If arms C and D are dropped,** after P1 or at the freeze checkpoint,
+set `ai.live.batch5c.design=full-cd-dropped`. P4 then follows arm B, and
+the ceilings are 4, 70, 118 and 145.
+
+**What the runner records.** A private, owner-only progress record,
+`reports/batch5c-progress.json`, keeps:
+
+- each step's outcome;
+- each `v3` version P2 has used;
+- the temporary errors.
+
+It never holds model text. The ledger stays the record of every attempt
+and its cost, and it is never reset.
+
+**Owner decisions, recorded in both files:**
+
+- `ai.live.batch5c.unsettled-reconciled`: the number of unsettled ledger
+  attempts you have reconciled against the dashboard. A step refuses
+  while the ledger holds a different number.
+- `ai.live.batch5c.approved-reruns`: spare requests you have approved so
+  far, at most 7 in all. Each needs a recorded temporary error (429, 5xx
+  or timeout): 1 per error, or 2 for a P1 step, which sends both checks
+  again.
+- `ai.live.batch5c.leak-hits-reviewed`: before P3, the number of 8-word
+  sequences the leak check found, once you have reviewed them.
+- `ai.live.batch5c.freeze-date-verified`: before P3, the freeze date you
+  checked (section 7).
+- `ai.live.batch5c.design`: `full`, `full-cd-dropped` or `fallback`. The
+  fallback is chosen before P1 and kept. Arms C and D, once dropped, stay
+  dropped.
+
+**Stops.** The runner ends the batch, and refuses every later step,
+after any of these:
+
+- an error that is not transient: a 4xx other than 429, a refusal, a
+  truncation or an unexpected model;
+- a refusal because the plan did not fit the remaining budget;
+- a budget stop;
+- a failed schema check;
+- a runner failure.
+
+The one exception is `p1-schema-mini`: its failure drops arms C and D
+and changes nothing else. A run that ended only with temporary errors may
+be rerun once, with your approval. The owner and the assistant check the
+plan's other stop rules (section 10) before each phase.
+
+## 7. Before P3: the freeze checkpoint (mandatory)
+
+**The freeze commit.** It sets `Batch5cProtocol.FROZEN_V3_SHA256` and
+`Batch5cProtocol.FROZEN_V3_DATE` together. The date is the commit's own
+date, in UTC. A test fails if one of the two is set without the other.
+
+**What the runner refuses.** It refuses P3:
+
+- until the date is pinned;
+- if the date is in the future;
+- unless `ai.live.batch5c.freeze-date-verified` equals the date;
+- with the full design, if the date is after 2027-01-09.
+
+**The check**, run from the repository's top folder, on `main` once the
+freeze is merged:
+
+```bash
+TZ=UTC git log -1 --format='%h %cd %s' --date=format-local:'%Y-%m-%d' -S'FROZEN_V3_SHA256 = null' -- backend/src/test/java/com/resumematcher/backend/matching/benchmark/Batch5cProtocol.java
+```
+
+It prints the freeze commit, its date in UTC and its title. Before the
+freeze it prints the commit that added the constant, so the title must
+be the freeze commit's. Then compare the date with the one that P3's
+check-only command prints.
+
+- **They match, on or before 2027-01-09:** add
+  `ai.live.batch5c.freeze-date-verified=<the date>` to both files.
+- **They match, after 2027-01-09:** add the same line, and set
+  `ai.live.batch5c.design=full-cd-dropped` in both files. Arms C and D
+  are dropped (plan section 10).
+- **They differ, or the command prints nothing:** stop and report. P3
+  does not run.
+
+## 8. Proposed P1 authorization
+
+To be approved separately, after items 1–6 of section 1.
+
+| | |
+|---|---|
+| Steps | `p1-schema-luna`, then `p1-schema-mini` |
+| Requests | 4: per model, one minimal strict-schema request (64 output tokens) and, only if it passes, one full analysis request on a synthetic pair in no evaluation |
+| Ledger ceilings | 2 after `p1-schema-luna`, 4 after `p1-schema-mini` |
+| Caps in both files | 4 requests; 32,000 input and 2,128 output tokens; USD 0.0062 |
+| Worst case | USD 0.0062 by the plan's bound; USD 0.00517 with the output caps actually sent |
+| Expected | USD 0.001–0.0016 (plan section 8) |
+| Spare requests | 0 (`approved-reruns=0`). A rerun after a temporary error needs a further approval |
+| Prompt | The frozen `v2` prompt's full request shape. No `v3` text and no held-out material is sent in P1 |
+| What it decides | Whether both models accept the exact request shape: Chat Completions, a `developer` message, `max_completion_tokens`, the strict analysis schema and, for `gpt-6-luna`, `reasoning_effort=none`. OpenAI's pages do not say whether `gpt-4o-mini` accepts the `developer` role or `max_completion_tokens` (section 10). If it refuses any part, arms C and D are dropped |
+| Not authorized | P2 to P4, any rerun, and any change to a prompt, threshold, setting or production default |
+
+The caps sit well inside the dashboard limit of USD 0.30 and inside the
+plan's maximum for the whole batch, 200 requests and USD 0.30, which is
+unchanged. Each later phase raises the caps in both files to its own
+approved values, never above that maximum.
+
+## 9. Reporting
+
+- **What reaches the repository:** counts, gate results and ledger totals
+  only. Never model text, the ledger, a report or the key.
+- **Private reports** stay in `~/.resume-match-eval/batch5c/reports`.
+- **After each phase:** the ledger's attempts and estimated cost,
+  matched against the dashboard. Any unsettled attempt is reconciled
+  before the next step.
+- **Owner judgments** are recorded only as the owner confirms them. An
+  assistant assessment is never presented as human review.
+- **At the end of the batch:** reconcile with the dashboard, then revoke
+  the key.
+
+## 10. OpenAI's official pages, checked 2026-12-25
+
+**Prices** (Standard tier, USD per 1M tokens): these match
+`Batch5cProtocol.PRICES` and the plan.
+
+- `gpt-6-luna`: 0.10 input, 0.50 output. Long-context rates apply only
+  above 272,000 input tokens; requests here have at most 8,000.
+- `gpt-4o-mini`: 0.15 input, 0.60 output.
+
+**Availability:**
+
+- **`gpt-6-luna`:** current, with no dated snapshot. The runner records
+  the model that each reply names (R4).
+- **`gpt-4o-mini`:** deprecated. Notice 2026-10-14, shutdown 2027-01-14,
+  replacement `gpt-6-luna`. Its default snapshot is
+  `gpt-4o-mini-2024-07-18`.
+
+**Request shape:**
+
+- **Both models** list Chat Completions and Structured Outputs. Strict
+  `json_schema` is documented for `gpt-4o-mini` from the 2024-07-18
+  snapshot.
+- **`reasoning_effort`:** `gpt-6-luna` lists `none` among its values.
+  `gpt-4o-mini` lists none.
+- **The `developer` role:** the API reference says it replaces `system`
+  on current reasoning models. It says nothing about `gpt-4o-mini`.
+- **`max_tokens`** is deprecated in favour of `max_completion_tokens`.
+  Whether `gpt-4o-mini` accepts `max_completion_tokens` is not stated.
+
+P1 tests both of the open points.
+
+**The dashboard:**
+
+- **Spend limits:**
+  - limits exist for the organization, a project and a key;
+  - **Enforce a hard limit** makes requests fail with HTTP 429;
+  - the limits are monthly, and enforcement is not instantaneous;
+  - no minimum amount is stated.
+- **Projects:** **Model usage** limits which models a project can use.
+- **Keys:** permissions are **All**, **Restricted** or **Read only**, and
+  a key can have an expiration date.
+
+**Data:**
+
+- API data is not used for training unless the organization opts in.
+- Abuse-monitoring logs are kept for up to 30 days.
+- When `store` is not sent, the API call logging setting decides whether
+  a request is stored.
+
+Sources:
+
+- [Pricing](https://developers.openai.com/api/docs/pricing)
+- [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna)
+- [GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini)
+- [Deprecations](https://developers.openai.com/api/docs/deprecations)
+- [Create chat completion](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
+- [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)
+- [Spend limits](https://developers.openai.com/api/docs/guides/spend-limits)
+- [Managing projects](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)
+- [API key safety](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety)
+- [Your data](https://developers.openai.com/api/docs/guides/your-data)
