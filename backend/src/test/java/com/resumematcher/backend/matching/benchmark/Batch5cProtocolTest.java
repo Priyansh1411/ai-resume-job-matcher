@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 
 import com.resumematcher.backend.ai.LedgerBudgetGuard;
 import com.resumematcher.backend.analysis.GroundedAnalysisGenerator;
+import com.resumematcher.backend.matching.benchmark.Batch5cHeldout.Freeze;
 import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Design;
 import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Step;
 import org.junit.jupiter.api.Test;
@@ -94,10 +96,35 @@ class Batch5cProtocolTest {
 	@Test
 	void nothingIsFrozenInThisChange() {
 		assertThat(Batch5cProtocol.FROZEN_V3_SHA256).isNull();
-		assertThat(Batch5cProtocol.HELDOUT_MANIFEST_SHA256).isNull();
-		assertThat(Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256).isNull();
-		assertThat(Batch5cProtocol.SECOND_LABELS_MANIFEST_SHA256).isNull();
 		assertThat(Batch5cProtocol.FROZEN_V3_DATE).isNull();
+		// No second labelling was done (the owner, 2026-12-25).
+		assertThat(Batch5cProtocol.SECOND_LABELS_MANIFEST_SHA256).isNull();
+	}
+
+	@Test
+	void theHeldOutCommitmentIsCommittedAndPinned() throws IOException {
+		Path dir = Path.of("src/test/resources/analysis-5c");
+		byte[] manifest = Files.readAllBytes(dir.resolve(Batch5cHeldout.MANIFEST));
+		byte[] record = Files.readAllBytes(dir.resolve(Batch5cHeldout.ARCHIVE_RECORD));
+		assertThat(Batch5cHeldout.sha256(manifest)).isEqualTo(Batch5cProtocol.HELDOUT_MANIFEST_SHA256);
+		assertThat(Batch5cHeldout.sha256(record)).isEqualTo(Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256);
+		// Byte for byte what shasum writes: LF line ends, a final newline, two spaces, no carriage return.
+		String text = new String(manifest, StandardCharsets.UTF_8);
+		assertThat(text).endsWith("\n").doesNotContain("\r");
+		List<String> names = new ArrayList<>();
+		for (String line : text.split("\n")) {
+			assertThat(line).matches("[0-9a-f]{64}  \\S+");
+			names.add(line.substring(66));
+		}
+		List<String> expected = new ArrayList<>();
+		for (int n = 1; n <= Batch5cProtocol.HELDOUT_CASES; n++) {
+			expected.add(String.format("C%02d.md", n));
+		}
+		expected.add(Batch5cHeldout.AUTHORSHIP);
+		assertThat(names).as("shasum's order: C01.md to C24.md, then authorship.md").isEqualTo(expected);
+		assertThat(new String(record, StandardCharsets.UTF_8)).matches("[0-9a-f]{64}  heldout-5c\\.tar\\.enc\n");
+		assertThat(Batch5cHeldout.verifyCommitment(Freeze.committed(Path.of("..").toAbsolutePath().normalize())))
+				.as("P2's commitment check passes on the committed files").isEmpty();
 	}
 
 	@Test

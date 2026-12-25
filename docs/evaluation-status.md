@@ -234,6 +234,8 @@ human-authored or human-labelled.
   reference labels. It will not be a human-confirmed result.
 - The owner's review of the replies stays as planned
   ([plan section 5.2](batch5c-plan.md#52-held-out-set-24-never-used-for-tuning)).
+- The held-out manifest and the sealed archive's hash record were
+  committed and pinned on 2026-12-25. P2 has not started.
 
 ## 5. Production readiness
 

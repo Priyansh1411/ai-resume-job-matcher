@@ -499,9 +499,12 @@ class Batch5cDryRunTest {
 	void p2RefusesWithoutTheHeldOutCommitmentAndSendsNothing() throws IOException {
 		p1();
 		Freeze good = beforeFreeze();
-		// The repository today: nothing committed.
-		refused(Step.P2_DEVELOPMENT, Freeze.committed(REPOSITORY), "the held-out manifest is not committed yet",
+		// Nothing committed and nothing pinned.
+		Freeze none = new Freeze(null, null, null, null, temp.resolve("nothing-committed"), good.heldoutDir());
+		refused(Step.P2_DEVELOPMENT, none, "the held-out manifest is not committed yet",
 				"the sealed archive's hash is not committed yet");
+		// The repository since 2026-12-25: the owner's commitment is committed and pinned.
+		assertThat(Batch5cHeldout.verifyCommitment(Freeze.committed(REPOSITORY))).isEmpty();
 		// Pinned, but the files are not committed.
 		Freeze missing = new Freeze(null, good.manifestSha256(), good.archiveRecordSha256(), null,
 				temp.resolve("nothing-committed"), good.heldoutDir());
@@ -584,8 +587,8 @@ class Batch5cDryRunTest {
 	void heldOutPhasesAndTheSecuritySuiteRefuseUntilTheFreezeIsCommitted() throws IOException {
 		Freeze committed = Freeze.committed(REPOSITORY);
 		assertThat(committed.v3Sha256()).as("v3 is not frozen in this pull request").isNull();
-		assertThat(committed.manifestSha256()).as("no held-out manifest is committed yet").isNull();
-		assertThat(committed.archiveRecordSha256()).as("no archive record is committed yet").isNull();
+		assertThat(committed.manifestSha256()).as("the held-out manifest is pinned").isNotNull();
+		assertThat(committed.archiveRecordSha256()).as("the archive record is pinned").isNotNull();
 		for (Step step : List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D, Step.P4_SECURITY)) {
 			refused(step, committed, "the v3 prompt is not frozen yet");
 		}

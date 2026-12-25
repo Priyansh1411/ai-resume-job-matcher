@@ -20,6 +20,10 @@
   generated and labelled all 24 held-out cases. None is human-authored or
   human-labelled, and the labels are synthetic AI-generated reference
   labels (section 5.2).
+- **Held-out commitment (2026-12-25):** the manifest and the sealed
+  archive's hash record are committed and pinned (section 12). P2 has not
+  started; its proposal is in
+  [protocol section 8a](batch5c-protocol.md#8a-proposed-p2-authorization).
 - **Not yet authorized:** P2 to P4, changes to production defaults, and
   threshold changes. Each phase that sends requests needs its own
   approval, with a cap.
@@ -876,6 +880,19 @@ None of these changes a threshold or the scope.
   budget and the freeze and reveal safeguards.
 - The dataset stays private and outside the repository. The assistant has
   not seen it.
+
+**Held-out commitment (2026-12-25):**
+
+- The owner reported:
+  - 24 valid AI-generated, AI-labelled cases, with zero validation errors;
+  - all 26 archived files verified;
+  - the optional second labelling skipped.
+- The assistant committed the owner's two hash texts:
+  - `heldout-5c.sha256`: 25 lines, for C01–C24 and `authorship.md`;
+  - `heldout-5c.tar.enc.sha256`.
+- Their SHA-256s are pinned in `Batch5cProtocol`. The second-labels hash
+  and both `v3` freeze values stay null.
+- The assistant saw only hashes and file names, never a case or a label.
 
 **Still to decide:** P2, P3 and P4, each with a separate approval and its
 cap, when it is reached.

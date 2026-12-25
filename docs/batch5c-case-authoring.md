@@ -410,6 +410,13 @@ second labelling. The runner refuses every P2 request until they are. It
 reads only these committed files, never the archive, the held-out folder,
 a case or a label.
 
+Then compare your own files with the pinned hashes:
+`shasum -a 256 heldout-5c.sha256 heldout-5c.tar.enc.sha256` in your private
+folder must print the values in
+[protocol section 8a](batch5c-protocol.md#8a-proposed-p2-authorization).
+The reveal compares the committed manifest with the archived one byte for
+byte.
+
 **Reveal,** only after the assistant reports the commit that freezes `v3`
 and the runner:
 

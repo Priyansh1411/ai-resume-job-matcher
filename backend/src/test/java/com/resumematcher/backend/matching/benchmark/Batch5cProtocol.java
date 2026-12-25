@@ -97,16 +97,19 @@ final class Batch5cProtocol {
 	static final LocalDate FROZEN_V3_DATE = null;
 	/**
 	 * SHA-256 of the committed {@code analysis-5c/heldout-5c.sha256}, the
-	 * owner's manifest (plan section 5.3, step 2). Null until the owner sends
-	 * it; P3 is refused until then.
+	 * owner's manifest (plan section 5.3, step 2). Pinned on 2026-12-25 from
+	 * the text the owner sent: 25 lines, for C01.md to C24.md and
+	 * authorship.md. P2 and P3 are refused unless the committed file matches.
 	 */
-	static final String HELDOUT_MANIFEST_SHA256 = null;
+	static final String HELDOUT_MANIFEST_SHA256 = "666bd65848cf65ed30dd93fd1251e0507932051c19e44cf7b8a1da0f5f94a226";
 	/**
 	 * SHA-256 of the committed {@code analysis-5c/heldout-5c.tar.enc.sha256},
 	 * the owner's record of the sealed archive's hash (plan section 5.3,
-	 * step 3). Null until the owner sends it; P2 and P3 are refused until then.
+	 * step 3). Pinned on 2026-12-25 from the text the owner sent. P2 and P3
+	 * are refused unless the committed file matches.
 	 */
-	static final String HELDOUT_ARCHIVE_RECORD_SHA256 = null;
+	static final String HELDOUT_ARCHIVE_RECORD_SHA256 =
+			"cce4cdeb89349a520657cf247e1e7d77b5fa1653ae7177318d2b89b9dc895d64";
 	/** SHA-256 of the committed {@code analysis-5c/second-labels.sha256}; null when there is no second labelling. */
 	static final String SECOND_LABELS_MANIFEST_SHA256 = null;
 

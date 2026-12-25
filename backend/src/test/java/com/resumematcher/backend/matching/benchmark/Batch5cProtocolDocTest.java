@@ -19,6 +19,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.resumematcher.backend.analysis.AnalysisTestSupport;
+import com.resumematcher.backend.analysis.GroundedAnalysisGenerator;
 import com.resumematcher.backend.matching.benchmark.Batch5cHeldout.Freeze;
 import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Design;
 import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Step;
@@ -125,11 +127,10 @@ class Batch5cProtocolDocTest {
 	}
 
 	@Test
-	void p2ReportsTheMissingHeldOutCommitment() throws IOException {
+	void p2NeedsOnlyP1NowThatTheHeldOutCommitmentIsPinned() throws IOException {
 		assertThat(checkOnly("luna.properties", Step.P2_DEVELOPMENT)).contains("NOT RUNNABLE YET")
-				.contains("the held-out manifest is not committed yet")
-				.contains("the sealed archive's hash is not committed yet")
-				.contains("p1-schema-luna has not passed yet");
+				.contains("p1-schema-luna has not passed yet").doesNotContain("not committed yet")
+				.doesNotContain("does not match its pinned SHA-256");
 	}
 
 	@Test
@@ -145,6 +146,49 @@ class Batch5cProtocolDocTest {
 				.isEqualByComparingTo(Batch5cProtocol.P1_WORST_CASE_USD);
 		assertThat(p.getProperty(Batch5cProtocol.APPROVED_RERUNS)).isEqualTo("0");
 		assertThat(p.getProperty(Batch5cProtocol.DESIGN)).isEqualTo(Design.FULL.id);
+	}
+
+	@Test
+	void theP2CapCommandSetsTheLedgerBeforeP2PlusP2sWorstCase() throws IOException, InterruptedException {
+		// The P1 ledger totals, as reconciled (docs/batch5c-results.md).
+		long p1Input = 1_845;
+		long p1Output = 411;
+		BigDecimal p1Cost = new BigDecimal("0.000461");
+		long p2Requests = (long) Batch5cProtocol.P2_ROUNDS * Batch5cProtocol.DEVELOPMENT_CASES;
+		BigDecimal[] luna = Batch5cProtocol.PRICES.get(Batch5cProtocol.LUNA);
+		BigDecimal perRequest = luna[0].multiply(BigDecimal.valueOf(Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST))
+				.add(luna[1].multiply(BigDecimal.valueOf(Batch5cProtocol.OUTPUT_CAP))).movePointLeft(6);
+		assertThat(perRequest.multiply(BigDecimal.valueOf(p2Requests))).isEqualByComparingTo("0.0858");
+
+		shell(block("max-cost-usd=0.086261"));
+		for (String file : List.of("luna.properties", "mini.properties")) {
+			Properties p = properties(file);
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-total-requests"))).as(file)
+					.isEqualTo(Batch5cProtocol.ceiling(Design.FULL, Step.P2_DEVELOPMENT, 0)).isEqualTo(4 + p2Requests);
+			assertThat(p.getProperty("ai.budget.max-chat-requests")).as(file)
+					.isEqualTo(p.getProperty("ai.budget.max-total-requests"));
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-input-tokens"))).as(file)
+					.isEqualTo(p1Input + p2Requests * Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST);
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-output-tokens"))).as(file)
+					.isEqualTo(p1Output + p2Requests * Batch5cProtocol.OUTPUT_CAP);
+			assertThat(new BigDecimal(p.getProperty("ai.budget.max-cost-usd"))).as(file)
+					.isEqualByComparingTo(p1Cost.add(perRequest.multiply(BigDecimal.valueOf(p2Requests))));
+			assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(file)))).as(file)
+					.isEqualTo("rw-------");
+		}
+		assertThat(folder.resolve("luna.properties.new")).doesNotExist();
+		// Nothing else changed: the two files still differ only in the model and the reasoning setting.
+		Properties luna2 = properties("luna.properties");
+		Properties mini2 = properties("mini.properties");
+		luna2.remove("chat.api.model");
+		luna2.remove("chat.api.reasoning-effort");
+		mini2.remove("chat.api.model");
+		assertThat(mini2).isEqualTo(luna2);
+		assertThat(checkOnly("luna.properties", Step.P2_DEVELOPMENT)).contains("the configuration matches the protocol");
+		assertThat(text).contains("| `ai.budget.max-chat-input-tokens` | 32000 | 529845 |")
+				.contains("| `ai.budget.max-cost-usd` | 0.0062 | 0.086261 |")
+				.contains(Batch5cProtocol.HELDOUT_MANIFEST_SHA256).contains(Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256)
+				.contains(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3));
 	}
 
 	@Test
