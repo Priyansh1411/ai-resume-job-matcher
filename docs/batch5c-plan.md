@@ -1,6 +1,7 @@
 # Batch 5C plan: remediating the under-crediting of legitimate experience
 
-**Status: PROPOSED.**
+**Status: in progress.** P1 passed on 2026-12-25 for both models
+([batch5c-results.md](batch5c-results.md)). P2 to P4 have not started.
 
 - **Owner approval (2026-12-25):** the design is approved in principle,
   including the full 2 × 2 comparison. Later the same day the owner also
@@ -10,11 +11,14 @@
   - the timeline (section 10);
   - implementing R1–R7 offline, in a separate pull request.
 - **Implemented offline (2026-12-25):** R1–R7, in a separate pull request
-  (section 4.5). Nothing is frozen and no request has been sent. The `v3`
-  prompt is a draft until the freeze at the end of P2.
-- **Not yet authorized:** paid requests, live evaluation, changes to
-  production defaults, and threshold changes. Each phase that sends
-  requests needs its own approval, with a cap.
+  (section 4.5). Nothing is frozen. The `v3` prompt is a draft until the
+  freeze at the end of P2.
+- **P1 (2026-12-25):** authorized by the owner and run. It sent 4
+  requests, an estimated USD 0.000461. Both models passed, and the owner
+  kept the full 2 × 2 design and closed P1.
+- **Not yet authorized:** P2 to P4, changes to production defaults, and
+  threshold changes. Each phase that sends requests needs its own
+  approval, with a cap.
 
 On approval, the plan becomes a pre-registered protocol,
 [batch5c-protocol.md](batch5c-protocol.md), committed before any live
@@ -816,5 +820,14 @@ is shortened or skipped to meet a date.
 
 None of these changes a threshold or the scope.
 
-**Still to decide:** each live phase (P1–P4) needs a separate approval
-with its cap, when it is reached. P1 has not been approved.
+**P1 (2026-12-25):**
+
+- the owner authorized P1 with its caps, then accepted its results and
+  closed it;
+- the owner kept the full 2 × 2 design after P1;
+- the owner accepted the ledger's estimated cost, USD 0.000461. The
+  dashboard's exact spend and per-model breakdown were not independently
+  verified ([batch5c-results.md](batch5c-results.md)).
+
+**Still to decide:** P2, P3 and P4, each with a separate approval and its
+cap, when it is reached.
