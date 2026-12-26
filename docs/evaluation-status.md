@@ -250,6 +250,19 @@ human-authored or human-labelled.
     1).
   - Several limitations only restated the check
     ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)).
+- P2 round 3, the last, ran on 2026-12-26 with two more sentences: 22
+  requests, an estimated USD 0.005349. P2 is complete: 66 requests, an
+  estimated USD 0.015979.
+  - Proxy C1a was 10 of 10, C1b 39 of 40 and C2 0, and all 3
+    disagreements were explained.
+  - Ordinary limitations fell, and 5 limitations still only restated the
+    check.
+  - These are automated proxies against AI-written labels and the
+    assistant's reading, with no human review
+    ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
+- `v3` is not frozen. The freeze, the reveal and P3 each need the owner's
+  approval
+  ([protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization)).
 
 ## 5. Production readiness
 

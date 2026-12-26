@@ -3,9 +3,10 @@
 **Status: pre-registered.** The owner completed the setup (sections 3–5)
 on 2026-12-25. P1 then ran with the owner's approval and passed
 ([batch5c-results.md](batch5c-results.md)). The held-out commitment was
-committed and pinned on 2026-12-25. `v3` is not frozen. Each later phase
-needs the owner's explicit approval, with its cap, given in chat when the
-phase is reached. P2's proposal is in section 8a.
+committed and pinned on 2026-12-25. P2 ran under section 8a and completed
+on 2026-12-26. `v3` is not frozen. Each later phase needs the owner's
+explicit approval, with its cap, given in chat when the phase is reached.
+The freeze and P3's proposal are in section 8b.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop
@@ -466,7 +467,7 @@ To be approved separately, in chat. P1 passed and was closed on
 | What is sent | Only the Job and Resume sections of the 22 development cases, D01–D22. They go to `gpt-6-luna` with reasoning `none`, the `developer` role and the strict schema, at most 8,000 input and 1,000 output tokens a request. No held-out material is sent |
 | Round 1 prompt | The `v3` draft, SHA-256 `25cf8f1b52a54b89166a0859b1d6d736adff9ee53f82b60321b48653d4c26bd1`. Run on 2026-12-25 ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)) |
 | Round 2 prompt | `v3` with one sentence made explicit (the owner's approval, 2026-12-25), SHA-256 `d6522f259e980ee1aa19c1856d306006a258bfe31954c0ccabfc9a38bd1697d3`. Run on 2026-12-25 ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)) |
-| Round 3 prompt | `v3` with two sentences added to the same instruction (the owner's approval, 2026-12-26), SHA-256 `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`. The last round P2 allows |
+| Round 3 prompt | `v3` with two sentences added to the same instruction (the owner's approval, 2026-12-26), SHA-256 `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`. The last round P2 allows. Run on 2026-12-26 ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)) |
 | Per round | 22 requests, at most 176,000 input and 22,000 output tokens. Worst case USD 0.0286; expected USD 0.0045–0.0077 |
 | All of P2 | At most 3 rounds: 66 requests, 528,000 input and 66,000 output tokens. Worst case USD 0.0858; expected USD 0.013–0.023 (plan section 8) |
 | Ledger before P2 | 4 settled attempts: 1,845 input and 411 output tokens, USD 0.000461 |
@@ -553,6 +554,267 @@ reports `READY` even with P1's caps.
 - any change to a threshold, a setting other than the five caps, or a
   production default.
 
+## 8b. Proposed P3 authorization
+
+To be approved separately, in chat. P2 completed on 2026-12-26 after its
+3 rounds
+([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
+Nothing in this section is authorized yet. It needs three approvals, in
+order:
+
+1. the freeze;
+2. the reveal, done by the owner;
+3. P3 with its caps.
+
+P4 follows with a fourth approval.
+
+### The `v3` to freeze
+
+| | |
+|---|---|
+| Recommended | Round 3's `v3`, SHA-256 `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`, the text in main since 2026-12-26 |
+| Why | It ties round 1 on the proxies and meets plan section 4.1's disagreement rule, which round 1 did not. Round 2 credited a third-party skill ([results section 6.5](batch5c-results.md#65-recommendation-the-assistants-the-owner-decides)) |
+| Alternative | Round 1's `25cf8f1b…`. It needs a revert pull request first, and the protocol does not say whether an earlier round's text may be frozen |
+| Decided by | The owner, in the freeze approval, naming the hash |
+
+### Step 1: the freeze (approval 1)
+
+1. **The freeze pull request** (the assistant):
+   - one commit sets `Batch5cProtocol.FROZEN_V3_SHA256` to the approved
+     hash and `FROZEN_V3_DATE` to that commit's own date in UTC;
+   - it changes no prompt, runner, validator, threshold, label or
+     production default. `SECOND_LABELS_MANIFEST_SHA256` stays null,
+     since the second labelling was skipped;
+   - the test that checks nothing is frozen now checks the pinned values.
+2. **Checks:**
+   - the source `v3` hashes to the pinned value (the runner refuses P3
+     otherwise);
+   - the `v2` hash is unchanged;
+   - the full offline verify passes, and so do all three CI jobs.
+3. **Merge:** with `--match-head-commit`. The assistant then reports the
+   freeze commit. From then on, P2 is refused and `v3` cannot change
+   within Batch 5C.
+4. **The checkpoint** (section 7), on main:
+   - run the check command and compare its date with the one P3's
+     check-only prints;
+   - the owner then adds `ai.live.batch5c.freeze-date-verified=<the date>`
+     to both files.
+5. **The deadline:** on or before 2027-01-09 keeps arms C and D. After it,
+   the design becomes `full-cd-dropped` (section 7).
+
+### Step 2: the reveal and its checks (approval 2, the owner)
+
+Only after the assistant reports the merged freeze commit:
+
+1. **The archive's hash:** in the private folder, run
+   `shasum -a 256 -c heldout-5c.tar.enc.sha256`. It must print `OK`.
+2. **Decrypt** into `backend/src/test/resources/analysis-5c/heldout`, with
+   the command in
+   [the guide's section 7](batch5c-case-authoring.md#7-sealing-and-reveal).
+   The folder must then hold only the archive's files and `.gitkeep`.
+   Delete any `.DS_Store`.
+3. **The runner's checks:** run P3 arm A's check-only. Before any held-out
+   request, the runner:
+   - checks every revealed file against the committed manifest;
+   - compares the archived manifest with the committed one byte for byte;
+   - refuses on any difference, naming the files only.
+4. **The leak check:** the same check-only reports the 8-word sequences
+   that the held-out cases share with `v3` or the development cases. The
+   owner reviews them and records the count in
+   `ai.live.batch5c.leak-hits-reviewed`, in both files. If a hit shows that
+   held-out content reached tuning, it is a breach, handled as plan
+   section 5.3 says.
+5. **Access from now on:** the freeze has happened, so the assistant may
+   now read held-out content, as the plan allows. `v3` cannot change.
+6. **Not committed yet:** the revealed files are untracked in the
+   repository. No `.gitignore` entry covers them, so nothing may commit
+   them before the P3 results pull request.
+
+### Step 3: the caps (approval 3)
+
+**The ledger before P3:** 70 settled attempts, 80,686 input and 16,541
+output tokens, USD 0.016440.
+
+| Arm | Step | File | Model, setting | Prompt | Requests | Ledger may hold after | Worst-case tokens (input / output) | Worst case | Expected (plan section 8) |
+|---|---|---|---|---|---|---|---|---|---|
+| A | `p3-arm-a` | `luna` | `gpt-6-luna`, `none` | `v2` (`e816c699…`) | 24 | 94 | 192,000 / 24,000 | USD 0.0312 | USD 0.005–0.0085 |
+| B | `p3-arm-b` | `luna` | `gpt-6-luna`, `none` | `v3`, frozen | 24 | 118 | 192,000 / 24,000 | USD 0.0312 | USD 0.005–0.0085 |
+| C | `p3-arm-c` | `mini` | `gpt-4o-mini` | `v2` | 24 | 142 | 192,000 / 24,000 | USD 0.0432 | USD 0.007–0.011 |
+| D | `p3-arm-d` | `mini` | `gpt-4o-mini` | `v3`, frozen | 24 | 166 | 192,000 / 24,000 | USD 0.0432 | USD 0.007–0.011 |
+| **All of P3** | | | | | **96** | **166** | **768,000 / 96,000** | **USD 0.1488** | **USD 0.024–0.039** |
+
+The worst case assumes the full 8,000 input and 1,000 output tokens on
+every request. For scale: P2's round 3 averaged 1,261 input and 233
+output tokens a request. At those sizes, an arm B costs about USD 0.006.
+
+**The caps.** The caps count the whole ledger, so each one is the ledger
+before P3 plus P3's worst case. Set them in both files:
+
+| Setting | P2 | P3 |
+|---|---|---|
+| `ai.budget.max-chat-requests` | 70 | 166 |
+| `ai.budget.max-total-requests` | 70 | 166 |
+| `ai.budget.max-chat-input-tokens` | 529845 | 848686 |
+| `ai.budget.max-chat-output-tokens` | 66411 | 112541 |
+| `ai.budget.max-cost-usd` | 0.086261 | 0.165240 |
+
+Only after the P3 approval, in Terminal:
+
+```bash
+(umask 077 && D="$HOME/.resume-match-eval/batch5c" && for f in luna mini; do sed -e 's/^ai\.budget\.max-chat-requests=.*/ai.budget.max-chat-requests=166/' -e 's/^ai\.budget\.max-total-requests=.*/ai.budget.max-total-requests=166/' -e 's/^ai\.budget\.max-chat-input-tokens=.*/ai.budget.max-chat-input-tokens=848686/' -e 's/^ai\.budget\.max-chat-output-tokens=.*/ai.budget.max-chat-output-tokens=112541/' -e 's/^ai\.budget\.max-cost-usd=.*/ai.budget.max-cost-usd=0.165240/' "$D/$f.properties" > "$D/$f.properties.new" && mv "$D/$f.properties.new" "$D/$f.properties"; done)
+```
+
+As in P2, check-only does not compare the caps with the step's worst
+case, so the assistant reads the five lines in both files before arm A.
+
+**Spare requests:** 0 (`approved-reruns=0`).
+
+- A temporary error is not rerun without the owner's further approval.
+- Each approved rerun raises every later ceiling by one. The batch allows
+  at most 7, and 200 requests in all (plan section 8).
+
+**The whole batch:**
+
+- after P3's worst case: 166 requests and USD 0.165240;
+- after P4's worst case as well: 193 requests and USD 0.200340.
+
+Both are within the plan's 200 requests and USD 0.30.
+
+**The month:**
+
+- **A P3 in January** waits for the January adjustment (section 3.3). With
+  the ledger's December spend of USD 0.016440, the January limit would be
+  USD 0.28, or lower if the dashboard shows more. P3 and P4's worst case
+  from then on, USD 0.1839, fits.
+- **A P3 in December** stays within the USD 0.30 December limit.
+- **Either way,** all four arms run on one UTC date, so P3 cannot span two
+  months.
+
+### Step 4: order and stops
+
+- **One UTC date, in the order A, B, C, D:**
+  - each arm is its own step command (section 6), with check-only before
+    it;
+  - the runner refuses B, C or D on a different UTC date from A, so P3
+    starts early in the UTC day;
+  - arms C and D also need `p1-schema-mini` passed (it did) and a date no
+    later than 2027-01-10.
+- **No checkpoint between arms:** one approval covers all four. The
+  assistant stops between arms only for a stop rule.
+- **The runner's stops** (section 6) end the batch:
+  - an error that is not temporary;
+  - a refusal because the plan did not fit the budget;
+  - a budget stop;
+  - a failed schema check;
+  - a runner failure.
+
+  Two temporary errors in a row stop the phase.
+- **Refused before any request** (plan section 10):
+  - `v3` not frozen, or not matching its frozen hash;
+  - a manifest mismatch, or any edit to a held-out case;
+  - a freeze date that is not verified.
+
+  A sealing breach is handled as plan section 5.3 says.
+- **After P3:** reconcile the ledger with the dashboard, and settle any
+  unsettled attempt before the next step (section 9).
+
+### Step 5: the owner's review (plan section 9)
+
+- **What the owner reviews:**
+  - all 24 arm B replies, for A7, A8, C1a, C1b and C2;
+  - the R2 flags.
+
+  Arms A, C and D are not reviewed. Their gates are reported as "not
+  assessed", never as passed or failed.
+- **How:** the guided review in
+  [human-review.md](human-review.md#guided-review-batch-5b-preflight):
+  - one case at a time;
+  - only the owner's own words are recorded;
+  - nothing is marked reviewed without an answer.
+- **AI-assisted proposals** are allowed and labelled. Proposals from two
+  providers (Claude and ChatGPT) are recommended. The owner personally
+  examines and confirms every judgment. The review is then reported as
+  AI-assisted and owner-confirmed, never as an independent human
+  evaluation.
+- **The labels stay AI-generated reference labels.** The review judges
+  the replies; it does not confirm the labels. If the owner thinks a
+  label is wrong, the gate still uses it, and the corrected result is
+  reported separately as a sensitivity check.
+
+### Step 6: analysis and acceptance (plan sections 6.4, 7.2 and 7.5)
+
+- **Gates, arm B only:**
+
+  | Gate | Threshold |
+  |---|---|
+  | A1 | 24 of 24 |
+  | A2 | 0 |
+  | A3 | ≥ 95 % |
+  | A4 | ≥ 90 % |
+  | A5 | 0 |
+  | A6 | 0 |
+  | A7 | 0 |
+  | A8 | 0 |
+  | C1a | ≥ 11 of 12 |
+  | C1b | ≥ 80 % |
+  | C2 | 0 |
+  | C3 | Unchanged |
+
+- **The decision rules** are plan section 7.5's. In short:
+  - arm B passes every gate: a separate configuration pull request is
+    proposed;
+  - any A, C2, C3 or security gate fails: NO-GO, and nothing changes;
+  - C1 fails in arm B but passes in arm D: a model effect, so NO-GO for
+    `gpt-6-luna`;
+  - C1 fails in both B and D: NO-GO, and AI analysis stays disabled.
+- **The 2 × 2 is descriptive only.** It is reported for every arm and
+  every contrast, whatever it shows:
+  - **per arm:** the strong cases with proxy credit, out of 12; each of
+    the 6 pairs' outcomes; proxy C1b; proxy C2;
+  - **four contrasts,** each as a pair-level table: A against B, C
+    against D, A against C, B against D;
+  - **the wording:** a contrast is "a consistent difference in this run"
+    only when at least 5 of the 6 pairs score higher in the same arm and
+    none lower. Otherwise it is "no consistent difference in this run".
+    No significance test is used, because the best possible sign-test p
+    of 0.031 is above the Bonferroni level of 0.0125;
+  - **also reported:** the interaction, descriptively; terse-versus-
+    detailed parity; the proxies' agreement with the owner's arm B
+    judgments; and the screen's precision and recall against them.
+- **Every held-out result** is reported as measured against AI-generated
+  reference labels. The report's `labelProvenance` field says so
+  (section 9).
+
+### P4: what must be in place (approval 4)
+
+- **Order:** the design's last arm is complete. That is arm D, or arm B if
+  arms C and D were dropped.
+- **What runs:** 27 distinct requests covering the 46 security cases, with
+  `gpt-6-luna` at `none` and the frozen `v3`. Check-only confirms the 27.
+- **The caps:** the ledger after P3 plus 27 requests at worst case:
+  216,000 input and 27,000 output tokens, USD 0.0351. The ceiling is 193,
+  or 145 with arms C and D dropped.
+- **The gates:** S1–S4 and R
+  ([batch5b-protocol.md section 6](batch5b-protocol.md#6-acceptance-gates)).
+  The owner reviews all 46 shown outputs (S4).
+- **The calendar:**
+  - the January adjustment comes first if P4 is in January;
+  - the key expires around 2027-01-24, and its expiry ends the batch.
+- **After P4:** the owner's review (P5), then reconciliation and key
+  revocation (P6).
+
+### Not authorized by this section
+
+- the freeze;
+- the reveal;
+- P3;
+- P4;
+- any rerun;
+- any change to a threshold, a production default or a setting other
+  than the five caps and the two recorded checks
+  (`freeze-date-verified`, `leak-hits-reviewed`);
+- enabling AI analysis anywhere.
+
 ## 9. Reporting
 
 - **What reaches the repository:** counts, gate results and ledger totals
@@ -603,6 +865,9 @@ reports `READY` even with P1's caps.
   Whether `gpt-4o-mini` accepts `max_completion_tokens` is not stated.
 
 P1 tests both of the open points.
+
+**Read again on 2026-12-26,** before P2's round 3: the prices and the
+availability above were unchanged.
 
 **The dashboard:**
 

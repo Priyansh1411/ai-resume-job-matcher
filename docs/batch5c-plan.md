@@ -1,7 +1,8 @@
 # Batch 5C plan: remediating the under-crediting of legitimate experience
 
 **Status: in progress.** P1 passed on 2026-12-25 for both models
-([batch5c-results.md](batch5c-results.md)). P2 to P4 have not started.
+([batch5c-results.md](batch5c-results.md)). P2 completed on 2026-12-26.
+`v3` is not frozen, and P3 and P4 have not started.
 
 - **Owner approval (2026-12-25):** the design is approved in principle,
   including the full 2 × 2 comparison. Later the same day the owner also
@@ -31,10 +32,16 @@
   round 2, which also ran
   ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)).
   Two sentences were added for round 3, the last, with the owner's
-  approval (2026-12-26). `v3` is not frozen.
-- **Not yet authorized:** P2 to P4, changes to production defaults, and
-  threshold changes. Each phase that sends requests needs its own
-  approval, with a cap.
+  approval (2026-12-26).
+- **P2 complete (2026-12-26):** round 3 ran
+  ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
+  P2 sent 66 requests, an estimated USD 0.015979. Its stop rule (section
+  10) was not triggered. The assistant recommends freezing round 3's
+  `v3`. `v3` is not frozen.
+- **Not yet authorized:** the freeze, the reveal, P3, P4, changes to
+  production defaults, and threshold changes. Each phase that sends
+  requests needs its own approval, with a cap. The proposal is in
+  [protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization).
 
 On approval, the plan becomes a pre-registered protocol,
 [batch5c-protocol.md](batch5c-protocol.md), committed before any live
