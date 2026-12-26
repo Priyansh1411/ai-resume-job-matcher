@@ -162,6 +162,11 @@ class PromptVersionTest {
 				+ "else's; or the check says not evidenced but a line shows the candidate's own work with it), use one "
 				+ "of the \"limitations\" to say so: name the skill, the check's result and your reading, and quote "
 				+ "the resume line.");
+		assertThat(v3).contains("Write such a limitation only when your reading differs; never use one to say that "
+				+ "the check is right.");
+		assertThat(v3).contains("The limitation only explains: a skill the resume shows only as negated, aspirational, "
+				+ "listed or someone else's work still receives no credit in \"strengths\" or the summary, not even "
+				+ "as exposure.");
 	}
 
 	@Test

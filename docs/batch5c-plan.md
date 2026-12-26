@@ -28,7 +28,10 @@
   Round 1 ran
   ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)).
   One `v3` sentence was then clarified, with the owner's approval, for
-  round 2. `v3` is not frozen.
+  round 2, which also ran
+  ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)).
+  Two sentences were added for round 3, the last, with the owner's
+  approval (2026-12-26). `v3` is not frozen.
 - **Not yet authorized:** P2 to P4, changes to production defaults, and
   threshold changes. Each phase that sends requests needs its own
   approval, with a cap.
