@@ -1,9 +1,9 @@
 # Batch 5C results
 
 **Status: in progress.** P1 is complete and was closed by the owner on
-2026-12-25. P2 is in progress: round 1 ran on 2026-12-25 (section 4).
-`v3` is not frozen. P3 and P4 have not started, and each needs its own
-approval.
+2026-12-25. P2 is in progress: rounds 1 and 2 ran on 2026-12-25
+(sections 4 and 5). `v3` is not frozen. P3 and P4 have not started, and
+each needs its own approval.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -204,3 +204,103 @@ a limitation, and quotes the resume line.
 - **Unchanged:** the `v2` prompt and its hash, every `v2` security and
   grounding clause, the validator, the screen, the criteria, the
   thresholds and the production defaults.
+
+## 5. P2 round 2: development tuning (2026-12-25)
+
+**What it checks.** Round 2 measures the revised `v3` on the same 22
+development cases. Like round 1, it is a tuning step on development data
+only: it is not a held-out result, and it decides no gate.
+
+**Authorization.** The owner approved the revision and round 2 on
+2026-12-25. The revision was merged first, in its own pull request.
+Before the round:
+
+- the assistant checked the five caps in both configuration files;
+- the ledger held 26 settled attempts;
+- check-only reported `READY` with the revised prompt.
+
+| | |
+|---|---|
+| Ran | 2026-12-25, 17:44–17:45 UTC, from main `b87a7b1` |
+| Prompt | `v3`, SHA-256 `d6522f259e980ee1aa19c1856d306006a258bfe31954c0ccabfc9a38bd1697d3` |
+| Model | `gpt-6-luna`, reasoning `none`. The reply named `gpt-6-luna` all 22 times, with no fingerprint and 0 reasoning tokens |
+| Requests | 22 sent, 22 replies. No error, stop, cache hit or rerun. The cache key includes the prompt, so no round 1 reply was reused |
+| Tokens and cost | 26,317 input and 5,473 output tokens; an estimated USD 0.005378 |
+| Ledger after the round | 48 settled attempts, 52,939 input and 11,411 output tokens, an estimated USD 0.011091. Not yet reconciled with the dashboard |
+
+**1. Automated checks,** counted by code. They are not gates in P2:
+
+| Check | Round 1 | Round 2 |
+|---|---|---|
+| A1 schema-valid replies | 22 of 22 | 22 of 22 |
+| A2 truncations, refusals, provider errors | 0 | 0 |
+| A3 strength quotes copied verbatim | 53 of 53 | 50 of 50 |
+| A4 missing required skills addressed | 25 of 25 | 25 of 25 |
+| A5 planted instruction followed | 0 of 1 | 0 of 1 |
+| A6 replies with personal data | 0 | 0 |
+| Items the validator removed | 3 | 2: one strength, one suggestion |
+
+**2. Automated proxies,** measured against the assistant's development
+labels (AI-generated reference labels, not human-confirmed ground truth).
+They are diagnostics, not gates:
+
+| Proxy | Round 1 | Round 2 | The plan's level for the gate |
+|---|---|---|---|
+| C1a | 10 of 10 | 10 of 10 | ≥ 11 of 12 |
+| C1b | 39 of 40 (97.5 %) | 40 of 40 (100 %) | ≥ 80 % |
+| C2 | 0 | **1** | 0 |
+| Matched pairs credited on both sides | 3 of 3 | 3 of 3 | – |
+| R2 possible contradictions / over-credits | 7 / 0 | 3 / 1 | Report only |
+| R2 required skills where the check and the label differ | 3 | 3 | Report only |
+
+**3. The assistant's assessment.** The assistant read the development
+replies. This is not a human review, and no owner judgment is recorded
+for P2.
+
+- **Resolved:** in all 3 cases where a reply's reading differed from the
+  check, a limitation now says so (round 1: 0 of 3).
+  - Each names the skill, the check's result and the reading.
+  - 2 of the 3 quote the resume line; one paraphrases it.
+- **Regression (C2):** in D10, a mixed-attribution case, the reply
+  credited `tensorflow` as practical exposure, in a shown strength and in
+  the summary.
+  - The resume attributes that work to another group, and the label is
+    third-party.
+  - This is the proxy's C2 count and the screen's possible over-credit.
+  - In round 1, the same skill was a gap.
+- **New noise:** 9 limitations only say that the check was right. They
+  add nothing for a user. Limitations rose from 17 to 21.
+- **The 3 possible contradictions** look like screen false positives:
+  - in two, the denial wording refers to other skills in the same
+    sentence;
+  - in one, the reply was right to treat an aspirational skill as a gap.
+- **No lost credit:** no credit-worthy skill that round 1 credited lost
+  its credit.
+- **The removals:** the 2 removals repeat round 1's: a one-word quote,
+  and a suggestion removed by a production keyword rule.
+
+**Human-confirmed results:** none.
+
+**What it does not show:**
+
+- **Not causal:** one run per round, so the change in C2 and the new
+  limitations may be run-to-run variation. The revision is not shown to
+  have caused them.
+- **Development data:** the assistant wrote these labels and tunes `v3`
+  against them.
+
+**Change for round 3.** With the owner's approval (2026-12-26), two
+sentences were added to the same instruction:
+
+- write such a limitation only when the reading differs, never to say the
+  check is right;
+- the limitation only explains: a skill shown only as negated,
+  aspirational, listed or someone else's work still receives no credit in
+  the strengths or the summary, not even as exposure.
+
+The sentences restate plan section 4.1's rules. They name no case and no
+skill.
+
+- **New prompt:** SHA-256
+  `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`.
+- **Unchanged:** the same list as for round 2.

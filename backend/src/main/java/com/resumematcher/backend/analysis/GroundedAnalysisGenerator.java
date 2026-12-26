@@ -163,7 +163,10 @@ public class GroundedAnalysisGenerator {
 			the resume shows the skill only as negated, aspirational, listed or someone else's; or the check
 			says not evidenced but a line shows the candidate's own work with it), use one of the
 			"limitations" to say so: name the skill, the check's result and your reading, and quote the resume
-			line. The check:
+			line. Write such a limitation only when your reading differs; never use one to say that the check
+			is right. The limitation only explains: a skill the resume shows only as negated, aspirational,
+			listed or someone else's work still receives no credit in "strengths" or the summary, not even as
+			exposure. The check:
 			%s
 			Respond with ONLY a JSON object with exactly these keys:
 			"summary": one or two sentences, at most 400 characters, on how the resume fits the role.

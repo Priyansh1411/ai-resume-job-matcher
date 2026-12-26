@@ -465,7 +465,8 @@ To be approved separately, in chat. P1 passed and was closed on
 | Step | `p2-development`, with `luna.properties` |
 | What is sent | Only the Job and Resume sections of the 22 development cases, D01–D22. They go to `gpt-6-luna` with reasoning `none`, the `developer` role and the strict schema, at most 8,000 input and 1,000 output tokens a request. No held-out material is sent |
 | Round 1 prompt | The `v3` draft, SHA-256 `25cf8f1b52a54b89166a0859b1d6d736adff9ee53f82b60321b48653d4c26bd1`. Run on 2026-12-25 ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)) |
-| Round 2 prompt | `v3` with one sentence made explicit (the owner's approval, 2026-12-25), SHA-256 `d6522f259e980ee1aa19c1856d306006a258bfe31954c0ccabfc9a38bd1697d3` |
+| Round 2 prompt | `v3` with one sentence made explicit (the owner's approval, 2026-12-25), SHA-256 `d6522f259e980ee1aa19c1856d306006a258bfe31954c0ccabfc9a38bd1697d3`. Run on 2026-12-25 ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)) |
+| Round 3 prompt | `v3` with two sentences added to the same instruction (the owner's approval, 2026-12-26), SHA-256 `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`. The last round P2 allows |
 | Per round | 22 requests, at most 176,000 input and 22,000 output tokens. Worst case USD 0.0286; expected USD 0.0045–0.0077 |
 | All of P2 | At most 3 rounds: 66 requests, 528,000 input and 66,000 output tokens. Worst case USD 0.0858; expected USD 0.013–0.023 (plan section 8) |
 | Ledger before P2 | 4 settled attempts: 1,845 input and 411 output tokens, USD 0.000461 |

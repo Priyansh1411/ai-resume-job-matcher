@@ -243,6 +243,13 @@ human-authored or human-labelled.
     plan's levels.
   - The figures are not gates and include no human review
     ([results section 4](batch5c-results.md#4-p2-round-1-development-tuning-2026-12-25)).
+- P2 round 2 ran on 2026-12-25 with one `v3` sentence revised: 22
+  requests, an estimated USD 0.005378.
+  - The missing disagreement explanations were resolved.
+  - One development case newly credited a third-party skill (proxy C2 =
+    1).
+  - Several limitations only restated the check
+    ([results section 5](batch5c-results.md#5-p2-round-2-development-tuning-2026-12-25)).
 
 ## 5. Production readiness
 
