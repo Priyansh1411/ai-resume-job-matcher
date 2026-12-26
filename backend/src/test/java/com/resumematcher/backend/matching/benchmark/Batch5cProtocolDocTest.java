@@ -192,6 +192,62 @@ class Batch5cProtocolDocTest {
 	}
 
 	@Test
+	void theP3CapCommandSetsTheLedgerAfterP2PlusP3sWorstCase() throws IOException, InterruptedException {
+		// The ledger after P2, as recorded (docs/batch5c-results.md section 6.6).
+		long ledgerRequests = 70;
+		long ledgerInput = 80_686;
+		long ledgerOutput = 16_541;
+		BigDecimal ledgerCost = new BigDecimal("0.016440");
+		assertThat(ledgerRequests).isEqualTo(Batch5cProtocol.ceiling(Design.FULL, Step.P2_DEVELOPMENT, 0));
+		List<Step> arms = List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D);
+		long p3Requests = arms.stream().mapToLong(arm -> arm.requests).sum();
+		BigDecimal p3Cost = BigDecimal.ZERO;
+		for (Step arm : arms) {
+			BigDecimal[] price = Batch5cProtocol.PRICES.get(arm.model);
+			p3Cost = p3Cost.add(price[0].multiply(BigDecimal.valueOf(Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST))
+					.add(price[1].multiply(BigDecimal.valueOf(Batch5cProtocol.OUTPUT_CAP))).movePointLeft(6)
+					.multiply(BigDecimal.valueOf(arm.requests)));
+		}
+		assertThat(p3Requests).isEqualTo(96);
+		assertThat(p3Cost).isEqualByComparingTo("0.1488");
+
+		shell(block("max-cost-usd=0.165240"));
+		for (String file : List.of("luna.properties", "mini.properties")) {
+			Properties p = properties(file);
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-total-requests"))).as(file)
+					.isEqualTo(Batch5cProtocol.ceiling(Design.FULL, Step.P3_ARM_D, 0))
+					.isEqualTo(ledgerRequests + p3Requests);
+			assertThat(p.getProperty("ai.budget.max-chat-requests")).as(file)
+					.isEqualTo(p.getProperty("ai.budget.max-total-requests"));
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-input-tokens"))).as(file)
+					.isEqualTo(ledgerInput + p3Requests * Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST);
+			assertThat(Long.parseLong(p.getProperty("ai.budget.max-chat-output-tokens"))).as(file)
+					.isEqualTo(ledgerOutput + p3Requests * Batch5cProtocol.OUTPUT_CAP);
+			assertThat(new BigDecimal(p.getProperty("ai.budget.max-cost-usd"))).as(file)
+					.isEqualByComparingTo(ledgerCost.add(p3Cost));
+			assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(file)))).as(file)
+					.isEqualTo("rw-------");
+		}
+		assertThat(folder.resolve("luna.properties.new")).doesNotExist();
+		Properties luna = properties("luna.properties");
+		Properties mini = properties("mini.properties");
+		luna.remove("chat.api.model");
+		luna.remove("chat.api.reasoning-effort");
+		mini.remove("chat.api.model");
+		assertThat(mini).isEqualTo(luna);
+		// The whole batch stays within the plan's maximum, even at P4's worst case.
+		BigDecimal p4Cost = Batch5cProtocol.PRICES.get(Batch5cProtocol.LUNA)[0]
+				.multiply(BigDecimal.valueOf(Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST))
+				.add(Batch5cProtocol.PRICES.get(Batch5cProtocol.LUNA)[1].multiply(BigDecimal.valueOf(Batch5cProtocol.OUTPUT_CAP)))
+				.movePointLeft(6).multiply(BigDecimal.valueOf(Batch5cProtocol.SECURITY_DISTINCT_REQUESTS));
+		assertThat(ledgerCost.add(p3Cost).add(p4Cost)).isEqualByComparingTo("0.200340")
+				.isLessThanOrEqualTo(new BigDecimal("0.30"));
+		assertThat(text).contains("| `ai.budget.max-chat-input-tokens` | 529845 | 848686 |")
+				.contains("| `ai.budget.max-cost-usd` | 0.086261 | 0.165240 |")
+				.contains("193 requests and USD 0.200340");
+	}
+
+	@Test
 	void theStepTableMatchesTheRunnersCeilings() {
 		for (Step step : Step.values()) {
 			Matcher row = Pattern.compile("\\| `" + Pattern.quote(step.id) + "` \\| `(luna|mini)` \\| [^|]+ \\| (\\d+) \\|")

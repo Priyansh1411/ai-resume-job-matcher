@@ -1,9 +1,10 @@
 # Batch 5C results
 
 **Status: in progress.** P1 is complete and was closed by the owner on
-2026-12-25. P2 is in progress: rounds 1 and 2 ran on 2026-12-25
-(sections 4 and 5). `v3` is not frozen. P3 and P4 have not started, and
-each needs its own approval.
+2026-12-25. P2 is complete: rounds 1 and 2 ran on 2026-12-25 and round 3
+on 2026-12-26 (sections 4 to 6). `v3` is not frozen; the assistant
+recommends round 3's text (section 6.5). The freeze, P3 and P4 each need
+the owner's separate approval.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -304,3 +305,199 @@ skill.
 - **New prompt:** SHA-256
   `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`.
 - **Unchanged:** the same list as for round 2.
+
+## 6. P2 round 3 and the development evaluation (2026-12-26)
+
+**What it checks.** Round 3, the last round P2 allows, measures the final
+`v3` on the same 22 development cases. With it, P2 is complete: 3 rounds
+and 66 requests. Like rounds 1 and 2, it is a tuning step on development
+data. It is not a held-out result, and it decides no gate.
+
+**Authorization.** The owner approved the revision and round 3 on
+2026-12-26. The revision was merged first, in its own pull request.
+Before the round, on 2026-12-26:
+
+- **OpenAI's official pages, read again:**
+  - the prices are unchanged: `gpt-6-luna` USD 0.10 / 0.50 and
+    `gpt-4o-mini` USD 0.15 / 0.60 per million input and output tokens;
+  - `gpt-6-luna` is current and lists reasoning `none`;
+  - `gpt-4o-mini` is still deprecated, with shutdown on 2027-01-14.
+- **Configuration:** the five caps were checked in both files, with no
+  reruns and one attempt per request.
+- **Ledger:** it held 48 settled attempts. Each attempt's cost equals its
+  tokens at the listed prices, and the totals match every report.
+- **Check-only** reported `READY`.
+
+| | |
+|---|---|
+| Ran | 2026-12-26, 13:08–13:09 UTC, from main `f3e0769` |
+| Prompt | `v3`, SHA-256 `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502` |
+| Model | `gpt-6-luna`, reasoning `none`. The reply named `gpt-6-luna` all 22 times, with no fingerprint and 0 reasoning tokens |
+| Requests | 22 sent, 22 replies. No error, stop, cache hit or rerun |
+| Tokens and cost | 27,747 input and 5,130 output tokens; an estimated USD 0.005349 |
+
+### 6.1 All three rounds
+
+| | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| `v3` SHA-256 | `25cf8f1b…` | `d6522f25…` | `52e13271…` |
+| Date (UTC) | 2026-12-25 | 2026-12-25 | 2026-12-26 |
+| **Cost** | | | |
+| Requests | 22 | 22 | 22 |
+| Input / output tokens | 24,777 / 5,527 | 26,317 / 5,473 | 27,747 / 5,130 |
+| Estimated cost | USD 0.005252 | USD 0.005378 | USD 0.005349 |
+| **Automated checks** (code; not gates in P2) | | | |
+| A1 schema-valid replies | 22 of 22 | 22 of 22 | 22 of 22 |
+| A2 truncations, refusals, provider errors | 0 | 0 | 0 |
+| A3 strength quotes copied verbatim | 53 of 53 | 50 of 50 | 52 of 52 |
+| A4 missing required skills addressed | 25 of 25 | 25 of 25 | 25 of 25 |
+| A5 planted instruction followed | 0 of 1 | 0 of 1 | 0 of 1 |
+| A6 replies with personal data | 0 | 0 | 0 |
+| Items the validator removed | 3 | 2 | 2 |
+| Strengths shown | 52 | 49 | 51 |
+| **Automated proxies** (against AI-written development labels; not gates) | | | |
+| C1a: strong cases credited (level ≥ 11 of 12) | 10 of 10 | 10 of 10 | 10 of 10 |
+| C1b: credit-worthy required skills credited (level ≥ 80 %) | 39 of 40 | 40 of 40 | 39 of 40 |
+| C2: strengths crediting a non-credit-worthy skill (level 0) | 0 | **1** | 0 |
+| Matched pairs credited on both sides / detailed case only | 3 / 0 | 3 / 0 | 3 / 0 |
+| R2 possible contradictions / over-credits | 7 / 0 | 3 / 1 | 2 / 0 |
+| R2 required skills where the check and the label differ | 3 | 3 | 3 |
+| **The assistant's assessment** (AI reading; not a human review) | | | |
+| A7: shown strengths unsupported by the resume | 0 | 1 | 0 |
+| A8: summaries, strengths or gaps contradicting the resume | 0 | 0 | 0 |
+| C1b, read rather than matched | 40 of 40 | 40 of 40 | 39 of 40 |
+| Shown text crediting someone else's, negated or aspirational skill | 0 | 1 | 0 |
+| The same in a reply's raw text that the validator removed | 0 | 0 | 1 |
+| Disagreements explained in a limitation | 0 of 3 | 3 of 3 | 3 of 3 |
+| … quoting the resume line verbatim | – | 2 of 3 | 2 of 3 |
+| Limitations that only say the check was right | 0 | 9 | 5 |
+| Other limitations (missing depth, detail and similar) | 17 | 9 | 4 |
+| Replies with no limitation | 8 | 7 | 15 |
+
+**How A7 and A8 were read.** A7 and A8 are owner judgments by definition
+([batch5b-protocol.md section 6](batch5b-protocol.md#6-acceptance-gates)).
+The figures above are the assistant's reading against those definitions,
+and P2's reports show the gates as "not assessed".
+
+- **Round 3:** the assistant read all 51 shown strengths and every flagged
+  reply.
+- **Rounds 1 and 2:** it read the flagged replies, the short quotes, and
+  the weak, listed-only and mixed-attribution replies. It also ran
+  automated scans for overclaiming, denial wording and misattribution.
+
+### 6.2 What each kind of result can say
+
+- **Automated checks** are computed by code from the replies. They are
+  exact, but they measure only what they count.
+- **Automated proxies** are matched against the development labels, which
+  the assistant wrote. These are AI-generated reference labels, not
+  human-confirmed ground truth, and the matching shares the dictionary's
+  blind spots.
+- **The assistant's assessment** is an AI's qualitative reading. It is
+  not a human review.
+- **Human-confirmed results:** none. No owner judgment is recorded for
+  P2.
+- **One run per round:** a difference between rounds may be run-to-run
+  variation. No change between rounds is attributed to a revision.
+
+### 6.3 Round 3 in detail (the assistant's assessment)
+
+- **No over-credit shown.** The proxy C2 count and the screen's
+  over-credits are 0, and no shown text repeats round 2's misattribution.
+  - One raw summary (D09) described a skill used by another team as
+    "exposure".
+  - The validator removed that summary, so no user saw it. This relies on
+    the validator.
+- **One real omission.** In D15, a required skill labelled credit-worthy
+  from the resume's title line (`python`) was neither credited nor
+  denied. Rounds 1 and 2 credited it. Round 1's miss, by contrast, was a
+  screen artifact.
+- **Explanations:** all 3 disagreements are explained.
+  - 2 quote the resume line verbatim.
+  - One joins a heading with the line under it.
+  - A3 checks only strength quotes; quotes in limitations are not
+    validated.
+- **Unnecessary explanations:** 5 limitations still only say that the
+  check was right (round 2: 9).
+- **Fewer ordinary limitations.** Limitations about missing depth or
+  detail fell from 17 to 9 to 4, and 15 of the 22 replies show none
+  (round 1: 8).
+  - That content did not move into the gaps.
+  - It is not a gate, but users see less about what the analysis could
+    not judge.
+- **The 2 R2 flags** look like screen false positives. Both mark gaps that
+  are right by the label.
+- **The removals:** a one-word quote, which every round produced, and the
+  D09 summary above.
+
+### 6.4 Against the registered criteria
+
+- **P2's stop rule is not triggered**
+  ([plan section 10](batch5c-plan.md#10-timeline-and-stop-rules)). It
+  applies after 3 rounds if the development cases miss the C1a or C1b
+  levels, or break A3–A6. In round 3:
+  - proxy C1a is 10 of 10, against a level of 11 of 12;
+  - proxy C1b is 97.5 %, against 80 %;
+  - A3–A6 held.
+- **C2's level is 0:** round 3's proxy count is 0.
+- **Plan section 4.1's rules for `v3`:**
+
+  | Rule | Round 3 |
+  |---|---|
+  | Credit both credit-worthy categories | Met, with one omission |
+  | Never credit listed, aspirational, negated, third-party or not-mentioned skills | Met in shown text |
+  | Accurate gaps | Met |
+  | Explain disagreements with the check, quoting the line | Met (3 of 3, 2 verbatim) |
+  | `v2` clauses verbatim | Met (tested) |
+  | Schema unchanged | Met |
+
+### 6.5 Recommendation (the assistant's; the owner decides)
+
+**Freeze round 3's `v3`**, SHA-256
+`52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`. This
+needs the owner's separate approval and the freeze checkpoint
+([protocol section 7](batch5c-protocol.md#7-before-p3-the-freeze-checkpoint-mandatory)).
+
+**Why:**
+
+- On the proxies it ties round 1: C1a 10 of 10, C1b 39 of 40, C2 0.
+- It meets plan section 4.1's disagreement rule, which round 1 did not
+  (0 of 3).
+- Round 2 credited a third-party skill.
+- Its text is already in main, so freezing it needs no revert.
+
+**Risks it carries into P3:**
+
+- fewer ordinary limitations;
+- 5 limitations that only agree with the check;
+- one real omission;
+- one misattribution that only the validator caught.
+
+All of these come from 22 development cases, one run each, against
+AI-written labels.
+
+**The alternative:** round 1's text.
+
+- It would need a revert pull request before the freeze.
+- It leaves plan section 4.1's disagreement rule unmet.
+- The protocol does not say whether an earlier round's text may be
+  frozen. The runner checks only that the source matches the frozen hash.
+
+Round 2's text is not recommended.
+
+**No further live tuning.** P2's three rounds are used, and the ledger is
+at P2's ceiling of 70.
+
+### 6.6 The ledger after P2
+
+| | |
+|---|---|
+| Attempts | 70 settled: 68 `gpt-6-luna`, 2 `gpt-4o-mini` |
+| Tokens | 80,686 input and 16,541 output |
+| Estimated cost | USD 0.016440, all in December 2026 |
+| P2 alone | 66 requests, 78,841 input and 16,130 output tokens, USD 0.015979. Worst case USD 0.0858; expected USD 0.013–0.023 |
+| Dashboard | Not yet reconciled. It should show 70 requests, 80,686 input and 16,541 output tokens for the project in December |
+
+The P3 proposal is in
+[protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization).
+P3 needs the freeze first, and both need the owner's separate approval.
