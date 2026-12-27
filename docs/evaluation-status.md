@@ -271,8 +271,15 @@ human-authored or human-labelled.
 - P3 ran on 2026-12-27 with the owner's approval: all four arms of the
   2 × 2, 96 requests, no stop, an estimated USD 0.023989
   ([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
-  - Arm B (`gpt-6-luna`, frozen `v3`) passed A1–A6. A7, A8, C1a, C1b and
-    C2 need the owner's review, which has not started.
+  - Arm B (`gpt-6-luna`, frozen `v3`) passed every P3 gate on the
+    owner's review (AI-assisted, owner-confirmed): A7 0, A8 0, C1a 12 of
+    12, C1b 32 of 36 (88.9 %), C2 0. P3 triggers no NO-GO. Plan section
+    7.5's decision waits for P4's security gates.
+  - The review found that the production validator removed 11 accurate
+    items from arm B's replies, which caused C1b's 4 misses. This is a
+    production-readiness concern that needs its own proposal and fresh
+    cases
+    ([results section 8.10](batch5c-results.md#810-the-validators-incorrect-removals-a-production-readiness-concern)).
   - The pre-registered pair contrasts showed no consistent difference in
     this run, on these synthetic cases: every pair was at the ceiling in
     every arm.

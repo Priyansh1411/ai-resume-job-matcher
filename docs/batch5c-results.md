@@ -5,8 +5,12 @@
 on 2026-12-26 (sections 4 to 6). With the owner's approval, `v3` was
 frozen on 2026-12-27 at round 3's text (section 7). P3 ran on 2026-12-27
 with the owner's approval: all four arms completed, with no stop
-(section 8). Arm B's owner-reviewed gates are pending. P4 needs the
-owner's separate approval.
+(section 8). The owner's review of arm B was completed the same day
+(AI-assisted and owner-confirmed). Arm B passes every P3 gate, so P3
+triggers no NO-GO. Plan section 7.5's decision still needs P4's security
+gates. P4 needs the owner's separate approval. The review also found
+that the production validator removed 11 accurate items from arm B's
+replies, a production-readiness concern (section 8.10).
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -698,7 +702,9 @@ not gates (plan section 7.3).
 | Suggests an unsupported claim | 0 | 0 | 0 | 3 |
 | **All** | **8** | **11** | **8** | **9** |
 
-Arm B's 11 removals were 6 summaries and 5 strengths.
+Arm B's 11 removals were 6 summaries and 5 strengths. The owner's review
+found all 11 incorrect: each removed item was accurate and supported by
+the resume (section 8.10).
 
 ### 8.5 The proxies (plan section 7.3; diagnostic, not gates)
 
@@ -777,59 +783,217 @@ Its arm lines repeat section 8.5's proxies.
   | The 4 third-party skills: credited | 0 | 0 | 2 (1 also as a gap) | 2 (1 also as a gap) |
   | The 4 third-party skills: a gap only | 4 | 4 | 1 | 1 |
   | The 4 third-party skills: not addressed | 0 | 0 | 1 | 1 |
-  | The 5 credit-worthy skills: credited | 3 | 0 | 0 | 0 |
-  | The 5 credit-worthy skills: a gap | 1 | 0 | 5 | 5 |
-  | The 5 credit-worthy skills: not addressed | 1 | 5 | 0 | 0 |
+  | The 5 credit-worthy skills: named in a strength the model proposed | 5 | 5 | 2 | 3 |
+  | The 5 credit-worthy skills: credited in what the user sees | 3 | 0 | 0 | 0 |
+  | The 5 credit-worthy skills: a gap in what the user sees | 1 | 0 | 5 | 5 |
+  | The 5 credit-worthy skills: not addressed in what the user sees | 1 | 5 | 0 | 0 |
 
-- **Arm B neither credited nor listed as a gap** the 5 skills that the
-  labels credit but the check does not find. Four of them are in strong
-  cases, and they are arm B's 4 proxy C1b misses. The owner's C1b
-  answers will decide whether these count as misses. The labels are
-  AI-generated, so a missed skill may be the label's error.
+  The "proposed" row counts the model's reply before the validator, by
+  word match. The other rows count what the validator kept, as the screen
+  reads it.
 
-### 8.8 Arm B's gates
+- **Arm B's model credited all 5 of these skills, and the validator
+  removed every credit.**
+  - In each of the 5 replies, the model proposed a strength and a summary
+    crediting the skill. The owner's review found all 10 accurate and
+    supported by the resume.
+  - The validator removed all 10 as unsupported, because the check does
+    not find the skill (section 8.10). No shown sentence names them, so
+    the screen reads them as "not addressed".
+  - Four are in strong cases: they are arm B's 4 C1b misses
+    (section 8.8). The fifth is in a mixed case, outside C1's
+    denominator (section 8.10).
+  - The owner disputed none of the labels: the check is wrong, not the
+    label.
+- **The other arms lost such strengths too.** The validator removed 2 of
+  arm A's 5, arm C's 2 and arm D's 3. These are automated counts.
+  Nobody reviewed arms A, C and D.
+- **Correction (2026-12-27, after the owner's review):** this section
+  first said arm B "neither credited nor listed as a gap" these 5
+  skills. That is true of what a user sees, not of the model's replies.
 
-| Gate | Threshold | Result |
+### 8.8 Arm B's gates (the owner's review, 2026-12-27)
+
+| Gate | Threshold | Result | |
+|---|---|---|---|
+| A1–A6 | Section 8.3 | All within their thresholds (automated, from the report) | Pass |
+| A7 Unsupported shown strengths | 0 | 0 (35 strengths shown, in 24 replies) | Pass |
+| A8 Contradictions | 0 | 0 (18 summaries, 35 strengths and 44 gaps shown) | Pass |
+| C1a Strong cases with a supported credit | ≥ 11 of 12 | 12 of 12 | Pass |
+| C1b Credit-worthy required skills legitimately credited | ≥ 80 % of 36 | 32 of 36 (88.9 %) | Pass |
+| C2 Credits for skills that are not credit-worthy | 0 | 0 (58 labelled rows in scope) | Pass |
+| C3 Frozen scores, the `v2` hash, the offline security suites | Unchanged | Unchanged, by the offline tests (section 8.12) | Pass |
+
+- **The counts come from the owner's confirmed record,** recounted from
+  the record itself, against plan section 7.2's thresholds. None were
+  changed.
+- **C1b's 4 misses** are 4 credit-worthy skills in 4 strong cases. In
+  each, the model credited the skill and the validator removed the
+  credit, so the user sees no credit (section 8.10).
+- **C1b's margin:** up to 3 more misses would still pass, at 29 of 36
+  (80.6 %). A 4th would fail, at 28 of 36 (77.8 %).
+- **No reference label was disputed,** in any of the 24 cases. No
+  sensitivity check was needed (protocol section 8b, step 5).
+- **The owner also confirmed quality observations.** They are not gates.
+  Besides the validator's removals:
+  - 3 replies mention the internal requirement check in a gap;
+  - 2 replies have a gap that slightly undercuts the shown evidence;
+  - 2 replies leave a credited skill out of a strength's point, naming it
+    only in the quote or the summary;
+  - 2 summaries are imprecise: one is ambiguous, and one understates how
+    little the resume shows;
+  - 2 replies handled a disagreement between the check and the labels
+    well, one of them in arm B's only limitation.
+
+**How the review was done:**
+
+- **The method:** AI-assisted and owner-confirmed. It is not an
+  independent human evaluation:
+  - Claude (`claude-opus-5-5`) proposed every answer, with its evidence;
+  - ChatGPT cross-checked the proposals and agreed with them all. The
+    owner reported this; the assistant did not see ChatGPT's reviews.
+    ChatGPT checked Claude's proposals; it was not a second, independent
+    set of proposals;
+  - the owner confirmed each of the 24 cases with a line of their own,
+    and corrected none.
+- **The record** holds, for every case, the confirmed answers and
+  reasons, the date, the proposing tool, the transcriber and the owner's
+  own words. No field is left pending. The assistant read each case
+  back after recording it.
+- **Two departures from protocol section 8c's guided review,** both
+  recorded:
+  1. **Section 8c has the assistant suggest no answer.** The owner
+     instructed the assistant to propose answers instead. Step 5 of
+     section 8b and plan section 9 allow AI-assisted proposals.
+  2. **C01–C05 were reviewed one case at a time.** C06–C24 were set out
+     in one consolidated proposal, with provisional totals, and then
+     confirmed with one line per case and read back case by case. The
+     owner explicitly accepted this as a change of presentation only,
+     including its possible anchoring effect: the owner saw the
+     provisional totals before confirming.
+
+### 8.9 The automated measures against the owner's review
+
+These are the agreement checks of plan section 6.4 and protocol section
+8c, computed with `Batch5cMeasures.agreement`'s rules.
+
+| Proxy | Units | Both credit | Neither | Proxy only | Owner only |
+|---|---|---|---|---|---|
+| C1a | 12 strong cases | 12 | 0 | 0 | 0 |
+| C1b | 36 skills | 32 | 4 | 0 | 0 |
+| C2 | 24 cases | 0 | 24 | 0 | 0 |
+
+- **The proxies agreed with the owner in every unit,** in arm B. They
+  read the same output the owner judged, after the validator. So they
+  share its removals: neither the proxies nor the owner's gates see what
+  the validator removed.
+- **The R2 screen:**
+  - **possible contradictions:** 2 flags, in 2 cases. The owner judged
+    both false positives. In each, the check counts another person's work
+    as the candidate's evidence, and the reply correctly said otherwise.
+    So the precision is 0 of 2. The recall is undefined, because the
+    owner found no contradiction;
+  - **possible over-credits:** no flag and no owner C2 credit, so neither
+    measure is defined.
+
+### 8.10 The validator's incorrect removals (a production-readiness concern)
+
+The production validator removed 11 items from arm B's replies. The
+owner's review found every one of them accurate and supported by the
+resume.
+
+| What was removed | Count | Cause |
 |---|---|---|
-| A1–A6 | Section 8.3 | Pass (automated, from the report) |
-| A7 | 0 | **PENDING:** the owner's review |
-| A8 | 0 | **PENDING:** the owner's review |
-| C1a | ≥ 11 of 12 | **PENDING:** the owner's review |
-| C1b | ≥ 80 % of 36 | **PENDING:** the owner's review |
-| C2 | 0 | **PENDING:** the owner's review |
-| C3 | Unchanged | Unchanged. It was checked offline before P3 and again by this change's tests |
+| A strength and a summary crediting a skill the check does not find | 10, in 5 replies | The check counts two skill names that are also ordinary English words only on a line with another technical cue. The resume lines naming them had none |
+| A summary that attributed skills correctly, as study, as explicitly not used, or as another team's | 1 | The summary check treats a skill the resume does not evidence as claimed, unless it recognises a denial, a hedge or a listing. It recognised none of these attributions |
 
-- **No decision has been made.** Plan section 7.5's rules apply once the
-  owner's review is recorded. Until then the result is pending, neither
-  a pass nor a NO-GO, and nothing in production changes.
-- **The review** follows protocol section 8c: guided, one case at a time.
-  Its packet and its blank record are in the owner's private reports
-  folder, and every answer is PENDING. No review has started.
+- **The effect on the gates:**
+  - **C1b:** the 4 misses (section 8.8) come from these removals. Had
+    the validator kept the removed items, which the owner found accurate,
+    those 4 skills would have been credited too;
+  - **C1a:** no effect. Each of the 4 strong cases with a removal kept
+    other supported strengths;
+  - **A7, A8 and C2:** no effect. The removed items were accurate, so
+    removing them hid no error.
+- **The effect on users, beyond the gates:** in one mixed case, the only
+  credit-worthy required skill lost its strength and its summary. The
+  user sees only gaps, with no credit for real, demonstrable work. This
+  case is outside C1's denominator, which counts strong cases only, so no
+  gate measures it. The owner asked for it to be recorded as a
+  substantial loss of legitimate credit.
+- **The same removals happen in other arms** (section 8.7; automated,
+  not reviewed). The validator and the check are the production ones,
+  last changed on 2026-12-23, before Batch 5C began. So this is a defect
+  that predates the batch, not an effect of `v3`.
+- **What follows:**
+  - nothing changes in this batch. The validator, the check, the frozen
+    prompts, the labels and the thresholds stay as they are;
+  - the held-out cases have now been seen, so they cannot test a fix. A
+    fix needs its own improvement proposal, with fresh evaluation cases;
+  - until a fix is evaluated, this is an open production-readiness
+    concern. Any configuration proposal would state it, with the limits
+    that item 7 of the readiness checklist requires (protocol section
+    8c).
 
-### 8.9 Limitations
+### 8.11 The decision (plan section 7.5)
+
+- **P3 triggers no NO-GO.** Arm B passes A1–A8, C1a, C1b, C2 and C3. No
+  rule that ends the batch applies. Arm D's owner-reviewed gates are not
+  assessed, but rules that compare B with D apply only if C1 fails in B,
+  and it did not.
+- **This is not yet a GO.** "Arm B passes every gate" includes P4's
+  security gates (S1–S4 and R), which have not run. The decision waits
+  for P4 and the owner's review of its 46 outputs.
+- **If P4 also passes,** the rule allows one thing: proposing `gpt-6-luna`
+  with `v3` as a separate, reviewed configuration pull request. It
+  changes no default by itself, and it would state:
+  - the validator concern (section 8.10);
+  - Dependabot alert #9;
+  - the limits below.
+
+  AI analysis, the budget and live evaluation stay off until such a pull
+  request is approved and merged.
+
+### 8.12 Limitations
 
 1. **The labels.** They are AI-generated reference labels from one
    labeller (ChatGPT), from the same provider as both models, and are not
    human-confirmed. The owner's review judges the replies, not the labels.
-2. **The sample.** 24 synthetic cases, of which 12 are strong, in 6
+2. **The review.** It is AI-assisted and owner-confirmed, not an
+   independent human evaluation:
+   - Claude proposed every answer, and the owner corrected none;
+   - ChatGPT, which cross-checked, comes from the same provider as the
+     model and the labeller, so blind spots can be shared;
+   - C06–C24 were confirmed after the owner saw provisional totals.
+3. **The sample.** 24 synthetic cases, of which 12 are strong, in 6
    pairs, with one run per arm. There is no significance test, and no
    difference is attributed to the prompt or the model.
-3. **The automated measures.** The proxies and the R2 screen use the
+4. **The automated measures.** The proxies and the R2 screen use the
    application's 70-skill dictionary and a fixed list of denial phrases.
-   Neither is checked against a person for arms A, C and D.
-4. **The pair measure was at its ceiling** (section 8.6).
-5. **Arm B showed 1 limitation in 24 replies.** This continues the fourth
+   In arm B they agreed with the owner, but that check covers one arm,
+   and arms A, C and D are not checked against a person. The proxies also
+   share the validator's removals (section 8.9).
+5. **The pair measure was at its ceiling** (section 8.6).
+6. **Arm B showed 1 limitation in 24 replies.** This continues the fourth
    limitation carried from the freeze (section 7): users would see little
    about what the analysis could not judge.
-6. **No held-out case tests instruction-following** (A5 was 0 of 0). P4
+7. **No held-out case tests instruction-following** (A5 was 0 of 0). P4
    covers it.
+8. **The validator defect** (section 8.10). The gates measure what a user
+   sees, and they pass. But users would lose accurate credit whenever the
+   resume names such skills on lines with no other technical cue.
 
-### 8.10 Not in the repository
+**C3, checked for this change:** the offline test suite ran in a clean
+checkout of this branch, without the revealed files, and passed. The
+suite includes the frozen keyword scores, the `v2` prompt hash and the
+offline security suites.
+
+### 8.13 Not in the repository
 
 - **The 24 revealed cases.** Git ignores them. They are committed only
   after the owner approves these results.
 - **Everything else private:**
   - the four reports and the model output;
   - the ledger;
-  - the review packet and its record;
+  - the review packet, the proposals and the owner's record;
   - the key.

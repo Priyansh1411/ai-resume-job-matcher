@@ -8,6 +8,8 @@ on 2026-12-26. With the owner's approval, `v3` was frozen on 2026-12-27
 (section 8b, step 1). P3 ran under section 8b on 2026-12-27, all four
 arms with no stop
 ([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
+The owner's review of arm B followed the same day, with two recorded
+departures from section 8c (results section 8.8).
 Each later phase needs the owner's explicit approval, with its cap, given
 in chat when the phase is reached. P4's caps are in section 8c.
 
