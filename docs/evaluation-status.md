@@ -260,9 +260,14 @@ human-authored or human-labelled.
   - These are automated proxies against AI-written labels and the
     assistant's reading, with no human review
     ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
-- `v3` is not frozen. The freeze, the reveal and P3 each need the owner's
+- `v3` was frozen on 2026-12-27 at round 3's text, with the owner's
   approval
+  ([results section 7](batch5c-results.md#7-the-v3-freeze-2026-12-27)).
+  The reveal and P3 each need the owner's separate approval
   ([protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization)).
+  The limitations it carries into P3 include one omitted skill, one
+  misattribution that only the validator caught, and fewer ordinary
+  limitations, all measured against AI-written labels.
 
 ## 5. Production readiness
 

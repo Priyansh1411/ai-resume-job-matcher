@@ -337,6 +337,14 @@ class Batch5cDryRunTest {
 		assertThat(arms.get("C").at("/result/perCase/0/returnedModel").asText()).isEqualTo("gpt-4o-mini-2026-12-01");
 		assertThat(p1Mini.at("/requests/0/systemFingerprint").asText()).isEqualTo("not provided");
 		assertThat(p4.at("/result/perCase/0/systemFingerprint").asText()).isEqualTo(FINGERPRINT);
+
+		// The descriptive 2 × 2 reads the runner's own reports: four arms, six pairs, four contrasts.
+		String comparison = Batch5cComparison.report(temp.resolve("batch5c/reports"));
+		assertThat(comparison.lines().filter(l -> l.startsWith("Arm "))).hasSize(4);
+		assertThat(comparison.lines().filter(l -> l.matches(".+( \\| -?\\+?[0-2]){6}"))).hasSize(6);
+		assertThat(comparison).contains("A against B (prompt effect on gpt-6-luna): ")
+				.contains("B against D (model effect under v3): ").contains(Batch5cMeasures.QUALIFIER)
+				.contains(Batch5cAnalysisEvaluator.AI_REFERENCE_LABELS).doesNotContain("not run");
 	}
 
 	@Test

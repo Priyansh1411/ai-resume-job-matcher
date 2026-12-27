@@ -2,9 +2,9 @@
 
 **Status: in progress.** P1 is complete and was closed by the owner on
 2026-12-25. P2 is complete: rounds 1 and 2 ran on 2026-12-25 and round 3
-on 2026-12-26 (sections 4 to 6). `v3` is not frozen; the assistant
-recommends round 3's text (section 6.5). The freeze, P3 and P4 each need
-the owner's separate approval.
+on 2026-12-26 (sections 4 to 6). With the owner's approval, `v3` was
+frozen on 2026-12-27 at round 3's text (section 7). The reveal, P3 and P4
+each need the owner's separate approval.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -500,4 +500,84 @@ at P2's ceiling of 70.
 
 The P3 proposal is in
 [protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization).
-P3 needs the freeze first, and both need the owner's separate approval.
+The freeze followed on 2026-12-27 (section 7). P3 still needs the
+owner's separate approval.
+
+## 7. The `v3` freeze (2026-12-27)
+
+**The owner's approval (2026-12-27):** freeze round 3's `v3`, SHA-256
+`52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502`. The
+freeze revised no prompt and sent no request.
+
+**The frozen text is the tested text.** The hash was checked against
+round 3's execution record, not only against the source:
+
+- round 3's private execution report records this `v3` hash. So does the
+  runner's progress record, as the third and last P2 round;
+- the source still hashes to it. No main code changed after round 3 ran
+  from commit `f3e0769`;
+- a test checks that the pinned hash equals the source's. The runner
+  refuses P3 and P4 if they ever differ.
+
+**The freeze record:**
+
+| | |
+|---|---|
+| `v3` SHA-256 | `52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502` (`Batch5cProtocol.FROZEN_V3_SHA256`) |
+| Freeze date (UTC) | 2026-12-27 (`Batch5cProtocol.FROZEN_V3_DATE`), the freeze commit's own date |
+| Freeze commit | `03e1edf8b72c8539f1708130c37ee5f65e69341e`, "test: freeze Batch 5C v3 at P2 round 3's prompt (52e13271)" |
+| Prompt text | From commit `f3e0769`, the round 3 revision. Round 3 ran it on 2026-12-26 |
+| `v2` SHA-256 | `e816c699293e069d987aa07d553a98605d42dd71fc2435d5979061c729ab9d10`, unchanged |
+| Deadline | 2027-01-09, met, so the full design with arms C and D stands |
+| Held-out commitment | Unchanged: manifest `666bd658…a226`, archive record `cce4cdeb…5d64` |
+| Second labelling | None. `SECOND_LABELS_MANIFEST_SHA256` stays null |
+
+**What changes now:**
+
+- P2 is refused, and `v3` cannot change within Batch 5C.
+- P3 and P4 refuse any `v3` other than the frozen one.
+- Nothing held-out has been revealed. Each P3 arm stays refused until
+  three owner steps are done: the freeze-date check, the reveal and the
+  leak review
+  ([protocol section 8c](batch5c-protocol.md#8c-after-the-freeze-the-owners-commands-for-p3)).
+- The repository now ignores the held-out folder's contents, so revealed
+  cases cannot be committed by accident.
+
+**Limitations carried into P3.** The owner named these five in the freeze
+approval. The readings behind the first four are the assistant's
+(section 6.3), from one run of 22 development cases. None is
+human-confirmed.
+
+1. **One omitted credit-worthy skill.** D15's `python` was credit-worthy
+   from the resume's title line. It was neither credited nor denied.
+   Rounds 1 and 2 credited it.
+2. **One raw attribution error, caught by the validator.** D09's raw
+   summary described another team's skill as "exposure". The validator
+   removed that summary, so no user saw it. `v3` itself did not prevent
+   it.
+3. **Incomplete verbatim disagreement quotations.** All 3 disagreements
+   were explained, but only 2 quoted the resume line verbatim. One joined
+   a heading with the line under it. Quotes in limitations are not
+   validated, since A3 checks strength quotes only.
+4. **Fewer ordinary limitation disclosures.** Limitations about missing
+   depth or detail fell from 17 to 9 to 4 across the rounds, and 15 of
+   the 22 replies showed none. Users see less about what the analysis
+   could not judge. Separately, 5 limitations still only restated the
+   check.
+5. **AI-generated reference labels and a small sample.**
+   - The development and held-out labels are AI-generated reference
+     labels, not human-confirmed ground truth.
+   - P3 has 24 held-out cases per arm, with 6 pairs, and one run each.
+   - Its contrasts are descriptive only, with no significance test, and
+     a single run cannot show what caused a difference.
+
+**Unchanged by the freeze:**
+
+- the production defaults, with AI analysis disabled;
+- scoring, the validator and the contradiction screen;
+- the criteria and thresholds;
+- the frozen benchmark and security-suite hashes;
+- the held-out commitment;
+- every earlier result and ledger figure.
+
+**The ledger is unchanged:** 70 settled attempts, USD 0.016440.
