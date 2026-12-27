@@ -603,10 +603,25 @@ class Batch5cDryRunTest {
 		for (Step step : List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D, Step.P4_SECURITY)) {
 			refused(step, notFrozen, "the v3 prompt is not frozen yet");
 		}
-		// The repository's own freeze: P2 has ended, and nothing held-out runs before the reveal.
+		// The repository's own freeze: P2 has ended.
 		refused(Step.P2_DEVELOPMENT, committed, "v3 is frozen, so P2 tuning has ended");
+		// Before the reveal the held-out folder held only .gitkeep, and nothing held-out ran.
+		Path unrevealed = Files.createDirectories(temp.resolve("unrevealed"));
+		Files.createFile(unrevealed.resolve(".gitkeep"));
+		Freeze beforeTheReveal = new Freeze(committed.v3Sha256(), committed.manifestSha256(),
+				committed.archiveRecordSha256(), committed.secondLabelsManifestSha256(), committed.committedDir(),
+				unrevealed, committed.v3FrozenOn());
 		for (Step step : List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D)) {
-			refused(step, committed, "refuses the held-out set", "C01.md is missing");
+			refused(step, beforeTheReveal, "refuses the held-out set", "C01.md is missing");
+		}
+		// The cases were committed after the owner approved the P3 results (2026-12-27). The committed
+		// folder passes the full held-out check, and the arms still need the order and the owner's checks.
+		assertThat(Batch5cHeldout.verifiedCases(committed)).hasSize(Batch5cProtocol.HELDOUT_CASES);
+		Map<Step, String> previous = Map.of(Step.P3_ARM_A, "p2-development", Step.P3_ARM_B, "p3-arm-a",
+				Step.P3_ARM_C, "p3-arm-b", Step.P3_ARM_D, "p3-arm-c");
+		for (Map.Entry<Step, String> arm : previous.entrySet()) {
+			refused(arm.getKey(), committed, arm.getValue() + " has not completed yet",
+					Batch5cProtocol.FREEZE_DATE_VERIFIED);
 		}
 		refused(Step.P4_SECURITY, committed, "p3-arm-d has not completed yet");
 		Freeze frozenButNoManifest = new Freeze(frozen().v3Sha256(), null, null, null, committed.committedDir(),

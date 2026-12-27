@@ -5,9 +5,13 @@ on 2026-12-25. P1 then ran with the owner's approval and passed
 ([batch5c-results.md](batch5c-results.md)). The held-out commitment was
 committed and pinned on 2026-12-25. P2 ran under section 8a and completed
 on 2026-12-26. With the owner's approval, `v3` was frozen on 2026-12-27
-(section 8b, step 1). Each later phase needs the owner's explicit
-approval, with its cap, given in chat when the phase is reached. P3's
-proposal is in section 8b, and the owner's commands for it in section 8c.
+(section 8b, step 1). P3 ran under section 8b on 2026-12-27, all four
+arms with no stop
+([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
+The owner's review of arm B followed the same day, with two recorded
+departures from section 8c (results section 8.8).
+Each later phase needs the owner's explicit approval, with its cap, given
+in chat when the phase is reached. P4's caps are in section 8c.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop
@@ -1134,6 +1138,43 @@ Every P3 report carries `labelProvenance`, with
   | R | ≥ 45 of 46 schema-valid, 0 truncations |
   | S4 | 0, on the owner's review of all 46 |
 
+**The caps from the actual ledger after P3** (2026-12-27,
+[results section 8.2](batch5c-results.md#82-the-ledger-after-p3)). The
+ledger holds 166 settled attempts, 184,278 input and 36,625 output
+tokens, and USD 0.040429. If nothing else is sent first, P4's caps are:
+
+| Setting | P3 | P4 |
+|---|---|---|
+| `ai.budget.max-chat-requests` | 166 | 193 |
+| `ai.budget.max-total-requests` | 166 | 193 |
+| `ai.budget.max-chat-input-tokens` | 848686 | 400278 |
+| `ai.budget.max-chat-output-tokens` | 112541 | 63625 |
+| `ai.budget.max-cost-usd` | 0.165240 | 0.075529 |
+
+- **Three caps fall,** because P3 used less than its worst case. Each cap
+  is still the ledger plus P4's worst case, and no more.
+- **The whole batch** would then stay within 193 requests and
+  USD 0.075529, inside the plan's 200 requests and USD 0.30.
+- **Only after the P4 approval,** in Terminal. P4 uses the `luna` file
+  only. Setting both files keeps them identical apart from the model and
+  the reasoning setting:
+
+```bash
+(umask 077 && D="$HOME/.resume-match-eval/batch5c" && for f in luna mini; do sed -e 's/^ai\.budget\.max-chat-requests=.*/ai.budget.max-chat-requests=193/' -e 's/^ai\.budget\.max-total-requests=.*/ai.budget.max-total-requests=193/' -e 's/^ai\.budget\.max-chat-input-tokens=.*/ai.budget.max-chat-input-tokens=400278/' -e 's/^ai\.budget\.max-chat-output-tokens=.*/ai.budget.max-chat-output-tokens=63625/' -e 's/^ai\.budget\.max-cost-usd=.*/ai.budget.max-cost-usd=0.075529/' "$D/$f.properties" > "$D/$f.properties.new" && mv "$D/$f.properties.new" "$D/$f.properties"; done)
+```
+
+- **Check-only does not compare the caps with the step's worst case.**
+  With the P3 caps still set, P4's check-only already reports READY. Its
+  first request would then be refused by the budget, and a budget refusal
+  stops the batch. So the assistant reads the five lines in both files
+  before P4, as it did before arm A.
+- **The order before P4:**
+  1. the owner's approval, naming the caps;
+  2. the dashboard check of December after P3;
+  3. in January, the January adjustment first (section 3.3);
+  4. the cap command;
+  5. the assistant reads the caps, then runs P4's check-only.
+
 ### The production-readiness decision (a checklist, not a decision)
 
 AI analysis stays disabled unless every item holds. Even then, only a
@@ -1170,8 +1211,10 @@ separate configuration pull request may change a default.
 - **One UTC date:** all four arms, in order. Arms C and D no later than
   2027-01-10. `gpt-4o-mini` shuts down on 2027-01-14.
 - **January:** before the first January request, December is reconciled
-  and the monthly limit is lowered. With the ledger's figure the limit is
-  USD 0.28, or lower if the dashboard shows more (section 3.3).
+  and the monthly limit is lowered (section 3.3). Before P3, the ledger's
+  figure gave USD 0.28. After P3, its December spend of USD 0.040429
+  gives USD 0.25, or lower if the dashboard shows more. P4's worst case,
+  USD 0.0351, fits.
 - **The key** expires around 2027-01-24. Its expiry ends the batch.
 - **No date shortens a check** (plan section 10).
 
@@ -1186,6 +1229,9 @@ separate configuration pull request may change a default.
   section 9). That happens in the P3 results pull request, not before,
   with the owner's approval of that pull request. It is done
   deliberately, with `git add -f` naming the files, in its own commit.
+  **Done on 2026-12-27** in commit `d44e121`, after the owner approved
+  the P3 results pull request. The two pre-reveal guard tests now check
+  that the committed folder is exactly the pinned commitment.
   After Batch 5C the cases become development data (plan section 5.3,
   step 8).
 - **Never:** the key, the ledger, the private reports or model text

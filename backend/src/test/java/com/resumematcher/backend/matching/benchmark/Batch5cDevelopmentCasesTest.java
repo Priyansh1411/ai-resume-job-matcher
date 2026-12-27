@@ -63,10 +63,25 @@ class Batch5cDevelopmentCasesTest {
 		assertThat(frozen).as("every Batch 4B/5B analysis case is in the development set").isEmpty();
 	}
 
+	/**
+	 * Before the reveal this folder held only {@code .gitkeep}. The owner
+	 * approved the P3 results on 2026-12-27, and the revealed cases were
+	 * committed (protocol section 8c). The folder must now be exactly the
+	 * sealed commitment: the files the pinned manifest lists, byte for byte,
+	 * the manifest's own copy and {@code .gitkeep}, and nothing else, with
+	 * their AI-generated, AI-labelled authorship.
+	 */
 	@Test
-	void theHeldOutFolderHoldsNoCaseBeforeTheReveal() throws IOException {
+	void theCommittedHeldOutFolderIsExactlyThePinnedCommitment() throws IOException {
+		Batch5cHeldout.Freeze committed = Batch5cHeldout.Freeze.committed(Path.of("..").toAbsolutePath().normalize());
+		assertThat(committed.heldoutDir()).isEqualTo(HELDOUT.toAbsolutePath().normalize());
+		assertThat(Batch5cHeldout.verifyFiles(committed)).isEmpty();
+		List<Batch5cCase> cases = Batch5cHeldout.verifiedCases(committed);
+		assertThat(cases).hasSize(Batch5cProtocol.HELDOUT_CASES);
+		assertThat(cases).allMatch(c -> Batch5cCaseImporter.AI_LABELLED.equals(c.about().authorship()));
 		try (Stream<Path> listing = Files.list(HELDOUT)) {
-			assertThat(listing.map(p -> p.getFileName().toString())).containsExactly(".gitkeep");
+			assertThat(listing.map(p -> p.getFileName().toString())).hasSize(Batch5cProtocol.HELDOUT_CASES + 3)
+					.contains(".gitkeep", "heldout-5c.sha256", "authorship.md", "C01.md", "C24.md");
 		}
 	}
 
