@@ -990,8 +990,12 @@ offline security suites.
 
 ### 8.13 Not in the repository
 
-- **The 24 revealed cases.** Git ignores them. They are committed only
-  after the owner approves these results.
+- **The 24 revealed cases are now in the repository.** The owner
+  approved these results on 2026-12-27. The cases, their authorship
+  record and the manifest's copy were then committed deliberately, in
+  their own commit (`d44e121`, protocol section 8c). Every file matches
+  the pinned manifest byte for byte. All 24 are synthetic, AI-generated
+  and AI-labelled.
 - **Everything else private:**
   - the four reports and the model output;
   - the ledger;

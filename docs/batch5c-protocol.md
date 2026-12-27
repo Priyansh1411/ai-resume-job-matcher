@@ -1229,6 +1229,9 @@ separate configuration pull request may change a default.
   section 9). That happens in the P3 results pull request, not before,
   with the owner's approval of that pull request. It is done
   deliberately, with `git add -f` naming the files, in its own commit.
+  **Done on 2026-12-27** in commit `d44e121`, after the owner approved
+  the P3 results pull request. The two pre-reveal guard tests now check
+  that the committed folder is exactly the pinned commitment.
   After Batch 5C the cases become development data (plan section 5.3,
   step 8).
 - **Never:** the key, the ledger, the private reports or model text
