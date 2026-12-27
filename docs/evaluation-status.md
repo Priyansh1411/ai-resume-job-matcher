@@ -268,6 +268,16 @@ human-authored or human-labelled.
   The limitations it carries into P3 include one omitted skill, one
   misattribution that only the validator caught, and fewer ordinary
   limitations, all measured against AI-written labels.
+- P3 ran on 2026-12-27 with the owner's approval: all four arms of the
+  2 × 2, 96 requests, no stop, an estimated USD 0.023989
+  ([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
+  - Arm B (`gpt-6-luna`, frozen `v3`) passed A1–A6. A7, A8, C1a, C1b and
+    C2 need the owner's review, which has not started.
+  - The pre-registered pair contrasts showed no consistent difference in
+    this run, on these synthetic cases: every pair was at the ceiling in
+    every arm.
+  - All of it is measured against AI-generated reference labels, in one
+    run per arm.
 
 ## 5. Production readiness
 

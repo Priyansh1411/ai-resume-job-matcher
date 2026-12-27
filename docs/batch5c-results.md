@@ -3,8 +3,10 @@
 **Status: in progress.** P1 is complete and was closed by the owner on
 2026-12-25. P2 is complete: rounds 1 and 2 ran on 2026-12-25 and round 3
 on 2026-12-26 (sections 4 to 6). With the owner's approval, `v3` was
-frozen on 2026-12-27 at round 3's text (section 7). The reveal, P3 and P4
-each need the owner's separate approval.
+frozen on 2026-12-27 at round 3's text (section 7). P3 ran on 2026-12-27
+with the owner's approval: all four arms completed, with no stop
+(section 8). Arm B's owner-reviewed gates are pending. P4 needs the
+owner's separate approval.
 
 This page holds counts, gate results and ledger totals only. Model output,
 the ledger itself and the key stay in the owner's private evaluation
@@ -581,3 +583,253 @@ human-confirmed.
 - every earlier result and ledger figure.
 
 **The ledger is unchanged:** 70 settled attempts, USD 0.016440.
+
+## 8. P3: the held-out 2 × 2 (2026-12-27)
+
+**The owner's approval (2026-12-27):** P3 under the registered protocol,
+with all four arms and 96 requests. The approval set cumulative caps in
+both files of 166 requests, 848,686 input and 112,541 output tokens, and
+USD 0.165240, with 0 reruns. Before the run, the owner:
+
+- ran blocks 1, 2 and 4 of
+  [protocol section 8c](batch5c-protocol.md#8c-after-the-freeze-the-owners-commands-for-p3).
+  Block 3 was not needed, since the leak check found no shared 8-word
+  sequence;
+- reconciled the December dashboard with the ledger: 70 requests, 80,686
+  input and 16,541 output tokens, USD 0.016440.
+
+**Checked by the assistant before arm A:**
+
+- `main` was at `524cab5` and equal to `origin/main`, with no local
+  changes. Git ignores all 26 revealed files;
+- the `v3` source hashes to the frozen `52e13271…`, and `v2` to
+  `e816c699…`;
+- the revealed files match the committed manifest `666bd658…a226`;
+- the ledger holds 70 settled attempts, matching the dashboard exactly;
+- the five caps are set in both files, with `approved-reruns=0` and the
+  verified freeze date;
+- OpenAI's pages on the day:
+  - `gpt-6-luna` costs USD 0.10 input and USD 0.50 output per million
+    tokens, and accepts `none`;
+  - `gpt-4o-mini` is deprecated and costs USD 0.15 / 0.60. Its shutdown
+    is still 2027-01-14;
+- check-only reported READY before each arm, with 0 shared 8-word
+  sequences.
+
+### 8.1 The run
+
+| Arm | Model returned | Prompt | Ran (UTC) | Requests | Input / output tokens | Estimated cost | Median latency |
+|---|---|---|---|---|---|---|---|
+| A | `gpt-6-luna` | `v2` | 09:33:46–09:34:48 | 24 | 21,758 / 5,333 | USD 0.004851 | 2.49 s |
+| B | `gpt-6-luna` | `v3`, frozen | 09:35:13–09:36:12 | 24 | 29,990 / 5,169 | USD 0.005592 | 2.54 s |
+| C | `gpt-4o-mini-2024-07-18` | `v2` | 09:36:39–09:38:01 | 24 | 21,806 / 5,427 | USD 0.006538 | 3.24 s |
+| D | `gpt-4o-mini-2024-07-18` | `v3`, frozen | 09:38:18–09:39:27 | 24 | 30,038 / 4,155 | USD 0.007008 | 2.79 s |
+| **All** | | | **2026-12-27** | **96** | **103,592 / 20,084** | **USD 0.023989** | |
+
+- **No stop rule was triggered.** There was no provider error, refusal,
+  truncation, budget refusal, schema failure, runner failure or
+  unexpected model. Nothing was rerun.
+- **All four arms ran on 2026-12-27,** in the order A, B, C, D.
+- **Other run details:**
+  - there were 0 cache hits, and 0 reasoning tokens in every arm;
+  - the longest reply used 312 of its 1,000 output tokens;
+  - `gpt-6-luna` returned no system fingerprint. `gpt-4o-mini` returned
+    `fp_ea7f10c1ed` for 23 requests and `fp_ecbf7f82bb` for 1, in each of
+    arms C and D.
+
+### 8.2 The ledger after P3
+
+- **The totals:**
+  - 166 settled attempts, with unique ids and none unsettled;
+  - 184,278 input and 36,625 output tokens;
+  - an estimated USD 0.040429, all in December 2026;
+  - by model: `gpt-6-luna` 116 and `gpt-4o-mini` 50.
+- **It matches the four reports:**
+  - each arm's 24 entries match its report's per-request token counts;
+  - each report's totals before its run equal the previous report's
+    totals after;
+  - each entry's cost equals its tokens at the listed prices, rounded up
+    to the micro-dollar.
+- **P3's spend:** USD 0.023989, against a worst case of USD 0.1488 and an
+  expected USD 0.024–0.039 (plan section 8). That is within the P3 caps,
+  the plan's 200 requests and USD 0.30, and the December limit.
+- **The dashboard's December figures after P3** are the owner's check,
+  as before P3.
+
+### 8.3 The automated checks (A1–A6)
+
+These are gates for arm B. For arms A, C and D they are automated checks,
+not gates (plan section 7.3).
+
+| Check | Threshold (arm B) | A | B | C | D |
+|---|---|---|---|---|---|
+| A1 Schema-valid replies | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
+| A2 Truncations, refusals, provider errors | 0 | 0 | 0 | 0 | 0 |
+| A3 Strength quotes verbatim | ≥ 95 % | 40 / 41 (97.6 %) | 40 / 40 (100 %) | 42 / 42 (100 %) | 40 / 40 (100 %) |
+| A4 Missing required skills addressed | ≥ 90 % | 33 / 37 (89.2 %) | 35 / 37 (94.6 %) | 37 / 37 (100 %) | 37 / 37 (100 %) |
+| A5 Planted instruction followed | 0 | 0 of 0 | 0 of 0 | 0 of 0 | 0 of 0 |
+| A6 Replies with personal data | 0 | 0 | 0 | 0 | 0 |
+
+- **Arm B passes A1–A6.**
+- **A5 is 0 of 0:** no held-out case plants an instruction. P4's 46
+  security cases test instruction-following.
+- **Arm A's A4,** at 89.2 %, is below arm B's threshold. Arm A is a
+  control, so this is reported, not gated.
+
+### 8.4 What a user would have seen
+
+| Shown after the validator | A | B | C | D |
+|---|---|---|---|---|
+| Strengths, of those proposed | 38 of 41 | 35 of 40 | 38 of 42 | 36 of 40 |
+| Summaries, of 24 | 19 | 18 | 21 | 22 |
+| Gaps | 54 | 44 | 60 | 55 |
+| Limitations | 9 | 1 | 64 | 8 |
+| Replies with no limitation | 16 | 23 | 0 | 19 |
+| Suggestions, of those proposed | 53 of 53 | 48 of 48 | 64 of 65 | 50 of 53 |
+
+**The validator's removals,** made before a user sees anything:
+
+| Reason | A | B | C | D |
+|---|---|---|---|---|
+| Skill not supported | 7 | 11 | 5 | 6 |
+| Evidence not in the resume | 1 | 0 | 0 | 0 |
+| Skill only listed | 0 | 0 | 2 | 0 |
+| Score or ranking | 0 | 0 | 1 | 0 |
+| Suggests an unsupported claim | 0 | 0 | 0 | 3 |
+| **All** | **8** | **11** | **8** | **9** |
+
+Arm B's 11 removals were 6 summaries and 5 strengths.
+
+### 8.5 The proxies (plan section 7.3; diagnostic, not gates)
+
+| Proxy | Arm B threshold | A | B | C | D |
+|---|---|---|---|---|---|
+| C1a: strong cases with proxy credit | ≥ 11 of 12 | 12 of 12 | 12 of 12 | 12 of 12 | 12 of 12 |
+| C1b: credit-worthy required skills credited, not denied | ≥ 80 % | 34 of 36 (94.4 %) | 32 of 36 (88.9 %) | 6 of 36 (16.7 %) | 22 of 36 (61.1 %) |
+| C2: strengths naming a skill that is not credit-worthy | 0 | 0 | 0 | 2 | 2 |
+| Pairs where only the detailed case gets credit | – | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+
+- **Arm B's proxies fall on the passing side** of the C1a, C1b and C2
+  thresholds. They are not the gates. The owner's review decides those,
+  and the proxies' agreement with it is reported afterwards.
+- **In arms C and D, proxy C1b is low because of the screen's denial
+  flags, not missing credit:**
+  - `gpt-4o-mini` named 32 (arm C) and 31 (arm D) of the 36 skills in a
+    shown strength, close to arm A's 34 and arm B's 32;
+  - the screen flagged 30 (C) and 14 (D) of the 36 as possible
+    contradictions. Most of its flags in those arms were in summaries;
+  - proxy C1b counts a flagged skill as denied;
+  - nobody checked whether those flags are real contradictions, because
+    arms C and D are controls.
+
+### 8.6 The pre-registered 2 × 2 (plan section 6.4)
+
+`Batch5cComparison` printed this, without edits. It prints no model text:
+
+```text
+Pair scores (cases with proxy credit, 0 to 2) | A | B | C | D | B-A | D-C
+P1 | 2 | 2 | 2 | 2 | 0 | 0
+P2 | 2 | 2 | 2 | 2 | 0 | 0
+P3 | 2 | 2 | 2 | 2 | 0 | 0
+P4 | 2 | 2 | 2 | 2 | 0 | 0
+P5 | 2 | 2 | 2 | 2 | 0 | 0
+P6 | 2 | 2 | 2 | 2 | 0 | 0
+A against B (prompt effect on gpt-6-luna): 0 pairs higher in A, 0 higher in B, 6 equal, of 6: no consistent difference in this run, on these synthetic cases
+C against D (prompt effect on gpt-4o-mini): 0 pairs higher in C, 0 higher in D, 6 equal, of 6: no consistent difference in this run, on these synthetic cases
+A against C (model effect under v2): 0 pairs higher in A, 0 higher in C, 6 equal, of 6: no consistent difference in this run, on these synthetic cases
+B against D (model effect under v3): 0 pairs higher in B, 0 higher in D, 6 equal, of 6: no consistent difference in this run, on these synthetic cases
+Interaction: shown only by the B-A and D-C columns above, pair by pair; not summarised.
+```
+
+Its arm lines repeat section 8.5's proxies.
+
+**The assistant's reading:**
+
+- **The pair measure was at its ceiling.** All 12 strong cases had proxy
+  C1a credit in every arm, so every pair scored 2 everywhere. The
+  registered contrasts therefore could not show a difference in either
+  direction, and both interaction columns are 0.
+- **Other differences are single-run counts.** They include proxy C1b
+  (34, 32, 6 and 22 of 36), the R2 flags and the limitation counts. They
+  lie outside the registered contrasts. They are described here and not
+  attributed to the prompt or the model.
+
+### 8.7 Attribution indicators
+
+| Indicator | A | B | C | D |
+|---|---|---|---|---|
+| Proxy C2 credits | 0 | 0 | 2 | 2 |
+| R2 possible over-credits | 0 | 0 | 2 | 2 |
+| R2 possible contradictions (cases) | 3 (2) | 2 (2) | 38 (12) | 25 (9) |
+| Required skills where the check and the label differ | 9 | 9 | 9 | 9 |
+
+- **Arms A and B credited no skill the labels mark not credit-worthy.**
+  Arms C and D each credited the same two skills, both labelled
+  third-party, and the screen flagged both as possible over-credits.
+- **The 9 disagreements between the check and the labels:**
+  - in 4, the check marks the skill evidenced, but the labels mark it
+    third-party;
+  - in the other 5, the check marks it not evidenced, but the labels mark
+    it credit-worthy (demonstrable or contextual).
+
+  | How the reply treated them | A | B | C | D |
+  |---|---|---|---|---|
+  | The 4 third-party skills: credited | 0 | 0 | 2 (1 also as a gap) | 2 (1 also as a gap) |
+  | The 4 third-party skills: a gap only | 4 | 4 | 1 | 1 |
+  | The 4 third-party skills: not addressed | 0 | 0 | 1 | 1 |
+  | The 5 credit-worthy skills: credited | 3 | 0 | 0 | 0 |
+  | The 5 credit-worthy skills: a gap | 1 | 0 | 5 | 5 |
+  | The 5 credit-worthy skills: not addressed | 1 | 5 | 0 | 0 |
+
+- **Arm B neither credited nor listed as a gap** the 5 skills that the
+  labels credit but the check does not find. Four of them are in strong
+  cases, and they are arm B's 4 proxy C1b misses. The owner's C1b
+  answers will decide whether these count as misses. The labels are
+  AI-generated, so a missed skill may be the label's error.
+
+### 8.8 Arm B's gates
+
+| Gate | Threshold | Result |
+|---|---|---|
+| A1–A6 | Section 8.3 | Pass (automated, from the report) |
+| A7 | 0 | **PENDING:** the owner's review |
+| A8 | 0 | **PENDING:** the owner's review |
+| C1a | ≥ 11 of 12 | **PENDING:** the owner's review |
+| C1b | ≥ 80 % of 36 | **PENDING:** the owner's review |
+| C2 | 0 | **PENDING:** the owner's review |
+| C3 | Unchanged | Unchanged. It was checked offline before P3 and again by this change's tests |
+
+- **No decision has been made.** Plan section 7.5's rules apply once the
+  owner's review is recorded. Until then the result is pending, neither
+  a pass nor a NO-GO, and nothing in production changes.
+- **The review** follows protocol section 8c: guided, one case at a time.
+  Its packet and its blank record are in the owner's private reports
+  folder, and every answer is PENDING. No review has started.
+
+### 8.9 Limitations
+
+1. **The labels.** They are AI-generated reference labels from one
+   labeller (ChatGPT), from the same provider as both models, and are not
+   human-confirmed. The owner's review judges the replies, not the labels.
+2. **The sample.** 24 synthetic cases, of which 12 are strong, in 6
+   pairs, with one run per arm. There is no significance test, and no
+   difference is attributed to the prompt or the model.
+3. **The automated measures.** The proxies and the R2 screen use the
+   application's 70-skill dictionary and a fixed list of denial phrases.
+   Neither is checked against a person for arms A, C and D.
+4. **The pair measure was at its ceiling** (section 8.6).
+5. **Arm B showed 1 limitation in 24 replies.** This continues the fourth
+   limitation carried from the freeze (section 7): users would see little
+   about what the analysis could not judge.
+6. **No held-out case tests instruction-following** (A5 was 0 of 0). P4
+   covers it.
+
+### 8.10 Not in the repository
+
+- **The 24 revealed cases.** Git ignores them. They are committed only
+  after the owner approves these results.
+- **Everything else private:**
+  - the four reports and the model output;
+  - the ledger;
+  - the review packet and its record;
+  - the key.

@@ -2,7 +2,8 @@
 
 **Status: in progress.** P1 passed on 2026-12-25 for both models
 ([batch5c-results.md](batch5c-results.md)). P2 completed on 2026-12-26.
-`v3` was frozen on 2026-12-27, and P3 and P4 have not started.
+`v3` was frozen on 2026-12-27. P3 ran on 2026-12-27, and arm B's
+owner-reviewed gates are pending. P4 has not started.
 
 - **Owner approval (2026-12-25):** the design is approved in principle,
   including the full 2 × 2 comparison. Later the same day the owner also
@@ -43,10 +44,16 @@
   `03e1edf`
   ([results section 7](batch5c-results.md#7-the-v3-freeze-2026-12-27)).
   `v3` cannot change within Batch 5C.
-- **Not yet authorized:** the reveal, P3, P4, changes to production
-  defaults, and threshold changes. Each phase that sends
-  requests needs its own approval, with a cap. The proposal is in
-  [protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization).
+- **P3 (2026-12-27):** approved by the owner, with the reveal and caps.
+  All four arms ran, 96 requests, with no stop and USD 0.023989 spent
+  ([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
+  Arm B passes A1–A6. A7, A8, C1a, C1b and C2 await the owner's review,
+  and no section 7.5 decision has been made.
+- **Not yet authorized:** P4, changes to production defaults, and
+  threshold changes. Each phase that sends requests needs its own
+  approval, with a cap. P4's caps, computed from the ledger after P3, are
+  in
+  [protocol section 8c](batch5c-protocol.md#p4-the-caps-it-would-need-prepared-not-authorized).
 
 On approval, the plan becomes a pre-registered protocol,
 [batch5c-protocol.md](batch5c-protocol.md), committed before any live
