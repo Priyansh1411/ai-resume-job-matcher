@@ -337,6 +337,14 @@ class Batch5cDryRunTest {
 		assertThat(arms.get("C").at("/result/perCase/0/returnedModel").asText()).isEqualTo("gpt-4o-mini-2026-12-01");
 		assertThat(p1Mini.at("/requests/0/systemFingerprint").asText()).isEqualTo("not provided");
 		assertThat(p4.at("/result/perCase/0/systemFingerprint").asText()).isEqualTo(FINGERPRINT);
+
+		// The descriptive 2 × 2 reads the runner's own reports: four arms, six pairs, four contrasts.
+		String comparison = Batch5cComparison.report(temp.resolve("batch5c/reports"));
+		assertThat(comparison.lines().filter(l -> l.startsWith("Arm "))).hasSize(4);
+		assertThat(comparison.lines().filter(l -> l.matches(".+( \\| -?\\+?[0-2]){6}"))).hasSize(6);
+		assertThat(comparison).contains("A against B (prompt effect on gpt-6-luna): ")
+				.contains("B against D (model effect under v3): ").contains(Batch5cMeasures.QUALIFIER)
+				.contains(Batch5cAnalysisEvaluator.AI_REFERENCE_LABELS).doesNotContain("not run");
 	}
 
 	@Test
@@ -586,12 +594,21 @@ class Batch5cDryRunTest {
 	@Test
 	void heldOutPhasesAndTheSecuritySuiteRefuseUntilTheFreezeIsCommitted() throws IOException {
 		Freeze committed = Freeze.committed(REPOSITORY);
-		assertThat(committed.v3Sha256()).as("v3 is not frozen in this pull request").isNull();
+		assertThat(committed.v3Sha256()).as("v3 is frozen at P2 round 3's prompt")
+				.isEqualTo(Batch5cProtocol.FROZEN_V3_SHA256)
+				.isEqualTo(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3));
 		assertThat(committed.manifestSha256()).as("the held-out manifest is pinned").isNotNull();
 		assertThat(committed.archiveRecordSha256()).as("the archive record is pinned").isNotNull();
+		Freeze notFrozen = committed.withV3(null);
 		for (Step step : List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D, Step.P4_SECURITY)) {
-			refused(step, committed, "the v3 prompt is not frozen yet");
+			refused(step, notFrozen, "the v3 prompt is not frozen yet");
 		}
+		// The repository's own freeze: P2 has ended, and nothing held-out runs before the reveal.
+		refused(Step.P2_DEVELOPMENT, committed, "v3 is frozen, so P2 tuning has ended");
+		for (Step step : List.of(Step.P3_ARM_A, Step.P3_ARM_B, Step.P3_ARM_C, Step.P3_ARM_D)) {
+			refused(step, committed, "refuses the held-out set", "C01.md is missing");
+		}
+		refused(Step.P4_SECURITY, committed, "p3-arm-d has not completed yet");
 		Freeze frozenButNoManifest = new Freeze(frozen().v3Sha256(), null, null, null, committed.committedDir(),
 				committed.heldoutDir());
 		refused(Step.P3_ARM_A, frozenButNoManifest, "the held-out manifest is not committed yet");

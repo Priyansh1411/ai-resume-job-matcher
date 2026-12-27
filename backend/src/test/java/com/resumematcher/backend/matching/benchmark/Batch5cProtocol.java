@@ -85,16 +85,18 @@ final class Batch5cProtocol {
 
 	/**
 	 * SHA-256 of the frozen {@code v3} system prompt template, committed at
-	 * the end of P2 (plan section 5.3, step 5). Null until then, and every
-	 * held-out request (P3) and the security suite (P4) are refused.
+	 * the end of P2 (plan section 5.3, step 5). Frozen with the owner's
+	 * approval: P2 round 3's prompt, as its private execution report records
+	 * it (docs/batch5c-results.md section 6). P2 is refused from now on, and
+	 * P3 and P4 refuse any other {@code v3}.
 	 */
-	static final String FROZEN_V3_SHA256 = null;
+	static final String FROZEN_V3_SHA256 = "52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502";
 	/**
 	 * The UTC date of the freeze commit, the one that sets
-	 * {@link #FROZEN_V3_SHA256}, committed with it. Null until then. Before
-	 * P3 the owner checks it against that commit (protocol section 5).
+	 * {@link #FROZEN_V3_SHA256}, committed with it. Before P3 the owner
+	 * checks it against that commit (protocol section 7).
 	 */
-	static final LocalDate FROZEN_V3_DATE = null;
+	static final LocalDate FROZEN_V3_DATE = LocalDate.of(2026, 12, 27);
 	/**
 	 * SHA-256 of the committed {@code analysis-5c/heldout-5c.sha256}, the
 	 * owner's manifest (plan section 5.3, step 2). Pinned on 2026-12-25 from

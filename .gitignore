@@ -8,3 +8,8 @@ dist/
 *.log
 application-local.properties
 application-local.yml
+
+# Batch 5C held-out cases: revealed locally only after the v3 freeze, and
+# never committed before the P3 results (docs/batch5c-protocol.md section 8c).
+backend/src/test/resources/analysis-5c/heldout/*
+!backend/src/test/resources/analysis-5c/heldout/.gitkeep

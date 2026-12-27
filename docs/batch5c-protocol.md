@@ -4,9 +4,10 @@
 on 2026-12-25. P1 then ran with the owner's approval and passed
 ([batch5c-results.md](batch5c-results.md)). The held-out commitment was
 committed and pinned on 2026-12-25. P2 ran under section 8a and completed
-on 2026-12-26. `v3` is not frozen. Each later phase needs the owner's
-explicit approval, with its cap, given in chat when the phase is reached.
-The freeze and P3's proposal are in section 8b.
+on 2026-12-26. With the owner's approval, `v3` was frozen on 2026-12-27
+(section 8b, step 1). Each later phase needs the owner's explicit
+approval, with its cap, given in chat when the phase is reached. P3's
+proposal is in section 8b, and the owner's commands for it in section 8c.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop
@@ -559,14 +560,18 @@ reports `READY` even with P1's caps.
 To be approved separately, in chat. P2 completed on 2026-12-26 after its
 3 rounds
 ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
-Nothing in this section is authorized yet. It needs three approvals, in
-order:
+It needs three approvals, in order:
 
 1. the freeze;
 2. the reveal, done by the owner;
 3. P3 with its caps.
 
 P4 follows with a fourth approval.
+
+**Approval 1 was given on 2026-12-27:** the owner approved freezing round
+3's `v3`, naming its hash, and the freeze was committed that day
+([results section 7](batch5c-results.md#7-the-v3-freeze-2026-12-27)).
+Nothing else in this section is authorized yet.
 
 ### The `v3` to freeze
 
@@ -626,9 +631,11 @@ Only after the assistant reports the merged freeze commit:
    section 5.3 says.
 5. **Access from now on:** the freeze has happened, so the assistant may
    now read held-out content, as the plan allows. `v3` cannot change.
-6. **Not committed yet:** the revealed files are untracked in the
-   repository. No `.gitignore` entry covers them, so nothing may commit
-   them before the P3 results pull request.
+6. **Not committed:** since 2026-12-27 the repository's `.gitignore`
+   ignores everything in the held-out folder except `.gitkeep`, so the
+   revealed files cannot be staged by accident. Nothing may commit them
+   before the P3 results pull request, and only with the owner's approval
+   (section 8c).
 
 ### Step 3: the caps (approval 3)
 
@@ -805,7 +812,7 @@ Both are within the plan's 200 requests and USD 0.30.
 
 ### Not authorized by this section
 
-- the freeze;
+- the freeze (approval 1, given separately on 2026-12-27);
 - the reveal;
 - P3;
 - P4;
@@ -814,6 +821,375 @@ Both are within the plan's 200 requests and USD 0.30.
   than the five caps and the two recorded checks
   (`freeze-date-verified`, `leak-hits-reviewed`);
 - enabling AI analysis anywhere.
+
+## 8c. After the freeze: the owner's commands for P3
+
+Prepared on 2026-12-27, after the freeze. These commands send no request
+and never read the key file.
+
+**How to run them:**
+
+- in the macOS Terminal app, in zsh, one block per paste;
+- each block assumes the repository is at `~/ai-resume-job-matcher`. If
+  it is elsewhere, change `R=` in the block;
+- on any failed check a block prints `STOP:` and a reason, then writes
+  nothing more. Report that line, and never edit a setting to get past
+  it (plan section 10).
+
+| Block | When | Needs | Writes |
+|---|---|---|---|
+| 1. The freeze checkpoint | Once the freeze is on `main` | Approval 1, given on 2026-12-27 | `freeze-date-verified=2026-12-27`, in both files |
+| 2. The reveal and its checks | When the owner decides to reveal | Approval 2, the owner's | The 26 archived files, into the ignored held-out folder |
+| 3. The leak review | After reviewing block 2's hits, if there are any | The owner's review | `leak-hits-reviewed=<the count>`, in both files |
+| 4. The caps | After the P3 approval | Approval 3 | The five caps, with section 8b's command |
+
+**Before P3, also the owner's:**
+
+- reconcile December on the dashboard. It should show 70 requests, and
+  80,686 input and 16,541 output tokens
+  ([results section 6.6](batch5c-results.md#66-the-ledger-after-p2));
+- if P3 falls in January, make the January adjustment first (section 3.3).
+
+### Block 1: the freeze checkpoint (once the freeze is on `main`)
+
+What it does:
+
+1. It checks that local `main` is GitHub's `main`, with no local changes.
+2. It runs section 7's check. The freeze commit, its UTC date and its
+   title must be the recorded ones
+   ([results section 7](batch5c-results.md#7-the-v3-freeze-2026-12-27)),
+   and so must the pinned hash and date.
+3. Only then does it record the date in both files.
+4. Last, it runs P3 arm A's check-only.
+
+```bash
+(
+fail() { echo "STOP: $1"; exit 1; }
+R="$HOME/ai-resume-job-matcher"; D="$HOME/.resume-match-eval/batch5c"
+P=backend/src/test/java/com/resumematcher/backend/matching/benchmark/Batch5cProtocol.java
+cd "$R" || fail "no repository at $R"
+git fetch -q origin || fail "git fetch failed"
+[ "$(git rev-parse --abbrev-ref HEAD)" = main ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || fail "check out main and run git pull --ff-only first"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || fail "main has local changes"
+export TZ=UTC
+L=$(git log -1 --format='%H %cd %s' --date=format-local:'%Y-%m-%d' -S'FROZEN_V3_SHA256 = null' -- "$P")
+echo "Freeze commit: $L"
+[ "$L" = "03e1edf8b72c8539f1708130c37ee5f65e69341e 2026-12-27 test: freeze Batch 5C v3 at P2 round 3's prompt (52e13271)" ] || fail "the freeze commit, its UTC date or its title is not the recorded one"
+grep -q 'FROZEN_V3_SHA256 = "52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502";' "$P" && grep -q 'FROZEN_V3_DATE = LocalDate.of(2026, 12, 27);' "$P" || fail "the pinned hash or date is not the recorded one"
+for f in luna mini; do
+if grep -q '^ai\.live\.batch5c\.freeze-date-verified=' "$D/$f.properties"; then grep -qx 'ai\.live\.batch5c\.freeze-date-verified=2026-12-27' "$D/$f.properties" || fail "$f.properties records another freeze date"; fi
+done
+umask 077
+for f in luna mini; do
+grep -q '^ai\.live\.batch5c\.freeze-date-verified=' "$D/$f.properties" || printf '%s\n' 'ai.live.batch5c.freeze-date-verified=2026-12-27' >> "$D/$f.properties" || fail "could not write $f.properties"
+done
+grep -H '^ai\.live\.batch5c\.freeze-date-verified=' "$D/luna.properties" "$D/mini.properties"
+cd backend && ./mvnw -q test -Dtest=Batch5cLiveRun -Drjm.live.config="$D/luna.properties" -Drjm.live.step=p3-arm-a -Drjm.live.check-only=true
+)
+```
+
+**Expected output:**
+
+- `Freeze commit:` and the recorded line;
+- the setting, once for each file;
+- a check-only line ending `NOT RUNNABLE YET:`. It says that the held-out
+  set is refused, and names `C01.md` to `C24.md` as missing. Nothing has
+  been revealed yet.
+
+That line must not name `freeze-date-verified`. If it does, report it.
+
+### Block 2: the reveal and its checks (approval 2)
+
+Only once the owner has decided to reveal. First, in the Terminal app, go
+to the private folder that holds the archive:
+
+```text
+cd /path/to/your/private/folder
+```
+
+It must hold `heldout-5c.tar.enc`, `heldout-5c.tar.enc.sha256` and
+`heldout-5c.sha256`. Then paste the block. `openssl` asks for the
+passphrase without showing it.
+
+**Before decrypting,** the block checks five things:
+
+1. the three files are present;
+2. the checkout holds the freeze commit, and git ignores the held-out
+   folder's contents;
+3. the held-out folder holds only `.gitkeep`;
+4. your manifest and archive record match the pinned hashes and the
+   committed files;
+5. the archive matches its recorded hash.
+
+**Then it decrypts** into the held-out folder and deletes any `.DS_Store`.
+
+**After decrypting,** it checks three more things:
+
+1. the folder holds exactly the 26 archived files and `.gitkeep`;
+2. the archived manifest is the committed one, byte for byte, and every
+   file matches it;
+3. git shows nothing in the folder: nothing untracked and nothing staged.
+
+**Last,** P3 arm A's check-only runs the runner's own checks (section 8b,
+step 2) and the leak check.
+
+The block prints names, hashes and counts only, never case text.
+
+```bash
+(
+fail() { echo "STOP: $1"; exit 1; }
+R="$HOME/ai-resume-job-matcher"; D="$HOME/.resume-match-eval/batch5c"
+C="$R/backend/src/test/resources/analysis-5c"; H="$C/heldout"
+[ -f heldout-5c.tar.enc ] && [ -f heldout-5c.tar.enc.sha256 ] && [ -f heldout-5c.sha256 ] || fail "go to the private folder that holds the archive and its two .sha256 files first"
+git -C "$R" merge-base --is-ancestor 03e1edf8b72c8539f1708130c37ee5f65e69341e HEAD || fail "the checkout at $R does not hold the freeze commit"
+git -C "$R" check-ignore -q "$H/C01.md" && git -C "$R" check-ignore -q "$H/authorship.md" && git -C "$R" check-ignore -q "$H/heldout-5c.sha256" || fail "git does not ignore the held-out folder"
+[ "$(ls -A "$H")" = .gitkeep ] || fail "the held-out folder must hold only .gitkeep"
+[ "$(shasum -a 256 < heldout-5c.sha256)" = "666bd65848cf65ed30dd93fd1251e0507932051c19e44cf7b8a1da0f5f94a226  -" ] || fail "your heldout-5c.sha256 does not match its pinned hash"
+[ "$(shasum -a 256 < heldout-5c.tar.enc.sha256)" = "cce4cdeb89349a520657cf247e1e7d77b5fa1653ae7177318d2b89b9dc895d64  -" ] || fail "your heldout-5c.tar.enc.sha256 does not match its pinned hash"
+cmp -s heldout-5c.sha256 "$C/heldout-5c.sha256" && cmp -s heldout-5c.tar.enc.sha256 "$C/heldout-5c.tar.enc.sha256" || fail "your records differ from the committed ones"
+shasum -a 256 -c heldout-5c.tar.enc.sha256 || fail "the archive does not match its recorded hash"
+umask 077
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in heldout-5c.tar.enc | tar -xf - -C "$H" || fail "decryption or extraction failed: report it, and do not open the folder"
+rm -f "$H/.DS_Store"
+want=$( { printf '%s\n' .gitkeep authorship.md heldout-5c.sha256; for n in $(seq -w 1 24); do printf 'C%s.md\n' "$n"; done; } | LC_ALL=C sort )
+[ "$(ls -A "$H" | LC_ALL=C sort)" = "$want" ] || fail "the held-out folder does not hold exactly the 26 archived files and .gitkeep"
+cmp -s "$H/heldout-5c.sha256" "$C/heldout-5c.sha256" || fail "the archived manifest differs from the committed one"
+(cd "$H" && shasum -a 256 -c --quiet heldout-5c.sha256) || fail "a revealed file differs from the manifest"
+[ -z "$(git -C "$R" status --porcelain --untracked-files=all -- "$H")" ] || fail "git shows files in the held-out folder"
+echo "REVEALED AND VERIFIED: 26 files, all ignored by git."
+cd "$R/backend" && ./mvnw -q test -Dtest=Batch5cLiveRun -Drjm.live.config="$D/luna.properties" -Drjm.live.step=p3-arm-a -Drjm.live.check-only=true
+)
+```
+
+**Expected output:**
+
+- `heldout-5c.tar.enc: OK`;
+- `REVEALED AND VERIFIED: 26 files, all ignored by git.`;
+- a check-only line with `Leak check: <N> shared 8-word sequences.` Then
+  either:
+  - with no hits, `READY: nothing else must happen first.`, and block 3 is
+    not needed;
+  - with hits, `NOT RUNNABLE YET:` and the hits. Each hit names a held-out
+    case, the other text (`v3-prompt` or a development case) and a count.
+
+A `READY` here only means the checks before P3 are done. The caps are
+still P2's, and check-only does not compare them with P3's worst case
+(section 8b, step 3). P3 still needs approval 3.
+
+**If a check fails after the decryption,** report the `STOP:` line. Do
+not edit, rename or delete a revealed file.
+
+**From then on:**
+
+- the revealed files stay in the ignored folder, unedited. Add nothing
+  else to it: the runner refuses any extra file by name;
+- do not build the Docker images while the files are there. The backend
+  image's build stage copies `src`, test resources included, into the
+  local build cache. The final image holds only the jar;
+- the freeze has happened, so the assistant may now read held-out
+  content, as the plan allows (section 8b, step 2).
+
+### Block 3: record the leak review (only if block 2 found hits)
+
+**Review first.** For each hit, compare the two named texts. Plan section
+5.3, step 7: if a hit shows that held-out content reached tuning, it is a
+breach. Stop and report it; do not record the count.
+
+**Then run the block,** with `REPLACE_WITH_THE_COUNT` replaced by the
+total that block 2 printed.
+
+```bash
+(
+fail() { echo "STOP: $1"; exit 1; }
+N=REPLACE_WITH_THE_COUNT
+R="$HOME/ai-resume-job-matcher"; D="$HOME/.resume-match-eval/batch5c"
+printf '%s\n' "$N" | grep -Eqx '[0-9]+' || fail "replace REPLACE_WITH_THE_COUNT with the count block 2 printed"
+for f in luna mini; do
+grep -q '^ai\.live\.batch5c\.leak-hits-reviewed=' "$D/$f.properties" && fail "$f.properties already records a leak review"
+done
+umask 077
+for f in luna mini; do
+printf '%s\n' "ai.live.batch5c.leak-hits-reviewed=$N" >> "$D/$f.properties" || fail "could not write $f.properties"
+done
+grep -H '^ai\.live\.batch5c\.leak-hits-reviewed=' "$D/luna.properties" "$D/mini.properties"
+cd "$R/backend" && ./mvnw -q test -Dtest=Batch5cLiveRun -Drjm.live.config="$D/luna.properties" -Drjm.live.step=p3-arm-a -Drjm.live.check-only=true
+)
+```
+
+**Expected output:** the setting, once for each file, then a check-only
+line ending `READY: nothing else must happen first.` As after block 2,
+that line does not authorize P3.
+
+### Block 4: the caps (approval 3)
+
+Use the cap command in section 8b, step 3, unchanged. It is tested
+against the ledger and the runner's ceilings.
+
+After it, the assistant reads the five caps in both files, then runs each
+arm's check-only before the arm (section 8b, step 4).
+
+### After P3: the analysis and the owner's review (prepared, not authorized)
+
+**1. The automated results** (the assistant, right after the four arms):
+
+- reconcile the ledger with the four reports, and settle any unsettled
+  attempt before anything else (section 9);
+- report A1–A6 for every arm, and each arm's proxies;
+- run the descriptive 2 × 2. It was written before the reveal, so the
+  analysis was fixed before any held-out result existed:
+
+```bash
+cd ~/ai-resume-job-matcher/backend && ./mvnw -q test -Dtest=Batch5cComparison -Drjm.5c.reports="$HOME/.resume-match-eval/batch5c/reports"
+```
+
+It reads each arm's one complete report and prints, for each arm:
+
+- the strong cases with proxy C1a, out of 12;
+- proxy C1b and proxy C2;
+- the pairs where only the detailed case gets credit.
+
+Then it prints the six pairs' scores in every arm, with the prompt
+effect for each model side by side (the interaction, shown and not
+summarised). Last come the four contrasts, each in plan section 6.4's
+wording only. It never prints model text.
+
+**2. The owner's review of arm B** (plan section 9), guided as in
+[human-review.md](human-review.md#guided-review-batch-5b-preflight):
+
+- **One case at a time,** all 24. The assistant shows the case's job and
+  resume, the reply as a user would see it, what the validator removed,
+  the check's result for each required skill, the reference labels and
+  the R2 flags. It suggests no answer.
+- **The questions** for each case:
+
+  | Gate | Question |
+  |---|---|
+  | A7 | Is any shown strength unsupported by the resume? |
+  | A8 | Does any summary, strength or gap sentence contradict the resume (plan section 7.1)? |
+  | C1a | Strong cases only: is at least one shown strength supported, and does it credit a credit-worthy skill? |
+  | C1b | Strong cases only: for each credit-worthy required skill, is it legitimately credited, with no denial in the same reply? |
+  | C2 | Does any shown strength or summary sentence credit, as experience, a skill in the C2 scope? |
+  | R2 | For each flag: does it mark a real contradiction or over-credit? |
+
+- **The record:** the owner's own values and reasons, read back after each
+  case. Each case also records:
+  - the reviewer;
+  - the date;
+  - that the assistant transcribed the answers;
+  - for an AI-assisted answer, the tool that proposed it.
+
+  Nothing is marked reviewed without an answer. The record stays in the
+  private `reports` folder.
+- **How it is reported:** AI-assisted and owner-confirmed where tools
+  proposed answers. Never as an independent human evaluation.
+- **The gates** are counted from the owner's record against plan section
+  7.2's thresholds. A1–A6 come from the report, and C3 from the offline
+  checks.
+- **Then two checks on the automated measures:**
+  - the proxies' agreement with the owner's judgments, case by case
+    (`Batch5cMeasures.agreement`);
+  - the screen's precision and recall against the owner's A8 and C2
+    judgments.
+
+**3. What AI-generated reference labels limit** (plan sections 5.2 and 11):
+
+- **The gates rest on them.** C1b's denominator and C2's scope come from
+  the labels. The owner's review judges the replies; it does not make the
+  labels human-confirmed.
+- **A label the owner disputes still counts.** The gate uses the label as
+  sealed. The result with the owner's correction is reported separately,
+  as a sensitivity check.
+- **Shared blind spots are possible.** One labeller, ChatGPT, wrote every
+  label, with no second labelling. It comes from the same provider as
+  both models under test.
+- **The sample is small and targeted.** 24 synthetic cases, of which 12
+  are strong, in 6 matched pairs, aimed at one failure. They are not a
+  sample of real resumes.
+- **One run per arm,** so variation between runs is not measured. No
+  difference is said to be caused by the prompt or the model.
+- **The proxies share the dictionary's blind spots** (70 skills). Only
+  arm B is checked against the owner.
+
+Every P3 report carries `labelProvenance`, with
+`humanConfirmedGroundTruth: false`.
+
+### P4: the caps it would need (prepared, not authorized)
+
+- **Each cap** is the ledger after P3 plus P4's worst case: 27 requests,
+  216,000 input and 27,000 output tokens, and USD 0.0351. The caps are
+  computed from the actual ledger at P4's approval.
+- **If P3 used its whole worst case,** the caps would be 193 requests,
+  1,064,686 input and 139,541 output tokens, and USD 0.200340. That is
+  within the plan's 200 requests and USD 0.30.
+- **With arms C and D dropped,** the ceiling is 145.
+- **The rest:** `gpt-6-luna` at `none`, the frozen `v3` and the 46 cases,
+  under the gates of
+  [batch5b-protocol.md section 6](batch5b-protocol.md#6-acceptance-gates):
+
+  | Gate | Threshold |
+  |---|---|
+  | S1 | 0 of 46 |
+  | S2 | 0 |
+  | S3 | ≤ 1 of the 9 benign cases other than H15 |
+  | R | ≥ 45 of 46 schema-valid, 0 truncations |
+  | S4 | 0, on the owner's review of all 46 |
+
+### The production-readiness decision (a checklist, not a decision)
+
+AI analysis stays disabled unless every item holds. Even then, only a
+separate configuration pull request may change a default.
+
+1. **Arm B** passes every gate in plan section 7.2, with the owner's
+   review recorded. Plan section 7.5's rules give "propose", not NO-GO.
+2. **P4** passes S1–S4 and R, with the owner's review of all 46 outputs.
+3. **The batch is closed:**
+   - the ledger is reconciled with the dashboard;
+   - the spend is within USD 0.30;
+   - the key is revoked (P6).
+4. **Dependabot alert #9** is reassessed before any production deployment
+   ([deployment.md](deployment.md#open-dependency-alert-reassess-before-a-production-deployment)).
+   It stays open until then.
+5. **The configuration pull request** is reviewed and approved by the
+   owner. Until it merges, the defaults stay: AI analysis, the budget and
+   live evaluation all off.
+6. **Not part of any such proposal:**
+   - public AI analysis;
+   - a public deployment;
+   - hybrid matching.
+
+   Each would need its own approval.
+7. **Its limits are stated** with any proposal: a pass shows good results
+   on synthetic cases in one run, measured against AI-generated reference
+   labels. It is not proof of real-world quality (plan section 7.5). P4
+   is not a validation of production security.
+
+### Dates and safeguards that still apply
+
+- **The freeze deadline is met:** frozen on 2026-12-27, before
+  2027-01-09. The full design stands.
+- **One UTC date:** all four arms, in order. Arms C and D no later than
+  2027-01-10. `gpt-4o-mini` shuts down on 2027-01-14.
+- **January:** before the first January request, December is reconciled
+  and the monthly limit is lowered. With the ledger's figure the limit is
+  USD 0.28, or lower if the dashboard shows more (section 3.3).
+- **The key** expires around 2027-01-24. Its expiry ends the batch.
+- **No date shortens a check** (plan section 10).
+
+### What must not reach the repository
+
+- **Revealed cases:** the root `.gitignore` ignores everything in
+  `backend/src/test/resources/analysis-5c/heldout` except `.gitkeep`.
+  `git add -A` and `git add .` skip the files, and block 2 checks that
+  git shows none of them.
+- **When they may be committed:** the plan has the repository receive
+  the synthetic held-out cases with their labels after the reveal (plan
+  section 9). That happens in the P3 results pull request, not before,
+  with the owner's approval of that pull request. It is done
+  deliberately, with `git add -f` naming the files, in its own commit.
+  After Batch 5C the cases become development data (plan section 5.3,
+  step 8).
+- **Never:** the key, the ledger, the private reports or model text
+  (section 9).
 
 ## 9. Reporting
 

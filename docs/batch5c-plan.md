@@ -2,7 +2,7 @@
 
 **Status: in progress.** P1 passed on 2026-12-25 for both models
 ([batch5c-results.md](batch5c-results.md)). P2 completed on 2026-12-26.
-`v3` is not frozen, and P3 and P4 have not started.
+`v3` was frozen on 2026-12-27, and P3 and P4 have not started.
 
 - **Owner approval (2026-12-25):** the design is approved in principle,
   including the full 2 × 2 comparison. Later the same day the owner also
@@ -36,10 +36,15 @@
 - **P2 complete (2026-12-26):** round 3 ran
   ([results section 6](batch5c-results.md#6-p2-round-3-and-the-development-evaluation-2026-12-26)).
   P2 sent 66 requests, an estimated USD 0.015979. Its stop rule (section
-  10) was not triggered. The assistant recommends freezing round 3's
-  `v3`. `v3` is not frozen.
-- **Not yet authorized:** the freeze, the reveal, P3, P4, changes to
-  production defaults, and threshold changes. Each phase that sends
+  10) was not triggered. The assistant recommended freezing round 3's
+  `v3`.
+- **Freeze (2026-12-27):** approved by the owner, naming the hash. Round
+  3's `v3`, SHA-256 `52e13271…b502`, was frozen with its date in commit
+  `03e1edf`
+  ([results section 7](batch5c-results.md#7-the-v3-freeze-2026-12-27)).
+  `v3` cannot change within Batch 5C.
+- **Not yet authorized:** the reveal, P3, P4, changes to production
+  defaults, and threshold changes. Each phase that sends
   requests needs its own approval, with a cap. The proposal is in
   [protocol section 8b](batch5c-protocol.md#8b-proposed-p3-authorization).
 
@@ -193,9 +198,9 @@ defaults are unchanged and AI analysis stays off by default.
 
 | Item | Where | Status |
 |---|---|---|
-| R1 prompt `v3` | `GroundedAnalysisGenerator` (`analysis.prompt-version`, default `v2`) | Draft; `PromptVersionTest` pins the `v2` hash and checks that every `v2` security and grounding clause is in `v3` verbatim |
+| R1 prompt `v3` | `GroundedAnalysisGenerator` (`analysis.prompt-version`, default `v2`) | Frozen on 2026-12-27 at P2 round 3's text; `PromptVersionTest` pins the `v2` hash and checks that every `v2` security and grounding clause is in `v3` verbatim |
 | R2 screen | `Batch5cMeasures.screen` | Report-only; changes nothing |
-| R3 proxies | `Batch5cMeasures.proxies`, `pairs`, `contrast`, `agreement` | Diagnostics, never gates |
+| R3 proxies | `Batch5cMeasures.proxies`, `pairs`, `contrast`, `agreement`; `Batch5cComparison` (added 2026-12-27, before the reveal) | Diagnostics, never gates |
 | R4 metadata | `OpenAiChatClient.Completion` | Recorded as returned; "not provided" when absent |
 | R5 permissions | `PrivateFiles`, `LedgerBudgetGuard` lock file | Owner-only at creation |
 | R6 runner | `Batch5cProtocol`, `Batch5cLiveRun`, `Batch5cHeldout`, `Batch5cAnalysisEvaluator` | Check-only and loopback dry runs tested; live use needs approval |
@@ -204,6 +209,13 @@ defaults are unchanged and AI analysis stays off by default.
 **Not yet committed:** `Batch5cProtocol.HELDOUT_MANIFEST_SHA256`,
 `HELDOUT_ARCHIVE_RECORD_SHA256`, `SECOND_LABELS_MANIFEST_SHA256`,
 `FROZEN_V3_SHA256` and `FROZEN_V3_DATE` are null.
+
+**Since then:**
+
+- the held-out manifest and the archive record were pinned on
+  2026-12-25;
+- the `v3` hash and its date were pinned on 2026-12-27, at the freeze;
+- `SECOND_LABELS_MANIFEST_SHA256` stays null.
 
 - **P2** is refused until the held-out manifest and the archive record
   are committed and pinned. That check reads only those committed files,

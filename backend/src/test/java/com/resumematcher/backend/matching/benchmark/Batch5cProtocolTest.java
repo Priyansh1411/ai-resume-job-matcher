@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.resumematcher.backend.ai.LedgerBudgetGuard;
+import com.resumematcher.backend.analysis.AnalysisTestSupport;
 import com.resumematcher.backend.analysis.GroundedAnalysisGenerator;
 import com.resumematcher.backend.matching.benchmark.Batch5cHeldout.Freeze;
 import com.resumematcher.backend.matching.benchmark.Batch5cProtocol.Design;
@@ -94,9 +95,13 @@ class Batch5cProtocolTest {
 	}
 
 	@Test
-	void nothingIsFrozenInThisChange() {
-		assertThat(Batch5cProtocol.FROZEN_V3_SHA256).isNull();
-		assertThat(Batch5cProtocol.FROZEN_V3_DATE).isNull();
+	void v3IsFrozenAtTheTestedRound3PromptBeforeTheDeadline() {
+		// The owner approved freezing P2 round 3's prompt, as its execution report records it.
+		String round3 = "52e13271286859029f6368b07cf963680147d8beb2b90ba4b34e70cbd400b502";
+		assertThat(Batch5cProtocol.FROZEN_V3_SHA256).isEqualTo(round3)
+				.isEqualTo(AnalysisTestSupport.systemPromptSha256(GroundedAnalysisGenerator.PROMPT_V3));
+		assertThat(Batch5cProtocol.FROZEN_V3_DATE).isEqualTo(LocalDate.of(2026, 12, 27))
+				.isBeforeOrEqualTo(Batch5cProtocol.FREEZE_DEADLINE);
 		// No second labelling was done (the owner, 2026-12-25).
 		assertThat(Batch5cProtocol.SECOND_LABELS_MANIFEST_SHA256).isNull();
 	}

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -79,6 +81,16 @@ class Batch5cProtocolDocTest {
 		String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
 		assertThat(process.exitValue()).as(output).isZero();
+	}
+
+	/** Runs a command with the temporary folder as the home folder and returns its exit status. */
+	private int exit(String... command) throws IOException, InterruptedException {
+		ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+		builder.environment().put("HOME", home.toString());
+		Process process = builder.start();
+		process.getInputStream().readAllBytes();
+		assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+		return process.exitValue();
 	}
 
 	private String checkOnly(String file, Step step) throws IOException {
@@ -242,9 +254,85 @@ class Batch5cProtocolDocTest {
 				.movePointLeft(6).multiply(BigDecimal.valueOf(Batch5cProtocol.SECURITY_DISTINCT_REQUESTS));
 		assertThat(ledgerCost.add(p3Cost).add(p4Cost)).isEqualByComparingTo("0.200340")
 				.isLessThanOrEqualTo(new BigDecimal("0.30"));
+		// Section 8c: P4's caps if P3 used its whole worst case.
+		long p4Requests = Batch5cProtocol.SECURITY_DISTINCT_REQUESTS;
+		assertThat(text).contains("the caps would be " + (ledgerRequests + p3Requests + p4Requests) + " requests,")
+				.contains(String.format(Locale.ROOT, "%,d input and %,d output tokens, and USD %s",
+						ledgerInput + (p3Requests + p4Requests) * Batch5cProtocol.MAX_INPUT_TOKENS_PER_REQUEST,
+						ledgerOutput + (p3Requests + p4Requests) * Batch5cProtocol.OUTPUT_CAP,
+						ledgerCost.add(p3Cost).add(p4Cost).setScale(6, RoundingMode.UNNECESSARY).toPlainString()));
 		assertThat(text).contains("| `ai.budget.max-chat-input-tokens` | 529845 | 848686 |")
 				.contains("| `ai.budget.max-cost-usd` | 0.086261 | 0.165240 |")
 				.contains("193 requests and USD 0.200340");
+	}
+
+	@Test
+	void theOwnersBlocksAfterTheFreezeMatchTheRunner() throws IOException, InterruptedException {
+		String date = Batch5cProtocol.FROZEN_V3_DATE.toString();
+		String pinnedHash = "FROZEN_V3_SHA256 = \"" + Batch5cProtocol.FROZEN_V3_SHA256 + "\";";
+		String pinnedDate = "FROZEN_V3_DATE = LocalDate.of(2026, 12, 27);";
+
+		// Block 1: section 7's check, then the date, only once the pins are the source's own.
+		String checkpoint = block(Batch5cProtocol.FREEZE_DATE_VERIFIED + "=" + date);
+		Matcher path = Pattern.compile("P=(\\S+)").matcher(checkpoint);
+		assertThat(path.find()).isTrue();
+		assertThat(Files.readString(REPOSITORY.resolve(path.group(1)))).contains(pinnedHash).contains(pinnedDate);
+		assertThat(checkpoint).contains("-S'FROZEN_V3_SHA256 = null'").contains(pinnedHash).contains(pinnedDate)
+				.contains(" " + date + " test: freeze Batch 5C v3 at P2 round 3's prompt (52e13271)\"");
+
+		// Block 2: the pinned records, the guide's cipher settings and git's view of the folder.
+		String reveal = block("openssl enc -d");
+		assertThat(reveal).contains("\"" + Batch5cProtocol.HELDOUT_MANIFEST_SHA256 + "  -\"")
+				.contains("\"" + Batch5cProtocol.HELDOUT_ARCHIVE_RECORD_SHA256 + "  -\"")
+				.contains("git -C \"$R\" check-ignore -q").contains("--untracked-files=all")
+				.contains("openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in heldout-5c.tar.enc");
+		assertThat(Files.readString(REPOSITORY.resolve("docs/batch5c-case-authoring.md"), StandardCharsets.UTF_8))
+				.contains("openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt");
+		Matcher dir = Pattern.compile("C=\"\\$R/(\\S+)\"").matcher(reveal);
+		assertThat(dir.find()).isTrue();
+		Path committed = REPOSITORY.resolve(dir.group(1));
+		assertThat(committed.resolve(Batch5cHeldout.MANIFEST)).isRegularFile();
+		assertThat(committed.resolve(Batch5cHeldout.ARCHIVE_RECORD)).isRegularFile();
+		assertThat(committed.resolve("heldout/.gitkeep")).isRegularFile();
+		Matcher commit = Pattern.compile("--is-ancestor ([0-9a-f]{40}) HEAD").matcher(reveal);
+		assertThat(commit.find()).isTrue();
+		assertThat(checkpoint).as("both blocks name the same freeze commit")
+				.contains("\"" + commit.group(1) + " " + date + " ");
+
+		// Block 3: the leak review, both files or neither, owner-only, never twice.
+		String leak = block(Batch5cProtocol.LEAK_HITS_REVIEWED + "=$N");
+		for (String command : List.of(checkpoint, reveal, leak)) {
+			assertThat(command).contains("-Drjm.live.step=" + Step.P3_ARM_A.id + " -Drjm.live.check-only=true")
+					.as("an interactive zsh expands ! in a pasted line").doesNotContain("!");
+			for (String line : command.split("\n")) {
+				assertThat(line.strip()).as("an interactive zsh rejects comments").doesNotStartWith("#");
+			}
+			assertThat(exit("sh", "-n", "-c", command)).as(command).isZero();
+		}
+		String record = leak.substring(0, leak.indexOf("cd \"$R/backend\""));
+		assertThat(exit("sh", "-c", record + ")")).as("the unedited block stops").isEqualTo(1);
+		assertThat(properties("luna.properties").getProperty(Batch5cProtocol.LEAK_HITS_REVIEWED)).isNull();
+		String two = record.replace("N=REPLACE_WITH_THE_COUNT", "N=2") + ")";
+		assertThat(exit("sh", "-c", two)).isZero();
+		for (String file : List.of("luna.properties", "mini.properties")) {
+			assertThat(properties(file).getProperty(Batch5cProtocol.LEAK_HITS_REVIEWED)).as(file).isEqualTo("2");
+			assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(folder.resolve(file)))).as(file)
+					.isEqualTo("rw-------");
+		}
+		assertThat(exit("sh", "-c", two)).as("a second review is refused").isEqualTo(1);
+		assertThat(Files.readString(folder.resolve("mini.properties")).split(Batch5cProtocol.LEAK_HITS_REVIEWED, -1))
+				.hasSize(2);
+
+		// After P3: the descriptive 2 × 2, with the property its entry point reads.
+		assertThat(block("-Dtest=Batch5cComparison")).contains("-Drjm.5c.reports=");
+		assertThat(Files.readString(REPOSITORY.resolve(
+				"backend/src/test/java/com/resumematcher/backend/matching/benchmark/Batch5cComparison.java")))
+				.contains("System.getProperty(\"rjm.5c.reports\"");
+
+		// The ignore rule keeps revealed cases out of every commit.
+		assertThat(Files.readAllLines(REPOSITORY.resolve(".gitignore"))).contains(
+				"backend/src/test/resources/analysis-5c/heldout/*",
+				"!backend/src/test/resources/analysis-5c/heldout/.gitkeep");
 	}
 
 	@Test
