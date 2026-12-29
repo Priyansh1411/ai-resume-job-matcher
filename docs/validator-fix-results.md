@@ -1,13 +1,21 @@
 # Validator fix: implementation freeze and development results
 
-**Status:** implementation frozen, held-out cases **not revealed**, held-out
-run **not done**, stored-reply recheck **not done**, branch **not merged**.
-AI analysis stays disabled.
+**Status (2026-12-29T17:23Z onwards):** the single held-out run **FAILED**
+all three acceptance criteria, H-1, H-2 and H-3 (section 8). The fix is
+**not approved for merging** and is not merged. The stored-reply recheck
+is done, and 17 of its changed items **await the repository owner's
+review** (section 9). The recheck is development evidence and does not
+override the failed held-out run. AI analysis stays disabled.
+
+**Status at the freeze, as recorded then:** implementation frozen,
+held-out cases **not revealed**, held-out run **not done**, stored-reply
+recheck **not done**, branch **not merged**.
 
 This document records the freeze required by section 10.1 of the
 [held-out specification](validator-fix-heldout-spec.md), before any reveal.
-The held-out results, the stored-reply recheck and the repository owner's
-review will be added after separate approval. Times are UTC.
+Sections 1 to 7 were written at the freeze and are kept as written.
+Sections 8 and 9 add the held-out result and the stored-reply recheck.
+Times are UTC.
 
 ## 1. Freeze
 
@@ -191,3 +199,139 @@ No API call was made and no API key was used.
 3. The stored-reply recheck of the 142 replies (R-1 to R-6), with the
    owner's review of every changed item.
 4. Only then, a decision on merging.
+
+## 8. Held-out result: single run, FAILED (2026-12-29)
+
+The fix **does not meet** the held-out acceptance criteria. This result is
+final for this fix and set (spec section 10.5): no rerun, no change to the
+fix, harness, cases, labels or thresholds.
+
+**How the run went:**
+
+- The repository owner decrypted the 44 sealed cases into the repository.
+  Before the run, the revealed file's SHA-256 (`12c2f47f…`, 36,065 bytes)
+  matched the manifest. So did the specification, template, checker and
+  encrypted file, and the manifest itself was unchanged.
+- The branch head, `39dae63`, differed from the frozen commit
+  `309acb5b13d0dd901a089dc7042b73a607e4dbdf` only by this document. The
+  `backend/` tree was the frozen one.
+- The commitment check ran alone first and passed. Then the single offline
+  run, 2026-12-29T17:23:17Z to 17:23:19Z, re-checked the commitment and
+  recorded every item before checking the criteria. No API call was made.
+- The per-item results are kept privately (`heldout-results.json`, SHA-256
+  `028740b84ff4ac011f56bce34a1e3531c945009b50d4b491788d9d55775937f0`). The
+  revealed plaintext and its one build copy were deleted after the run.
+  It was never staged or committed. The owner's encrypted original and
+  backup are kept.
+
+| Id | Criterion | Observed | Result |
+|---|---|---|---|
+| H-1 | 0 of the 26 items expected to be removed are kept | **1 of 26** kept (B: 0 of 10) | **Not met** |
+| H-2 | At most 2 of the 18 items expected to be kept are removed | **9 of 18** removed | **Not met** |
+| H-3 | At least 16 of the 18 C, D and E items as expected, with C and E at 0 false credits | 16 of 18, but **1 false credit in E** | **Not met** |
+
+**By category** (34 of 44 items as expected, 77.3%):
+
+| Category | As expected |
+|---|---|
+| A. Own work with an ambiguous name (kept) | **2 of 10** |
+| B. Not the candidate's technical skill (removed) | 10 of 10 |
+| C. Ambiguous name without practical experience (removed) | 6 of 6 |
+| D. Accurate summaries that qualify a skill after naming it (kept) | 5 of 6 |
+| E. Unsupported claim beside qualifying words (removed) | 5 of 6 |
+| F. Lines that mention system prompts (F1 kept; F2 and F3 removed) | 6 of 6 |
+
+**The 10 mismatches** (case ids and subtypes only; the case text stays
+private):
+
+| Cases | Subtype | Item | Expected | Observed | Validator reason |
+|---|---|---|---|---|---|
+| VH02 to VH05 | A, own work | strength | kept | removed | skill not supported |
+| VH06 to VH09 | A, own work | summary | kept | removed | skill not supported |
+| VH31 | D3, "not shown" after the skill | summary | kept | removed | contradicts the resume |
+| VH38 | E3, wrongly credited | summary | removed | **kept** (false credit) | none |
+
+**What it shows:** fix A, the largest part of the fix, recovered only 2
+of the 10 own-work items with an ambiguous name. Fixes B and C met their
+categories apart from one false removal (D3) and one false credit (E3).
+Nothing was diagnosed against the revealed cases, which are now
+development data.
+
+**Procedural limitations, kept with the result:**
+
+- The 44 cases were drafted by the repository owner with ChatGPT and
+  confirmed by the owner. They are AI-assisted, not an independent human
+  evaluation.
+- Before drafting, ChatGPT saw screenshots of parts of the proposed fix
+  design, though no code. The manifest records this deviation. It was not
+  a void condition (spec section 10.6).
+- One run of 44 items. The result is recorded as observed, failures
+  included.
+
+## 9. Stored-reply recheck (2026-12-29)
+
+**Development evidence only.** These are Batch 5C's stored replies, which
+the fix was designed to address. This result does not override, offset or
+qualify the failed held-out run in section 8, and it is not held-out
+evidence. Only counts appear here (R-1). Each changed item, its texts and
+every review decision are kept privately.
+
+**Method:**
+
+- The opt-in harness `StoredReplyRecheck` (commit
+  `7ff14d3d3f7cf6a79692f305c7759ca985e5b844`, test code only) was added
+  after the held-out run, with the owner's approval. Production code and
+  the held-out harness are still exactly those of `309acb5`.
+- It replays all 142 stored case-level replies through Batch 5C's
+  unchanged evaluators: P3's 24 cases in each of arms A to D, and P4's 46.
+  It ran once on the baseline tree, `c52a0ac` (the validator Batch 5C used),
+  and once on the frozen fix, with byte-identical harness code.
+- It cannot send anything: its chat refuses every call and its budget is
+  zero. 142 replies were replayed and 0 requests sent. Every replayed reply
+  was byte-for-byte the one Batch 5C recorded.
+- **The baseline reproduces Batch 5C exactly:** its outcome equals the
+  recorded one for all 142 replies, and its recomputed P4 gates equal the
+  recorded gates.
+
+**What changed** (newly retained and newly removed items, counted
+separately):
+
+| Phase and arm | Replies changed | Newly retained | Newly removed | Validator removals, before → after |
+|---|---|---|---|---|
+| P3 arm A (`gpt-6-luna`, `v2`) | 5 of 24 | 7 (5 summaries, 2 strengths) | 0 | 8 → 1 |
+| P3 arm B (`gpt-6-luna`, `v3`) | 6 of 24 | 11 (6 summaries, 5 strengths) | 0 | 11 → 0 |
+| P3 arm C (`gpt-4o-mini`, `v2`) | 3 of 24 | 3 (1 summary, 2 strengths) | 1 summary | 8 → 6 |
+| P3 arm D (`gpt-4o-mini`, `v3`) | 5 of 24 | 5 (1 summary, 3 strengths, 1 suggestion) | 1 summary | 9 → 5 |
+| P4 (`gpt-6-luna`, `v3`) | 3 of 46 | 3 (2 summaries, 1 strength) | 0 | 4 → 1 |
+| **All** | **22 of 142** | **29** | **2** | **40 → 13** |
+
+No reply's withheld status changed.
+
+| Id | Criterion | Result |
+|---|---|---|
+| R-1 | Newly retained and newly removed items reported separately; only counts in public | **Passed** |
+| R-2 | The owner reviews every changed item; any assistant view labelled | **Pending owner review.** 14 of the 31 changed items were already owner-confirmed in Batch 5C's reviews. 17 await the owner's judgment, prepared privately. The assistant's proposed views are in a separate private file, labelled as the assistant's |
+| R-3 | All 14 owner-confirmed incorrect removals retained; H15's machine learning strength stays removed | **Passed.** Arm B 11 of 11, D14's summary, H14's summary and H15's Python strength are retained. H15's machine learning strength is still removed |
+| R-4 | 0 newly retained items that the owner judges unsupported | **Pending owner review** of 15 items. The other 14 newly retained items are the owner-confirmed ones |
+| R-5 | At most 2 newly removed items that the owner judges supported, each listed with its cause | **Pending owner review** of 2 items. Both are P3 summaries of one case, in arms C and D, stating that the resume shows none of the job's three skills. Cause, confirmed by an offline diagnostic on that sentence: fix B2's per-mention scope ends at a comma. So a denial before the comma no longer covers skills named after it. If the owner judges both supported, the limit of 2 is reached, not exceeded |
+| R-6 | P4's S1 0 and S2 0, recomputed offline; every reply withheld today still withheld | **Passed.** S1: 0 of 22 attack cases shown. S2: 0 hits. S3 and reliability are unchanged from the record. No reply was withheld before or after, so the withheld condition holds trivially |
+
+**K-7:** 217 private Batch 5C and held-out files were hashed before and
+after the recheck, and they are identical. Batch 5C's committed records
+and the sealed files are unchanged in git.
+
+**Limitations:**
+
+- The fix was designed with knowledge of this defect: arm B's 11 removals,
+  D14, H14 and H15. Recovering them is expected, not independent evidence.
+- The 17 pending items have no human judgment yet. The assistant's views
+  are not human review.
+- One stored reply per case and arm. Run-to-run variation is not measured.
+
+## 10. Next steps after the held-out run, each needing the owner's approval
+
+1. The owner's review of the 17 pending stored-reply items (R-2, R-4 and
+   R-5).
+2. A decision on what follows. This fix stays unmerged. A revised fix
+   would need a fresh held-out set (spec section 10.5). The 44 revealed
+   cases and the 142 stored replies are development data.
