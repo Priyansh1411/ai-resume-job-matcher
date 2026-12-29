@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Fix B1: a summary may qualify a skill after naming it. */
+/** Fixes B1 and B2: summary qualifiers, judged per mention. */
 class SummaryAttributionTest {
 
 	private static final String RESUME = """
@@ -49,6 +49,35 @@ class SummaryAttributionTest {
 			"Hands-on Kubernetes work is shown." })
 	void stillRemovesClaimsTheQualifiersDoNotCover(String summary) {
 		assertThat(check(summary)).isPresent();
+	}
+
+	// Fix B2: the clause's wording applies only to the mention it qualifies.
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"Kubernetes work is not quantified.",
+			"Terraform was maintained by the candidate.",
+			"The resume shows machine learning training pipelines.",
+			"No Azure experience is shown, and Terraform work is hands-on.",
+			"Django study is mentioned, and Kubernetes operation is evidenced.",
+			"The role asks for Kubernetes and the resume shows Terraform delivery.",
+			"Led releases without downtime using Kubernetes.",
+			"Terraform is listed, and PostgreSQL tuning is shown in detail." })
+	void aQualifierForOneSkillDoesNotExemptAnother(String summary) {
+		assertThat(check(summary)).isPresent();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"No Kubernetes experience or Terraform work is shown.",
+			"Docker packaging is shown; Kubernetes would strengthen the application.",
+			"Docker work is evident, and the role asks for Kubernetes.",
+			"Kubernetes, Terraform and PostgreSQL are not shown.",
+			"Docker work is shown without using Kubernetes.",
+			"The resume mentions Kubernetes and Terraform.",
+			"Docker is shown, and Kubernetes is preferred by the job." })
+	void keepsQualifiersThatCoverTheSkill(String summary) {
+		assertThat(check(summary)).isEmpty();
 	}
 
 	@Test

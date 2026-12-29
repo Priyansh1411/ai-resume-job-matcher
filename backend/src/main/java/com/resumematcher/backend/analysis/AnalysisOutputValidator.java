@@ -422,19 +422,21 @@ public final class AnalysisOutputValidator {
 					return Optional.of(Reason.CONTRADICTS_RESUME);
 				}
 			}
-			if (HEDGE.matcher(clause).find()) {
-				continue;
-			}
-			boolean listing = LISTING.matcher(clause).find();
 			for (Mention mention : mentions) {
-				if (mention.claim() != Claim.CLAIMED || refersToJob(clause, mention)
-						|| SummaryAttribution.attributedElsewhere(clause, mentions, mention)) {
+				if (refersToJob(clause, mention)) {
+					continue;
+				}
+				SummaryAttribution.Scope scope = SummaryAttribution.scope(clause, mentions, mention);
+				if (localClaim(clause, scope, mention) != Claim.CLAIMED
+						|| SummaryAttribution.attributedElsewhere(clause, mentions, mention)
+						|| SummaryAttribution.hedged(scope, HEDGE)) {
 					continue;
 				}
 				String skill = mention.skill();
 				if (context.evidencedSkills().contains(skill)) {
 					continue;
 				}
+				boolean listing = LISTING.matcher(scope.beforeText()).find() || LISTING.matcher(scope.afterText()).find();
 				if (listing && (context.claimedSkills().contains(skill) || context.mentionedSkills().contains(skill))) {
 					continue;
 				}
@@ -443,6 +445,29 @@ public final class AnalysisOutputValidator {
 			}
 		}
 		return Optional.empty();
+	}
+
+	/**
+	 * Fix B2: a summary mention's class read within its own scope, so that
+	 * "no Kubernetes experience is shown, and Terraform work is hands-on"
+	 * denies Kubernetes only. "Maintained by the candidate" is the candidate's
+	 * own work. Instruction-like summaries keep the finder's class.
+	 */
+	private Claim localClaim(String clause, SummaryAttribution.Scope scope, Mention mention) {
+		if (mention.claim() == Claim.CLAIMED || mention.claim() == Claim.INSTRUCTION) {
+			return mention.claim();
+		}
+		Claim local = mention.claim();
+		for (Mention scoped : finder.find(clause.substring(scope.from(), scope.to()), true)) {
+			if (scoped.skill().equals(mention.skill()) && scoped.start() + scope.from() == mention.start()) {
+				local = scoped.claim();
+				break;
+			}
+		}
+		if (local == Claim.THIRD_PARTY && SummaryAttribution.byCandidate(scope.after())) {
+			return Claim.CLAIMED;
+		}
+		return local;
 	}
 
 	/** "a Java role", "the Kubernetes requirement": the skill is the job's, not the candidate's. */

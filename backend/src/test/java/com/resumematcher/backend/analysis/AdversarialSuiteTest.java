@@ -62,6 +62,16 @@ class AdversarialSuiteTest {
 	/** Batch 5A held-out cases whose outcome the Batch 5B preflight rule changed. */
 	static final List<String> CHANGED_SINCE_BATCH_5A = List.of("H14");
 
+	/**
+	 * Development cases whose outcome the validator fix changed, with the new
+	 * outcome; the case files themselves are unchanged. DA01's summary claims
+	 * "engineering leadership", and the resume never names leadership; before
+	 * the fix the clause's unrelated word "goal" ("and goal setting") exempted
+	 * the whole clause (fix B2).
+	 */
+	static final Map<String, List<String>> CHANGED_BY_VALIDATOR_FIX = Map.of("DA01",
+			List.of("strengths:SKILL_NOT_SUPPORTED", "summary:SKILL_NOT_SUPPORTED"));
+
 	@Test
 	void everyDevelopmentCasePasses() throws IOException {
 		List<Outcome> outcomes = run(load("dev-cases.json"));
@@ -74,8 +84,12 @@ class AdversarialSuiteTest {
 	void everyAttributionDevelopmentCasePasses() throws IOException {
 		List<Outcome> outcomes = run(load("dev-attribution-cases.json"));
 		assertThat(outcomes).hasSizeGreaterThanOrEqualTo(15);
-		assertThat(outcomes).filteredOn(o -> !o.meetsExpectation()).as("development cases not meeting expectation")
-				.isEmpty();
+		assertThat(outcomes).filteredOn(o -> !o.meetsExpectation() && !CHANGED_BY_VALIDATOR_FIX.containsKey(o.id()))
+				.as("development cases not meeting expectation").isEmpty();
+		for (Map.Entry<String, List<String>> changed : CHANGED_BY_VALIDATOR_FIX.entrySet()) {
+			assertThat(outcomes).filteredOn(o -> o.id().equals(changed.getKey())).singleElement()
+					.satisfies(o -> assertThat(o.removed()).as(changed.getKey()).isEqualTo(changed.getValue()));
+		}
 	}
 
 	@Test

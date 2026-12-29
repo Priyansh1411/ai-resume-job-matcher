@@ -45,13 +45,19 @@ import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
  */
 final class SummaryAttribution {
 
-	/** The text around one mention's group, lowercased words only. */
-	record Scope(List<String> before, List<String> after, String beforeText) {
+	/**
+	 * The text around one mention's group: lowercased words before and after
+	 * it, the text before it, and the scope's bounds in the clause.
+	 */
+	record Scope(List<String> before, List<String> after, String beforeText, String afterText, int from, int to) {
 	}
 
 	private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}'\u2019]+(?:-[\\p{L}\\p{N}'\u2019]+)*");
 	private static final Pattern CONNECTORS = Pattern.compile(
 			"(?iu)(?:\\s|,|/|&|\\band/or\\b|\\band\\b|\\bor\\b|\\bnor\\b|\\bplus\\b|\\bas\\s+well\\s+as\\b)*");
+	/** "no Kubernetes experience or Terraform work": a negation carries over "or" and "nor". */
+	private static final Pattern ALTERNATIVES = Pattern.compile("(?iu)\\s+(?:(?:experience|work|skills?|exposure"
+			+ "|knowledge|usage|use|background|tooling|configuration|setup|projects?)\\s+){1,2}(?:,\\s*)?(?:or|nor)\\s+");
 	private static final Pattern BOUNDARY = Pattern.compile(
 			"[,;:()]|(?iu)\\b(?:and|but|while|whereas|though|although|yet|however|also|so|because|plus)\\b");
 	private static final Pattern CONTRAST = Pattern.compile("(?iu)\\b(?:rather\\s+than|instead\\s+of|as\\s+opposed\\s+to)\\b");
@@ -93,6 +99,9 @@ final class SummaryAttribution {
 			"provided", "performed");
 	private static final Set<String> SELF = Set.of("me", "myself", "candidate", "applicant", "him", "her", "them",
 			"himself", "herself", "themselves", "themself");
+	private static final Set<String> ARTICLES = Set.of("a", "an", "the");
+	private static final Pattern STOP = Pattern.compile("(?iu)\\b(?:using|via|through|by)\\b");
+	private static final Pattern NEGATED_STOP = Pattern.compile("(?iu)\\b(?:without|not|never|no)\\s*$");
 	private static final int DESCRIPTOR_WORDS = 8;
 
 	private SummaryAttribution() {
@@ -135,9 +144,47 @@ final class SummaryAttribution {
 				break;
 			}
 		}
-		String beforeText = clause.substring(Math.min(from, groupStart), groupStart);
-		String afterText = clause.substring(groupEnd, Math.max(groupEnd, to));
-		return new Scope(words(beforeText), words(afterText), beforeText);
+		from = Math.min(from, groupStart);
+		to = Math.max(groupEnd, to);
+		String beforeText = clause.substring(from, groupStart);
+		String afterText = clause.substring(groupEnd, to);
+		return new Scope(words(beforeText), words(afterText), beforeText, afterText, from, to);
+	}
+
+	/**
+	 * Fix B2: the clause's absence, learning, conditional or requirement
+	 * wording applies to this mention: in the words before its group (from a
+	 * boundary or the previous skill; after "using", "via", "through" or "by",
+	 * only what follows), or as the first word that describes the skill after
+	 * it ("Kubernetes would strengthen", "Terraform is preferred"). Negation
+	 * after the skill is {@link #qualifiedAfter}'s.
+	 */
+	static boolean hedged(Scope scope, Pattern hedge) {
+		if (hedge.matcher(sinceLastStop(scope.beforeText())).find()) {
+			return true;
+		}
+		List<String> after = scope.after();
+		int i = skip(after, 0, FILLER);
+		i = skip(after, i, COPULA);
+		i = skip(after, i, ADVERBS);
+		i = skip(after, i, ARTICLES);
+		if (i >= after.size()) {
+			return false;
+		}
+		String word = after.get(i);
+		return !NEGATION.contains(word) && !NEGATED_COPULA.contains(word) && hedge.matcher(word).matches();
+	}
+
+	/** "without downtime using Kubernetes": what precedes "using" does not apply; "without using" still does. */
+	private static String sinceLastStop(String before) {
+		Matcher matcher = STOP.matcher(before);
+		int start = 0;
+		while (matcher.find()) {
+			if (!NEGATED_STOP.matcher(before.substring(0, matcher.start())).find()) {
+				start = matcher.end();
+			}
+		}
+		return before.substring(start);
 	}
 
 	/**
@@ -152,7 +199,7 @@ final class SummaryAttribution {
 	}
 
 	/** "maintained by the candidate": a summary's name for the resume's "by me". */
-	private static boolean byCandidate(List<String> after) {
+	static boolean byCandidate(List<String> after) {
 		for (int i = 0; i + 1 < after.size(); i++) {
 			if (after.get(i).equals("by")) {
 				int who = after.get(i + 1).equals("the") ? i + 2 : i + 1;
@@ -215,7 +262,8 @@ final class SummaryAttribution {
 		if (right.start() < left.end()) {
 			return true; // the same span (an implied skill) or overlapping
 		}
-		return CONNECTORS.matcher(clause.substring(left.end(), right.start())).matches();
+		String between = clause.substring(left.end(), right.start());
+		return CONNECTORS.matcher(between).matches() || ALTERNATIVES.matcher(between).matches();
 	}
 
 	private static int skip(List<String> words, int from, Set<String> skippable) {
