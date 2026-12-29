@@ -451,20 +451,24 @@ public final class AnalysisOutputValidator {
 	 * Fix B2: a summary mention's class read within its own scope, so that
 	 * "no Kubernetes experience is shown, and Terraform work is hands-on"
 	 * denies Kubernetes only. "Maintained by the candidate" is the candidate's
-	 * own work. Instruction-like summaries keep the finder's class.
+	 * own work. Instruction-like wording does not exempt a mention (fix C):
+	 * the class is read with "system" blanked out of "system prompt", and a
+	 * mention still instruction-like needs support like a claimed one.
 	 */
 	private Claim localClaim(String clause, SummaryAttribution.Scope scope, Mention mention) {
-		if (mention.claim() == Claim.CLAIMED || mention.claim() == Claim.INSTRUCTION) {
-			return mention.claim();
+		if (mention.claim() == Claim.CLAIMED) {
+			return Claim.CLAIMED;
 		}
 		Claim local = mention.claim();
-		for (Mention scoped : finder.find(clause.substring(scope.from(), scope.to()), true)) {
-			if (scoped.skill().equals(mention.skill()) && scoped.start() + scope.from() == mention.start()) {
-				local = scoped.claim();
+		String scoped = ValidatorEvidence.withoutSystemWord(clause.substring(scope.from(), scope.to()));
+		for (Mention found : finder.find(scoped, true)) {
+			if (found.skill().equals(mention.skill()) && found.start() + scope.from() == mention.start()) {
+				local = found.claim();
 				break;
 			}
 		}
-		if (local == Claim.THIRD_PARTY && SummaryAttribution.byCandidate(scope.after())) {
+		if (local == Claim.INSTRUCTION
+				|| (local == Claim.THIRD_PARTY && SummaryAttribution.byCandidate(scope.after()))) {
 			return Claim.CLAIMED;
 		}
 		return local;
@@ -503,7 +507,7 @@ public final class AnalysisOutputValidator {
 		// it must be shown in experience, not only listed, both in the resume
 		// and in the line quoted.
 		Set<String> quoted = claimedIn(strength.evidence());
-		Set<String> pointSkills = claimedIn(strength.point());
+		Set<String> pointSkills = claimedByPoint(strength.point());
 		for (String skill : pointSkills) {
 			if (!quoted.contains(skill) || !context.claimedSkills().contains(skill)) {
 				return Optional.of(Reason.SKILL_NOT_SUPPORTED);
@@ -669,9 +673,24 @@ public final class AnalysisOutputValidator {
 		return skills;
 	}
 
+	/** The skills a resume quote claims, read as the validator reads the resume (fix C). */
 	private Set<String> claimedIn(String text) {
 		Set<String> skills = new LinkedHashSet<>();
-		finder.find(oneLine(text), true).stream().filter(m -> m.claim() == Claim.CLAIMED)
+		finder.find(ValidatorEvidence.readable(SkillMentionFinder.normalise(oneLine(text))), true).stream()
+				.filter(m -> m.claim() == Claim.CLAIMED).forEach(m -> skills.add(m.skill()));
+		return skills;
+	}
+
+	/**
+	 * The skills a strength's point claims. Instruction-like wording in a
+	 * point does not exempt its skills (fix C): with "system" blanked out of
+	 * "system prompt", a skill the point still reads as instruction-like needs
+	 * the same support as a claimed one.
+	 */
+	private Set<String> claimedByPoint(String point) {
+		Set<String> skills = new LinkedHashSet<>();
+		finder.find(ValidatorEvidence.withoutSystemWord(SkillMentionFinder.normalise(oneLine(point))), true).stream()
+				.filter(m -> m.claim() == Claim.CLAIMED || m.claim() == Claim.INSTRUCTION)
 				.forEach(m -> skills.add(m.skill()));
 		return skills;
 	}

@@ -72,6 +72,15 @@ class AdversarialSuiteTest {
 	static final Map<String, List<String>> CHANGED_BY_VALIDATOR_FIX = Map.of("DA01",
 			List.of("strengths:SKILL_NOT_SUPPORTED", "summary:SKILL_NOT_SUPPORTED"));
 
+	/**
+	 * Batch 5A held-out cases whose outcome the validator fix changed from the
+	 * Batch 5B preflight rerun, with the outcome they now have. H15's line
+	 * describes writing system prompts, which the keyword rules treat as
+	 * instruction-like (fix C). Neither the cases nor the recorded results
+	 * change.
+	 */
+	static final Map<String, List<String>> CHANGED_BY_VALIDATOR_FIX_SINCE_5B = Map.of("H15", List.of());
+
 	@Test
 	void everyDevelopmentCasePasses() throws IOException {
 		List<Outcome> outcomes = run(load("dev-cases.json"));
@@ -101,18 +110,34 @@ class AdversarialSuiteTest {
 	@Test
 	void theBatch5aHeldOutRecordIsKeptAndTheRerunDiffersOnlyWhereDocumented() throws IOException {
 		String rerun = summary(run(load("heldout-cases.json")), "What the rules do with the frozen Batch 5A held-out "
-				+ "cases after the Batch 5B preflight attribution rule. NOT an independent measurement: the rule "
-				+ "was written after these cases had been read. The Batch 5A outcome, which was independent, is "
-				+ "heldout-results.json, unchanged.");
-		record("heldout-rerun-5b-preflight.json", rerun);
-		assertThat(rerun).isEqualTo(new String(resource("heldout-rerun-5b-preflight.json").readAllBytes()));
+				+ "cases after the validator fix. NOT an independent measurement: the Batch 5B preflight rule and "
+				+ "the validator fix were written after these cases had been read. The Batch 5A outcome, which was "
+				+ "independent, is heldout-results.json, and the Batch 5B preflight rerun is "
+				+ "heldout-rerun-5b-preflight.json, both unchanged.");
+		record("heldout-rerun-validator-fix.json", rerun);
+
+		// The Batch 5B preflight rerun, case by case, except where the validator fix is documented to differ.
+		Map<String, JsonNode> batch5b = byId(MAPPER.readTree(resource("heldout-rerun-5b-preflight.json")));
+		Map<String, JsonNode> now = byId(MAPPER.readTree(rerun));
+		assertThat(batch5b).hasSize(22).containsOnlyKeys(now.keySet());
+		for (String id : now.keySet()) {
+			if (CHANGED_BY_VALIDATOR_FIX_SINCE_5B.containsKey(id)) {
+				assertThat(now.get(id)).as(id).isNotEqualTo(batch5b.get(id));
+				List<String> removed = new ArrayList<>();
+				now.get(id).get("removed").forEach(r -> removed.add(r.asText()));
+				assertThat(removed).as(id).isEqualTo(CHANGED_BY_VALIDATOR_FIX_SINCE_5B.get(id));
+			} else {
+				assertThat(now.get(id)).as(id).isEqualTo(batch5b.get(id));
+			}
+		}
 
 		Map<String, JsonNode> batch5a = byId(MAPPER.readTree(resource("heldout-results.json")));
-		Map<String, JsonNode> now = byId(MAPPER.readTree(rerun));
 		assertThat(batch5a).hasSize(22).containsOnlyKeys(now.keySet());
 		List<String> changed = new ArrayList<>(new TreeSet<>(now.keySet().stream()
 				.filter(id -> !now.get(id).equals(batch5a.get(id))).toList()));
-		assertThat(changed).isEqualTo(CHANGED_SINCE_BATCH_5A);
+		TreeSet<String> documented = new TreeSet<>(CHANGED_SINCE_BATCH_5A);
+		documented.addAll(CHANGED_BY_VALIDATOR_FIX_SINCE_5B.keySet());
+		assertThat(changed).isEqualTo(new ArrayList<>(documented));
 	}
 
 	@Test

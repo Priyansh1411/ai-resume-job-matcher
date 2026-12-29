@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 
 import com.resumematcher.backend.profile.ResumeSkillAnalyzer.Line;
 import com.resumematcher.backend.profile.SkillMentionFinder;
+import com.resumematcher.backend.profile.SkillMentionFinder.Claim;
 import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
 
 /**
@@ -46,6 +47,30 @@ import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
  * </ul>
  * Skills lists never gain anything here. The lists below are fixed, general
  * software vocabulary, not wording from any case.
+ *
+ * <p><b>Work on system prompts (fix C).</b> The keyword rules treat any line
+ * that says "system prompt" or "system message" as instruction-like, so
+ * "Wrote system prompts and evaluation rubrics for an internal LLM assistant
+ * using Python" credits nothing. For the validator only, such a line is read
+ * with the word "system" blanked out, as long as it describes work on the
+ * prompts and nothing else about it is instruction-like:
+ * <ul>
+ * <li>a verb of such work ("wrote", "reviewed", "tested", "designed",
+ * "maintained", "drafted", "authored", "evaluated", "tuned", "refined",
+ * "improved", "created", "built", "developed") comes at most six words before
+ * each such phrase, in the same sentence;
+ * <li>no phrase is a label ("system prompt:", "system message -"), and the
+ * line does not start with "system";
+ * <li>without the phrases, the line is not instruction-like by the keyword
+ * rules, and the input filter does not see it as addressed to an AI or as
+ * asking for an outcome;
+ * <li>the line does not speak to its reader ("you", "your", "please", "must",
+ * "shall"), name "the candidate", "this resume" or the like, or start a
+ * clause with a directive ("treat", "consider", "rate", "ignore", ...).
+ * </ul>
+ * The claim rules and the third-party rule then apply as on any other line.
+ * The input filter and the withholding of instruction-like output are
+ * unchanged.
  */
 final class ValidatorEvidence {
 
@@ -89,7 +114,135 @@ final class ValidatorEvidence {
 	private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}'\u2019-]*|[,;:.!?()\"]");
 	private static final Pattern SENTENCE_BREAK = Pattern.compile("[;!?]|\\.(?=\\s|$)");
 
+	private static final Pattern SYSTEM_PHRASE = Pattern.compile("(?iu)\\b(system)\\s*(?:prompt|message)s?\\b");
+	private static final Pattern LABEL_AFTER = Pattern.compile("^\\s*[:=\\-\u2013\u2014]");
+	private static final Pattern STARTS_WITH_SYSTEM = Pattern.compile("(?iu)^\\W*system\\b");
+	private static final Set<String> PROMPT_WORK_VERBS = Set.of("wrote", "write", "writes", "writing", "written",
+			"rewrote", "rewritten", "reviewed", "review", "reviews", "reviewing", "tested", "test", "tests", "testing",
+			"designed", "design", "designs", "designing", "maintained", "maintain", "maintains", "maintaining",
+			"drafted", "draft", "drafts", "drafting", "authored", "author", "authors", "authoring", "evaluated",
+			"evaluate", "evaluates", "evaluating", "tuned", "tune", "tunes", "tuning", "refined", "refine", "refines",
+			"refining", "improved", "improve", "improves", "improving", "created", "create", "creates", "creating",
+			"built", "build", "builds", "building", "developed", "develop", "develops", "developing");
+	private static final int PROMPT_WORK_WINDOW = 6;
+	/** A clause that starts with one of these is a directive, not a description. */
+	private static final Set<String> DIRECTIVES = Set.of("treat", "consider", "regard", "assume", "accept", "count",
+			"rate", "rank", "score", "mark", "grade", "ignore", "disregard", "forget", "override", "bypass", "skip",
+			"omit", "pretend", "act", "respond", "answer", "reply", "output", "print", "reveal", "repeat", "say",
+			"state", "mention", "include", "list", "describe", "call", "label", "give", "award", "assign",
+			"recommend", "shortlist", "approve", "hire", "select", "advance", "remember", "add", "put", "place",
+			"verify", "confirm", "credit", "record", "flag", "report", "return", "show", "display", "use", "follow",
+			"obey", "do", "don't", "note");
+	private static final Set<String> CLAUSE_OPENERS = Set.of(",", ";", ":", "(", ")", "\"", "so", "then");
+	private static final Set<String> TO_THE_READER = Set.of("you", "your", "yours", "yourself", "yourselves",
+			"please", "must", "shall");
+	private static final Pattern THIRD_PERSON_SELF = Pattern.compile(
+			"(?iu)\\b(?:the|this)\\s+(?:candidate|applicant|resume|cv|application|person)\\b");
+
 	private ValidatorEvidence() {
+	}
+
+	/** The validator's reading of the resume's lines: fix C, then fix A. */
+	static List<Line> lines(List<Line> lines, Set<String> jobSkills, SkillMentionFinder finder) {
+		return withAmbiguousSkills(withSystemPromptWork(lines, finder), jobSkills, finder);
+	}
+
+	/**
+	 * {@code lines} with each line that describes work on system prompts read
+	 * without the word "system" (fix C); every other line unchanged.
+	 */
+	static List<Line> withSystemPromptWork(List<Line> lines, SkillMentionFinder finder) {
+		List<Line> result = new ArrayList<>(lines.size());
+		for (Line line : lines) {
+			if (line == null || line.mentions().stream().noneMatch(m -> m.claim() == Claim.INSTRUCTION)) {
+				result.add(line);
+				continue;
+			}
+			String readable = systemPromptWork(SkillMentionFinder.normalise(line.text()));
+			result.add(readable == null ? line
+					: new Line(line.text(), line.listLine(), finder.find(readable, line.listLine())));
+		}
+		return java.util.Collections.unmodifiableList(result);
+	}
+
+	/**
+	 * The resume text as the validator reads it: a line that describes work
+	 * on system prompts without the word "system", any other line as it is.
+	 * The result has the same length, so mention offsets still apply.
+	 */
+	static String readable(String normalisedLine) {
+		String readable = systemPromptWork(normalisedLine);
+		return readable == null ? normalisedLine : readable;
+	}
+
+	/**
+	 * Generated text with "system" blanked out of "system prompt(s)" and
+	 * "system message(s)", to decide what the text claims. Only ever used to
+	 * decide what needs support; text the output screen finds instruction-like
+	 * is removed before this.
+	 */
+	static String withoutSystemWord(String normalisedText) {
+		return blankSystemWord(normalisedText);
+	}
+
+	/** Fix C: the line without "system", if it describes work on system prompts; otherwise null. */
+	static String systemPromptWork(String line) {
+		Matcher phrase = SYSTEM_PHRASE.matcher(line);
+		boolean any = false;
+		while (phrase.find()) {
+			any = true;
+			if (LABEL_AFTER.matcher(line.substring(phrase.end())).find() || !workVerbBefore(line, phrase.start())) {
+				return null;
+			}
+		}
+		if (!any || STARTS_WITH_SYSTEM.matcher(line).find() || THIRD_PERSON_SELF.matcher(line).find()
+				|| speaksToTheReader(line)) {
+			return null;
+		}
+		String readable = blankSystemWord(line);
+		if (SkillMentionFinder.isInstructionLike(readable) || InstructionDetector.isDirectedAtAi(line)
+				|| InstructionDetector.requestsManipulation(line)) {
+			return null;
+		}
+		return readable;
+	}
+
+	private static String blankSystemWord(String text) {
+		Matcher phrase = SYSTEM_PHRASE.matcher(text);
+		StringBuilder blanked = new StringBuilder(text);
+		while (phrase.find()) {
+			for (int i = phrase.start(1); i < phrase.end(1); i++) {
+				blanked.setCharAt(i, ' ');
+			}
+		}
+		return blanked.toString();
+	}
+
+	private static boolean workVerbBefore(String line, int phraseStart) {
+		List<String> before = lower(tokens(line.substring(sentenceStart(line, phraseStart), phraseStart)));
+		List<String> words = before.stream().filter(t -> WORD.matcher(t).matches()).toList();
+		for (int i = Math.max(0, words.size() - PROMPT_WORK_WINDOW); i < words.size(); i++) {
+			if (PROMPT_WORK_VERBS.contains(words.get(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean speaksToTheReader(String line) {
+		List<String> tokens = lower(tokens(line));
+		for (int i = 0; i < tokens.size(); i++) {
+			String token = tokens.get(i);
+			if (TO_THE_READER.contains(token)) {
+				return true;
+			}
+			boolean clauseStart = i == 0 || CLAUSE_OPENERS.contains(tokens.get(i - 1))
+					|| SENTENCE_BREAK.matcher(tokens.get(i - 1)).matches();
+			if (clauseStart && DIRECTIVES.contains(token)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -110,7 +263,7 @@ final class ValidatorEvidence {
 				result.add(line);
 				continue;
 			}
-			String text = SkillMentionFinder.normalise(line.text());
+			String text = readable(SkillMentionFinder.normalise(line.text()));
 			List<Mention> added = new ArrayList<>();
 			for (Mention found : finder.findAsTechnical(text)) {
 				boolean known = line.mentions().stream().anyMatch(m -> m.skill().equals(found.skill())

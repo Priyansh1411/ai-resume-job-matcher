@@ -455,7 +455,7 @@ public class GroundedAnalysisGenerator {
 	 */
 	Context context(String shownResume, DocumentTaint taint, Set<String> jobSkills) {
 		List<Line> lines = SkillAttribution.reattribute(
-				ValidatorEvidence.withAmbiguousSkills(resumeSkillAnalyzer.lines(shownResume), jobSkills, finder));
+				ValidatorEvidence.lines(resumeSkillAnalyzer.lines(shownResume), jobSkills, finder));
 		Set<String> claimed = new TreeSet<>();
 		Set<String> evidenced = new TreeSet<>();
 		Set<String> mentioned = new TreeSet<>();
