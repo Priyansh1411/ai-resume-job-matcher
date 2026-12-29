@@ -427,7 +427,8 @@ public final class AnalysisOutputValidator {
 			}
 			boolean listing = LISTING.matcher(clause).find();
 			for (Mention mention : mentions) {
-				if (mention.claim() != Claim.CLAIMED || refersToJob(clause, mention)) {
+				if (mention.claim() != Claim.CLAIMED || refersToJob(clause, mention)
+						|| SummaryAttribution.attributedElsewhere(clause, mentions, mention)) {
 					continue;
 				}
 				String skill = mention.skill();
