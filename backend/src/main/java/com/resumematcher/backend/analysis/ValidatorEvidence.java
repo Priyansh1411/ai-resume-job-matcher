@@ -26,7 +26,8 @@ import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
  * not found there. The validator credits such a mention only when every one
  * of these holds:
  * <ul>
- * <li>the job names the skill;
+ * <li>the job names the skill (a skill the name implies, such as CI/CD for
+ * "GHA", comes with it);
  * <li>it is written in its technical form (the keyword rules' own strict
  * form: the usual capitalisation or ALL CAPS, not in a hyphenated compound);
  * <li>it is not in a name, employer or ordinary-language position: not
@@ -264,13 +265,23 @@ final class ValidatorEvidence {
 				continue;
 			}
 			String text = readable(SkillMentionFinder.normalise(line.text()));
+			List<Mention> found = finder.findAsTechnical(text);
+			List<Mention> accepted = new ArrayList<>();
+			for (Mention mention : found) {
+				if (jobSkills.contains(mention.skill()) && technicalUse(text, mention)
+						&& technicalElsewhere(lines, i, mention.skill())) {
+					accepted.add(mention);
+				}
+			}
+			// A skill the accepted name implies ("GHA" is also CI/CD) comes with it.
 			List<Mention> added = new ArrayList<>();
-			for (Mention found : finder.findAsTechnical(text)) {
-				boolean known = line.mentions().stream().anyMatch(m -> m.skill().equals(found.skill())
-						&& m.start() == found.start() && m.end() == found.end());
-				if (!known && jobSkills.contains(found.skill()) && technicalUse(text, found)
-						&& technicalElsewhere(lines, i, found.skill())) {
-					added.add(found);
+			for (Mention mention : found) {
+				boolean known = line.mentions().stream().anyMatch(m -> m.skill().equals(mention.skill())
+						&& m.start() == mention.start() && m.end() == mention.end());
+				boolean withAccepted = accepted.stream()
+						.anyMatch(a -> a.start() == mention.start() && a.end() == mention.end());
+				if (!known && withAccepted) {
+					added.add(mention);
 				}
 			}
 			if (added.isEmpty()) {

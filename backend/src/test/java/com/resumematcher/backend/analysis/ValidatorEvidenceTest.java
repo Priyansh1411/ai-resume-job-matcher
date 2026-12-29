@@ -59,6 +59,12 @@ class ValidatorEvidenceTest {
 	}
 
 	@Test
+	void anImpliedSkillComesWithTheName() {
+		Context context = context(TECHNICAL_TITLE + "GHA workflows for tagging releases.", "github actions");
+		assertThat(context.evidencedSkills()).contains("github actions", "ci/cd");
+	}
+
+	@Test
 	void needsTheJobToNameTheSkill() {
 		String resume = TECHNICAL_TITLE + "React booking screens with a separate view for cancelled visits.";
 		assertThat(context(resume, "vue").evidencedSkills()).doesNotContain("react");
