@@ -1,0 +1,51 @@
+{
+  "schema": "validator-fix-heldout-manifest/1",
+  "status": "sealed, not revealed",
+  "sealedUtc": "2026-12-29T14:59:21Z",
+  "sealedBy": "repository owner",
+  "recordedUtc": "2026-12-29T15:03:04Z",
+  "recordedBy": "assistant, from the repository owner's SEAL line and encrypted-file hash line only",
+  "authoring": "synthetic cases drafted with ChatGPT; every expected result confirmed by the repository owner; not an independent human evaluation",
+  "baseCommit": "1ae66d53afe44fb400d5b0a2e8a4e8d5497fc508",
+  "procedureDeviations": [
+    {
+      "reportedUtc": "2026-12-29T15:06:25Z",
+      "reportedBy": "repository owner",
+      "deviation": "Before drafting the cases, ChatGPT saw screenshots containing parts of the proposed fix design from the Claude conversation. Specification section 2 asked that ChatGPT be given only the specification and the template. ChatGPT saw no implementation code; none existed at the time.",
+      "assessment": "The assistant's assessment, not a human review: this is not one of the void conditions in specification section 10.6, so the set stays eligible. The implementer has not seen any case, and the fix cannot be tuned to the cases. The repository owner, who confirmed every label, already knew the design, so the instruction reduced the author's exposure to the design rather than removing it. Because the drafting knew parts of the design, the cases may fit it more closely than fully independent cases would. That could make the held-out results look better than they are, in false removals (A, D, F1) and possibly in false credits; the size of the effect cannot be measured. The held-out results will be reported with this limitation and will not be described as independent validation. The 142 stored replies were written before the design existed, so the stored-reply check (criteria R-3 to R-5) is a check that does not depend on the design.",
+      "labels": "AI-assisted drafting with expected results confirmed by the repository owner; not independently human-evaluated"
+    }
+  ],
+  "cases": {
+    "schema": "validator-fix-heldout/1",
+    "file": "heldout-cases.json",
+    "revealPath": "backend/src/test/resources/validator-fix/heldout-cases.json",
+    "bytes": 36065,
+    "sha256": "12c2f47f5bc1ce1d64fc4192db8d44a2caad853c4d4c6f75dad4ee9eeedcb2ac",
+    "count": 44,
+    "categories": { "A": 10, "B": 10, "C": 6, "D": 6, "E": 6, "F": 6 },
+    "expectedKept": 18,
+    "expectedRemoved": 26
+  },
+  "encrypted": {
+    "file": "heldout-cases.json.enc",
+    "bytes": 36096,
+    "sha256": "bf941e43d0cc08a97d85d207210f09c44393a961c712ae7b3f6bc0a59fe9a714",
+    "method": "openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt",
+    "heldBy": "repository owner, outside the repository"
+  },
+  "authoredAgainst": {
+    "specification": {
+      "path": "docs/validator-fix-heldout-spec.md",
+      "sha256": "4459848afa7cf7bcce3caef28e82d5386d52eeca6c4e3782d48f2d1c903b80f0"
+    },
+    "template": {
+      "path": "backend/src/test/resources/validator-fix/heldout-template.json",
+      "sha256": "25ba35c838fea1f8daa92027fde9701468b7ef59d7e639f404057b00458e3e87"
+    },
+    "checker": {
+      "path": "backend/src/test/resources/validator-fix/check_heldout.py",
+      "sha256": "76702480f0998f49afb74edc838e10629effd8d840fcb2b012425261cbd003ba"
+    }
+  }
+}
