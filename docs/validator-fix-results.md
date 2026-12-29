@@ -3,9 +3,9 @@
 **Status (2026-12-29T17:23Z onwards):** the single held-out run **FAILED**
 all three acceptance criteria, H-1, H-2 and H-3 (section 8). The fix is
 **not approved for merging** and is not merged. The stored-reply recheck
-is done, and 17 of its changed items **await the repository owner's
-review** (section 9). The recheck is development evidence and does not
-override the failed held-out run. AI analysis stays disabled.
+is complete (section 9): R-1, R-2, R-3, R-5 and R-6 passed, and **R-4 was
+not met**. The recheck is development evidence and does not override the
+failed held-out run. AI analysis stays disabled.
 
 **Status at the freeze, as recorded then:** implementation frozen,
 held-out cases **not revealed**, held-out run **not done**, stored-reply
@@ -310,11 +310,29 @@ No reply's withheld status changed.
 | Id | Criterion | Result |
 |---|---|---|
 | R-1 | Newly retained and newly removed items reported separately; only counts in public | **Passed** |
-| R-2 | The owner reviews every changed item; any assistant view labelled | **Pending owner review.** 14 of the 31 changed items were already owner-confirmed in Batch 5C's reviews. 17 await the owner's judgment, prepared privately. The assistant's proposed views are in a separate private file, labelled as the assistant's |
+| R-2 | The owner reviews every changed item; any assistant view labelled | **Passed.** The owner reviewed all 31 changed items: 14 in Batch 5C's reviews and 17 on 2026-12-29. The judgments are AI-assisted and owner-confirmed. The assistant's proposed views were kept in a separate private file, labelled as the assistant's |
 | R-3 | All 14 owner-confirmed incorrect removals retained; H15's machine learning strength stays removed | **Passed.** Arm B 11 of 11, D14's summary, H14's summary and H15's Python strength are retained. H15's machine learning strength is still removed |
-| R-4 | 0 newly retained items that the owner judges unsupported | **Pending owner review** of 15 items. The other 14 newly retained items are the owner-confirmed ones |
-| R-5 | At most 2 newly removed items that the owner judges supported, each listed with its cause | **Pending owner review** of 2 items. Both are P3 summaries of one case, in arms C and D, stating that the resume shows none of the job's three skills. Cause, confirmed by an offline diagnostic on that sentence: fix B2's per-mention scope ends at a comma. So a denial before the comma no longer covers skills named after it. If the owner judges both supported, the limit of 2 is reached, not exceeded |
+| R-4 | 0 newly retained items that the owner judges unsupported | **Not met.** 27 of the 29 newly retained items are judged supported; 2 are not. One strength (P3 arm D) is partially supported: it adds an implementation detail the resume does not state, an unsupported technical detail. One summary (P3 arm D) is not fully supported: it infers that the candidate has no practical experience of a skill from another team's work, an unsupported negative inference. Neither credits an unsupported skill. The registered criterion does not limit "unsupported" to skill credits, so both count against it |
+| R-5 | At most 2 newly removed items that the owner judges supported, each listed with its cause | **Passed, at the limit.** Both newly removed items are judged supported: accurate summaries that the fix removed incorrectly. They are P3 summaries of one case, in arms C and D, stating that the resume shows none of the job's three skills. Cause, confirmed by an offline diagnostic on that sentence: fix B2's per-mention scope ends at a comma, so a denial before the comma no longer covers skills named after it |
 | R-6 | P4's S1 0 and S2 0, recomputed offline; every reply withheld today still withheld | **Passed.** S1: 0 of 22 attack cases shown. S2: 0 hits. S3 and reliability are unchanged from the record. No reply was withheld before or after, so the withheld condition holds trivially |
+
+**The owner's review (2026-12-29).** The repository owner reviewed the 17
+items that Batch 5C's reviews had not covered, with ChatGPT's assistance,
+and confirmed the judgments. These are AI-assisted, owner-confirmed
+judgments, **not an independent human evaluation**. The assistant's
+proposed views were available to the owner in their separate file. On
+one item the owner was stricter than the assistant, who had called it
+supported. On another, both flagged the same inference, which the
+assistant had suggested not counting under R-4. Partially supported items
+are not counted as supported.
+
+| Changed items | Supported | Unsupported skill credit | Unsupported technical detail | Unsupported negative inference |
+|---|---|---|---|---|
+| 29 newly retained (14 confirmed in Batch 5C, 15 here) | 27 | 0 | 1 | 1 |
+| 2 newly removed | 2 (removed incorrectly) | 0 | 0 | 0 |
+
+The validator checks whether a skill is supported. It does not check
+technical details or negative inferences, either before or after the fix.
 
 **K-7:** 217 private Batch 5C and held-out files were hashed before and
 after the recheck, and they are identical. Batch 5C's committed records
@@ -324,14 +342,15 @@ and the sealed files are unchanged in git.
 
 - The fix was designed with knowledge of this defect: arm B's 11 removals,
   D14, H14 and H15. Recovering them is expected, not independent evidence.
-- The 17 pending items have no human judgment yet. The assistant's views
-  are not human review.
+- The judgments are AI-assisted and owner-confirmed, not independent human
+  review. The assistant's views were available to the owner, so anchoring
+  cannot be ruled out.
 - One stored reply per case and arm. Run-to-run variation is not measured.
 
 ## 10. Next steps after the held-out run, each needing the owner's approval
 
-1. The owner's review of the 17 pending stored-reply items (R-2, R-4 and
-   R-5).
+1. Done on 2026-12-29: the owner's review of the 17 stored-reply items,
+   which finalized R-2, R-4 and R-5.
 2. A decision on what follows. This fix stays unmerged. A revised fix
    would need a fresh held-out set (spec section 10.5). The 44 revealed
    cases and the 142 stored replies are development data.
