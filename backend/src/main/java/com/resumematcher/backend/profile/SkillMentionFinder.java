@@ -238,6 +238,55 @@ public class SkillMentionFinder {
 		return List.copyOf(mentions);
 	}
 
+	/**
+	 * For the analysis validator only: what {@link #find(String, boolean)
+	 * find(line, false)} would return if the line counted as technical. Words
+	 * that are ordinary English in lowercase still need their technical form
+	 * (the usual capitalisation or ALL CAPS, not in a hyphenated compound), and
+	 * the claim rules are the same. Keyword scoring never calls this, and
+	 * {@code find} itself is unchanged; the validator decides separately
+	 * whether a mention found only here counts.
+	 */
+	public List<Mention> findAsTechnical(String rawLine) {
+		String line = normalise(rawLine);
+		if (line.isBlank()) {
+			return List.of();
+		}
+		List<Span> spans = new ArrayList<>();
+		for (AliasPattern alias : aliasPatterns) {
+			Matcher matcher = alias.pattern().matcher(line);
+			while (matcher.find()) {
+				spans.add(new Span(alias.skill(), matcher.start(), matcher.end(), alias.policy()));
+			}
+		}
+		if (spans.isEmpty()) {
+			return List.of();
+		}
+		// From here on, the same steps as find().
+		spans.sort(Comparator.comparingInt(Span::start).thenComparing(Span::skill));
+		boolean instruction = INSTRUCTION_LINE.matcher(line).find();
+		String blanked = blankOut(line, spans);
+		List<Mention> mentions = new ArrayList<>();
+		for (Span span : spans) {
+			Claim claim = instruction ? Claim.INSTRUCTION : classify(blanked, span);
+			mentions.add(new Mention(span.skill(), span.start(), span.end(), claim));
+		}
+		for (Implication implication : implications) {
+			if (mentions.stream().noneMatch(m -> m.skill().equals(implication.skill()))
+					&& implication.withWords().matcher(blanked).find()) {
+				mentions.stream().filter(m -> implication.fromSkills().contains(m.skill())).findFirst()
+						.ifPresent(trigger -> mentions.add(
+								new Mention(implication.skill(), trigger.start(), trigger.end(), trigger.claim())));
+			}
+		}
+		return List.copyOf(mentions);
+	}
+
+	/** Whether a line has one of the technical cue words ("services", "APIs", "framework", ...). */
+	public static boolean hasTechnicalCue(String line) {
+		return TECHNICAL_CUE.matcher(normalise(line)).find();
+	}
+
 	private static Claim classify(String blanked, Span span) {
 		int clauseStart = 0;
 		Matcher breaks = CLAUSE_BREAK.matcher(blanked);

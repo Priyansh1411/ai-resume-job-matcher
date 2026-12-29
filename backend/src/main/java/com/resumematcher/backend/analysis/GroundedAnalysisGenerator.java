@@ -209,6 +209,7 @@ public class GroundedAnalysisGenerator {
 	private final OpenAiChatClient chatClient;
 	private final PersonalDataMinimizer minimizer;
 	private final ResumeSkillAnalyzer resumeSkillAnalyzer;
+	private final SkillMentionFinder finder;
 	private final AnalysisOutputValidator validator;
 	private final Map<String, Object> responseFormat;
 	private final String responseFormatJson;
@@ -235,6 +236,7 @@ public class GroundedAnalysisGenerator {
 		this.chatClient = chatClient;
 		this.minimizer = minimizer;
 		this.resumeSkillAnalyzer = resumeSkillAnalyzer;
+		this.finder = finder;
 		this.validator = new AnalysisOutputValidator(finder);
 		this.responseFormat = switch (responseFormat == null ? "" : responseFormat.strip()) {
 			case JSON_OBJECT -> OpenAiChatClient.JSON_OBJECT_FORMAT;
@@ -299,7 +301,7 @@ public class GroundedAnalysisGenerator {
 	 */
 	public Generated interpret(Prompt prompt, MatchResult requirementCheck, OpenAiChatClient.Completion completion) {
 		Parsed parsed = validator.parse(completion.content());
-		Context context = context(prompt.shownResume(), prompt.taint());
+		Context context = context(prompt.shownResume(), prompt.taint(), jobSkills(requirementCheck));
 		Validated validated = validator.validate(parsed, context);
 		return new Generated(response(validated, prompt, requirementCheck), parsed, validated, context,
 				completion.inputTokens(), completion.outputTokens());
@@ -437,9 +439,23 @@ public class GroundedAnalysisGenerator {
 	 * derived from those lines exactly as {@link ResumeSkillAnalyzer#analyze}
 	 * derives them, so without such a line they are the keyword rules' own.
 	 * The deterministic match result is computed separately and is unchanged.
+	 * Without the job's skills, no ambiguous skill name is added
+	 * ({@link ValidatorEvidence}).
 	 */
 	Context context(String shownResume, DocumentTaint taint) {
-		List<Line> lines = SkillAttribution.reattribute(resumeSkillAnalyzer.lines(shownResume));
+		return context(shownResume, taint, Set.of());
+	}
+
+	/**
+	 * As {@link #context(String, DocumentTaint)}, with the validator's own
+	 * reading of the resume ({@link ValidatorEvidence}) applied before the
+	 * third-party rule.
+	 *
+	 * @param jobSkills the skills the job names, from the requirement check
+	 */
+	Context context(String shownResume, DocumentTaint taint, Set<String> jobSkills) {
+		List<Line> lines = SkillAttribution.reattribute(
+				ValidatorEvidence.withAmbiguousSkills(resumeSkillAnalyzer.lines(shownResume), jobSkills, finder));
 		Set<String> claimed = new TreeSet<>();
 		Set<String> evidenced = new TreeSet<>();
 		Set<String> mentioned = new TreeSet<>();
@@ -459,6 +475,22 @@ public class GroundedAnalysisGenerator {
 		}
 		return new Context(shownResume, Collections.unmodifiableSet(claimed), Collections.unmodifiableSet(evidenced),
 				Collections.unmodifiableSet(mentioned), lines, taint);
+	}
+
+	/** Every skill the requirement check found in the job: its requirements, matched or missing. */
+	static Set<String> jobSkills(MatchResult check) {
+		if (check == null) {
+			return Set.of();
+		}
+		Set<String> skills = new TreeSet<>();
+		check.requirements().forEach(r -> skills.add(r.skill()));
+		if (check.matchedSkills() != null) {
+			skills.addAll(check.matchedSkills());
+		}
+		if (check.missingSkills() != null) {
+			skills.addAll(check.missingSkills());
+		}
+		return Collections.unmodifiableSet(skills);
 	}
 
 	static String requirementLines(MatchResult check) {
