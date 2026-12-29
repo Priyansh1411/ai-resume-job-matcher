@@ -211,7 +211,8 @@ public final class AnalysisOutputValidator {
 	/** Saying a skill is listed or named, which is true of listed skills. */
 	private static final Pattern LISTING = Pattern.compile("(?iu)\\b(?:lists?|listed|listing|mentions?|mentioned"
 			+ "|names?|named|skills?\\s+(?:section|list)|keywords?)\\b");
-	private static final Set<String> JOB_WORDS = Set.of("role", "roles", "position", "positions", "job", "jobs",
+	// Not "jobs": "Go payment jobs" are batch jobs, not the job's skill (validator fix B2).
+	private static final Set<String> JOB_WORDS = Set.of("role", "roles", "position", "positions", "job",
 			"posting", "opening", "vacancy", "requirement", "requirements");
 
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\[(?:email|phone|link|name|removed|tag removed"

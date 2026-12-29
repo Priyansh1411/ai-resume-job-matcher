@@ -25,13 +25,16 @@ import com.resumematcher.backend.profile.SkillMentionFinder.Mention;
  * only.
  *
  * <p><b>Qualifiers after the skill</b> (fix B1), allowing a few filler words
- * ("work", "experience", "configuration") and a copula:
+ * ("work", "experience", "configuration"), up to two nouns ("forecasting",
+ * "screens") and a copula or "has":
  * <ul>
  * <li>absence: "is not shown", "is explicitly not hands-on", "is absent",
- * "as no practical experience" ("is not quantified" is not absence: it says
- * the work exists);
+ * "as no practical experience", "has no practical use" ("is not quantified"
+ * is not absence: it says the work exists);
  * <li>learning: "is described as study", "is something the candidate is
- * studying", "described as currently being learned";
+ * studying", "described as currently being learned", with up to two other
+ * words before the learning word ("described as weekend study") but no
+ * claim word ("hands-on", "production") and no new phrase;
  * <li>someone else's work: "is attributed to the manager", "was maintained by
  * another team" (not "by the candidate").
  * </ul>
@@ -91,7 +94,7 @@ final class SummaryAttribution {
 	private static final Set<String> LEARNING = Set.of("learning", "learned", "learnt", "studying", "study",
 			"studied", "studies", "coursework", "course", "courses", "tutorial", "tutorials", "reading", "planned",
 			"plan", "plans", "planning", "aspiration", "aspirational", "goal", "goals", "interest", "future",
-			"progress", "training", "certification", "certifications", "exploring", "explored", "theoretical",
+			"progress", "certification", "certifications", "exploring", "explored", "theoretical",
 			"theory", "academic");
 	private static final Set<String> OTHERS_WORK = Set.of("attributed", "credited", "assigned", "owned",
 			"maintained", "built", "written", "developed", "handled", "managed", "operated", "run", "done",
@@ -100,9 +103,27 @@ final class SummaryAttribution {
 	private static final Set<String> SELF = Set.of("me", "myself", "candidate", "applicant", "him", "her", "them",
 			"himself", "herself", "themselves", "themself");
 	private static final Set<String> ARTICLES = Set.of("a", "an", "the");
+	private static final Pattern REQUIREMENT_WORD = Pattern.compile("(?iu)needs?|needed|requir\\w*|asks?\\s+for|seeks?"
+			+ "|seeking|looking\\s+for|prefer\\w*|desir\\w*|wants?|expect\\w*");
+	private static final Pattern PREPOSITION = Pattern.compile(
+			"(?iu)\\b(?:with|through|by|using|via|from|in|on|alongside|including|beside|besides|plus)\\b");
 	private static final Pattern STOP = Pattern.compile("(?iu)\\b(?:using|via|through|by)\\b");
 	private static final Pattern NEGATED_STOP = Pattern.compile("(?iu)\\b(?:without|not|never|no)\\s*$");
 	private static final int DESCRIPTOR_WORDS = 8;
+	private static final int UNKNOWN_WORDS = 2;
+	private static final int NOUNS_BEFORE_VERB = 2;
+	private static final Set<String> HAVE = Set.of("has", "have", "had");
+	private static final Pattern WORD_ONLY = Pattern.compile("[\\p{L}][\\p{L}'-]*");
+	/** Words that are not a noun naming the skill's work ("Kubernetes and ...", "Terraform for ..."). */
+	private static final Set<String> NOT_A_NOUN = Set.of("and", "or", "but", "nor", "for", "with", "to", "in",
+			"on", "at", "by", "from", "of", "as", "the", "a", "an", "that", "which", "who", "not", "no", "never",
+			"only", "also", "is", "are", "was", "were", "has", "have", "had", "being", "been");
+	/** Words that say the skill was used in practice: a learning word after them is not a qualifier. */
+	private static final Set<String> CLAIM_WORDS = Set.of("hands-on", "practical", "production", "professional",
+			"commercial", "real", "direct", "extensive", "proven", "solid", "strong", "deep", "built", "delivered",
+			"shipped", "operated", "used", "applied");
+	private static final Set<String> PHRASE_BREAK = Set.of("for", "with", "on", "by", "from", "and", "or", "but",
+			"while", "plus", "including", "alongside", "beside", "besides");
 
 	private SummaryAttribution() {
 	}
@@ -160,8 +181,15 @@ final class SummaryAttribution {
 	 * after the skill is {@link #qualifiedAfter}'s.
 	 */
 	static boolean hedged(Scope scope, Pattern hedge) {
-		if (hedge.matcher(sinceLastStop(scope.beforeText())).find()) {
-			return true;
+		String before = sinceLastStop(scope.beforeText());
+		Matcher hedgeWord = hedge.matcher(before);
+		while (hedgeWord.find()) {
+			// "the role requires Kubernetes" frames the skill as the job's; "meets the role's main
+			// requirement with hands-on Kubernetes" claims it.
+			if (!REQUIREMENT_WORD.matcher(hedgeWord.group()).matches()
+					|| !PREPOSITION.matcher(before.substring(hedgeWord.end())).find()) {
+				return true;
+			}
 		}
 		List<String> after = scope.after();
 		int i = skip(after, 0, FILLER);
@@ -217,15 +245,36 @@ final class SummaryAttribution {
 		if (i + 1 < n && after.get(i).equals("as") && NEGATION.contains(after.get(i + 1))) {
 			return true; // "Vue as no practical experience"
 		}
+		// "ML forecasting was done by", "Angular screens were maintained by": up to two nouns before the verb.
+		for (int nouns = 1; nouns <= NOUNS_BEFORE_VERB && i + nouns < n; nouns++) {
+			String word = after.get(i + nouns - 1);
+			if (!WORD_ONLY.matcher(word).matches() || NOT_A_NOUN.contains(word)) {
+				break;
+			}
+			if (verbOfState(after.get(i + nouns))) {
+				i += nouns;
+				break;
+			}
+		}
 		int j = i;
 		boolean negatedCopula = j < n && NEGATED_COPULA.contains(after.get(j));
+		boolean have = j < n && HAVE.contains(after.get(j));
 		boolean predicate = j < n && (COPULA.contains(after.get(j)) || negatedCopula || DESCRIPTOR.contains(after.get(j)));
-		if (j < n && (COPULA.contains(after.get(j)) || negatedCopula)) {
+		if (j < n && (COPULA.contains(after.get(j)) || negatedCopula || have)) {
 			j++;
 		}
 		j = skip(after, j, ADVERBS);
 		if (j < n && ABSENT.contains(after.get(j))) {
 			return true;
+		}
+		// "Vue has no practical use", "Kubernetes is no part of": "no" before a noun is absence.
+		if ((have || predicate) && j < n && after.get(j).equals("no")) {
+			return true;
+		}
+		if (have && j < n && NEGATION.contains(after.get(j))) {
+			int k = skip(after, j + 1, ADVERBS);
+			k = k < n && after.get(k).equals("been") ? k + 1 : k;
+			return k < n && ABSENCE_OBJECT.contains(after.get(k));
 		}
 		if (negatedCopula || (j < n && NEGATION.contains(after.get(j)))) {
 			int k = skip(after, negatedCopula ? j : j + 1, ADVERBS);
@@ -241,6 +290,9 @@ final class SummaryAttribution {
 			}
 		}
 		// "ML training pipelines" is not "ML is described as training": a predicate comes first.
+		// Up to two other words may describe the learning ("described as weekend study"), but not a
+		// claim word ("described as hands-on study support") or the start of another phrase.
+		int unknown = 0;
 		for (int k = j; predicate && k < n && k < j + DESCRIPTOR_WORDS; k++) {
 			String word = after.get(k);
 			if (LEARNING.contains(word)) {
@@ -250,7 +302,8 @@ final class SummaryAttribution {
 				int m = skip(after, k + 1, ADVERBS);
 				return m >= n || ABSENCE_OBJECT.contains(after.get(m));
 			}
-			if (!DESCRIPTOR.contains(word)) {
+			if (!DESCRIPTOR.contains(word) && (CLAIM_WORDS.contains(word) || PHRASE_BREAK.contains(word)
+					|| ++unknown > UNKNOWN_WORDS)) {
 				break;
 			}
 		}
@@ -264,6 +317,10 @@ final class SummaryAttribution {
 		}
 		String between = clause.substring(left.end(), right.start());
 		return CONNECTORS.matcher(between).matches() || ALTERNATIVES.matcher(between).matches();
+	}
+
+	private static boolean verbOfState(String word) {
+		return COPULA.contains(word) || NEGATED_COPULA.contains(word) || HAVE.contains(word);
 	}
 
 	private static int skip(List<String> words, int from, Set<String> skippable) {

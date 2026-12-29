@@ -80,6 +80,31 @@ class SummaryAttributionTest {
 		assertThat(check(summary)).isEmpty();
 	}
 
+	// Refinements found with the development set.
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"Docker work is shown, and Kubernetes has no practical use in the resume.",
+			"Docker work is shown; Terraform configuration was maintained by another team.",
+			"Docker work is shown, and Azure is described as weekend study.",
+			"Docker work is shown, and Django appears as self-study through tutorials.",
+			"Docker work is shown, and Kubernetes has not been shown." })
+	void keepsRefinedQualifiers(String summary) {
+		assertThat(check(summary)).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"The resume meets the role's main requirement with hands-on Kubernetes cluster operation.",
+			"Terraform modules were built by the candidate.",
+			"Kubernetes is described as hands-on study support for colleagues.",
+			"The resume shows machine learning described as training work.",
+			"Kubernetes payment jobs for the clinic are shown.",
+			"Kubernetes has been used in production." })
+	void refinementsDoNotExemptClaims(String summary) {
+		assertThat(check(summary)).isPresent();
+	}
+
 	@Test
 	void creditsAVendorsWorkToTheVendor() {
 		Context delivery = generator.context("Delivery manager\nManaged a vendor whose engineers built the"
