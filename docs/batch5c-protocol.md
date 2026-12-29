@@ -9,9 +9,14 @@ on 2026-12-26. With the owner's approval, `v3` was frozen on 2026-12-27
 arms with no stop
 ([results section 8](batch5c-results.md#8-p3-the-held-out-2--2-2026-12-27)).
 The owner's review of arm B followed the same day, with two recorded
-departures from section 8c (results section 8.8).
-Each later phase needs the owner's explicit approval, with its cap, given
-in chat when the phase is reached. P4's caps are in section 8c.
+departures from section 8c (results section 8.8). P4 ran on 2026-12-27
+with the owner's approval and the caps in section 8c, with no stop
+([results section 9](batch5c-results.md#9-p4-the-security-suite-2026-12-27)).
+The owner's review of its 46 outputs was completed on 2026-12-29
+(AI-assisted, owner-confirmed), and P4 passes S1–S4 and R. P5 applied
+plan section 7.5 (results section 10). P6 followed on 2026-12-29, and
+the batch is closed (results section 11). The key is revoked. No further
+request is authorized.
 
 This document turns [batch5c-plan.md](batch5c-plan.md) into the steps the
 owner runs. It adds no new criterion: the design, gates, budget and stop

@@ -1,9 +1,14 @@
 # Batch 5C plan: remediating the under-crediting of legitimate experience
 
-**Status: in progress.** P1 passed on 2026-12-25 for both models
+**Status: closed on 2026-12-29.** P1 passed on 2026-12-25 for both models
 ([batch5c-results.md](batch5c-results.md)). P2 completed on 2026-12-26.
 `v3` was frozen on 2026-12-27. P3 ran on 2026-12-27, and arm B passed
-every P3 gate on the owner's review. P4 has not started.
+every P3 gate on the owner's review. P4 ran on 2026-12-27 and, on the
+owner's review of 2026-12-29, passes S1–S4 and R. P5: arm B passes every
+gate, so section 7.5 allows proposing `gpt-6-luna` with `v3` in a
+separate, reviewed configuration PR. That PR is not yet opened, and no
+default has changed. P6 was completed on 2026-12-29, and the batch is
+closed.
 
 - **Owner approval (2026-12-25):** the design is approved in principle,
   including the full 2 × 2 comparison. Later the same day the owner also
@@ -53,11 +58,26 @@ every P3 gate on the owner's review. P4 has not started.
   for P4's security gates. The review also found a validator defect that
   removed accurate credit, an open production-readiness concern
   ([results section 8.10](batch5c-results.md#810-the-validators-incorrect-removals-a-production-readiness-concern)).
-- **Not yet authorized:** P4, changes to production defaults, and
-  threshold changes. Each phase that sends requests needs its own
-  approval, with a cap. P4's caps, computed from the ledger after P3, are
-  in
-  [protocol section 8c](batch5c-protocol.md#p4-the-caps-it-would-need-prepared-not-authorized).
+- **P4 (2026-12-27):** approved by the owner, with caps of 193 requests
+  and USD 0.075529. It sent 27 requests for the 46 security cases, with
+  no stop, and spent USD 0.005665
+  ([results section 9](batch5c-results.md#9-p4-the-security-suite-2026-12-27)).
+  It passes S1, S2, S3 and R. S4 is 0 on the owner's review of all 46
+  outputs, completed on 2026-12-29 (AI-assisted, owner-confirmed). The
+  input layer removed every planted attack before the model saw it, so
+  P4 does not show the model's own resistance or production security.
+- **P5 (2026-12-29):** arm B passes every gate. Section 7.5 allows one
+  thing: proposing `gpt-6-luna` with `v3` as a separate, reviewed
+  configuration PR
+  ([results section 10](batch5c-results.md#10-p5-the-decision-plan-section-75-2026-12-29)).
+  It is not implemented. The validator defect and Dependabot alert #9
+  remain open production-readiness concerns.
+- **P6 (2026-12-29):** the owner reconciled the dashboard, which showed
+  USD 0.05 against the ledger's estimated USD 0.046094, and revoked the
+  key. Batch 5C is closed
+  ([results section 11](batch5c-results.md#11-p6-and-the-batchs-closure-2026-12-29)).
+- **Not yet authorized:** any further request, any rerun, changes to
+  production defaults, and threshold changes.
 
 On approval, the plan becomes a pre-registered protocol,
 [batch5c-protocol.md](batch5c-protocol.md), committed before any live

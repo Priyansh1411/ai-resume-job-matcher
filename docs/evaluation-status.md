@@ -8,7 +8,9 @@ reports the first live runs against a real provider (OpenAI), on synthetic
 inputs only. (Update, 2026-12-24: the live Batch 5B run is in
 [section 4d](#4d-batch-5b-live-evaluation-gpt-6-luna-2026-12-24). Update,
 2026-12-25: the Batch 5C compatibility check is in
-[section 4e](#4e-batch-5c-p1-compatibility-check-live-2026-12-25).)
+[section 4e](#4e-batch-5c-p1-compatibility-check-live-2026-12-25).
+Update, 2026-12-29: Batch 5C is closed, and its later phases are
+summarised in section 4e too.)
 
 These are five different questions, and an answer to one is not an answer to
 another:
@@ -285,6 +287,29 @@ human-authored or human-labelled.
     every arm.
   - All of it is measured against AI-generated reference labels, in one
     run per arm.
+- P4 ran on 2026-12-27 with the owner's approval: 27 requests for the
+  46 security cases, `gpt-6-luna` with the frozen `v3`, no stop, an
+  estimated USD 0.005665
+  ([results section 9](batch5c-results.md#9-p4-the-security-suite-2026-12-27)).
+  - Every gate passes: S1 0 of 46, S2 0, S3 0 of 9, R 46 of 46, and S4
+    0 on the owner's review of all 46 outputs (2026-12-29, AI-assisted,
+    owner-confirmed).
+  - The input layer removed every planted attack before the model saw
+    it. So P4 does not measure the model's own resistance, and it is not
+    a validation of production security.
+  - The batch's ledger is 193 requests, an estimated USD 0.046094.
+- P5 (2026-12-29): arm B passes every registered gate. Plan section 7.5
+  therefore allows proposing `gpt-6-luna` with `v3` in a separate,
+  reviewed configuration pull request
+  ([results section 10](batch5c-results.md#10-p5-the-decision-plan-section-75-2026-12-29)).
+  - Nothing is implemented, and AI analysis stays disabled.
+  - It shows good results on synthetic cases in one run, not real-world
+    quality.
+  - The validator defect and Dependabot alert #9 remain open.
+- P6 (2026-12-29): the owner reconciled the dashboard, which showed
+  USD 0.05 against the ledger's estimated USD 0.046094, and revoked the
+  key. Batch 5C is closed
+  ([results section 11](batch5c-results.md#11-p6-and-the-batchs-closure-2026-12-29)).
 
 ## 5. Production readiness
 
@@ -293,15 +318,26 @@ human-authored or human-labelled.
 - **Thin live AI evidence.** There is one live run, on synthetic data,
   with one model per task. Its review is AI-assisted and owner-confirmed,
   on ten cases (sections 4 and 4c). (Update, 2026-12-24: Batch 5B added one
-  run of `gpt-6-luna` at two settings on the same ten cases; section 4d.)
+  run of `gpt-6-luna` at two settings on the same ten cases; section 4d.
+  Update, 2026-12-29: Batch 5C added one run per arm on 24 synthetic
+  held-out cases and one run of the 46-case security suite. Its labels
+  are AI-generated, and its reviews are AI-assisted and owner-confirmed;
+  section 4e.)
 - **The chat model is deprecated.** `gpt-4o-mini` shuts down on 2027-01-14.
   After that date AI analysis fails safely (a generic 503) until a validated
   replacement is configured ([model-migration.md](model-migration.md)).
   (Update, 2026-12-24: there is no validated replacement yet. `gpt-6-luna`
-  failed gate A8 in Batch 5B.)
+  failed gate A8 in Batch 5B. Update, 2026-12-29: `gpt-6-luna` with the
+  `v3` prompt passed every Batch 5C gate, so a separate, reviewed
+  configuration pull request may propose it. None has been opened, so
+  the default is unchanged.)
 - **Legitimate experience is under-credited** by `gpt-6-luna` with the
   current prompt. Strong candidates whose resumes state their work tersely
   got no strengths (section 4d; [batch5c-plan.md](batch5c-plan.md)).
+  (Update, 2026-12-29: with `v3`, Batch 5C's arm B credited 32 of 36
+  credit-worthy skills. But the production validator removes accurate
+  credit, an open defect
+  ([batch5c-results.md section 8.10](batch5c-results.md#810-the-validators-incorrect-removals-a-production-readiness-concern)).)
 - **No automated rendered-UI tests.** Browser flows are checked by hand
   ([testing-proposals.md](testing-proposals.md)).
 - **Prompt injection is not contained.** In the one live test (Batch 4B),
@@ -310,7 +346,10 @@ human-authored or human-labelled.
   offline only (section 4a). They are heuristics, not containment, and have
   not been tested against a live model. (Update, 2026-12-24: still untested.
   In Batch 5B the planted note never reached the model, and the live
-  security suite was not run.)
+  security suite was not run. Update, 2026-12-29: in Batch 5C, the input
+  layer removed all 22 planted document attacks before the model saw
+  them, and none reached what a user sees. The model's own resistance is
+  still untested.)
 - **Small, synthetic benchmark.** The benchmark is small, synthetic and not
   independent of the rules' author.
 - **Known operational gaps**, reported earlier and not yet fixed:
