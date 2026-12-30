@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -21,7 +23,20 @@ class JwtAuthenticationFilterTest {
 	private final JwtService jwtService = new JwtService("test-only-jwt-signing-secret-must-be-at-least-32-bytes", 24);
 	private final InMemoryRevokedTokenStore revokedTokenStore = new InMemoryRevokedTokenStore();
 	private final TokenRevocationService tokenRevocationService = InMemoryRevokedTokenStore.service(revokedTokenStore);
-	private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtService, tokenRevocationService);
+	// Accounts deleted so far; every other account exists. Set to fail when
+	// accountCheckFailure is non-null, as an unreachable database would.
+	private final Set<String> deletedAccounts = new HashSet<>();
+	private RuntimeException accountCheckFailure;
+	private int accountChecks;
+	private final AccountExistenceCheck accountExistenceCheck = userId -> {
+		accountChecks++;
+		if (accountCheckFailure != null) {
+			throw accountCheckFailure;
+		}
+		return !deletedAccounts.contains(userId);
+	};
+	private final JwtAuthenticationFilter filter =
+			new JwtAuthenticationFilter(jwtService, tokenRevocationService, accountExistenceCheck);
 
 	@AfterEach
 	void clearSecurityContext() {
@@ -191,6 +206,78 @@ class JwtAuthenticationFilterTest {
 		// unauthenticated, as for any invalid token.
 		assertThat(response.getStatus()).isEqualTo(200);
 		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+	}
+
+	@Test
+	void leavesTheSecurityContextEmptyWhenTheTokensAccountHasBeenDeleted() throws Exception {
+		String token = jwtService.generateToken("user-1");
+		deletedAccounts.add("user-1");
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes");
+		request.addHeader("Authorization", "Bearer " + token);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		// Treated exactly like a revoked token: unauthenticated, and the chain
+		// continues, so SecurityConfiguration answers 401 where it's required.
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		assertThat(chain.getRequest()).isNotNull();
+		assertThat(response.getStatus()).isEqualTo(200);
+	}
+
+	@Test
+	void anotherAccountsDeletionDoesNotAffectThisToken() throws Exception {
+		String token = jwtService.generateToken("user-1");
+		deletedAccounts.add("user-2");
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes");
+		request.addHeader("Authorization", "Bearer " + token);
+
+		filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+		assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isEqualTo("user-1");
+	}
+
+	@Test
+	void answers503AndStopsTheChainWhenWhetherTheAccountExistsCannotBeDetermined() throws Exception {
+		String token = jwtService.generateToken("user-1");
+		accountCheckFailure = new AccountStatusUnavailableException("lookup failed",
+				new DataAccessResourceFailureException("database unreachable"));
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes");
+		request.addHeader("Authorization", "Bearer " + token);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		// Fails closed, as for an unknown revocation status: a token whose account
+		// may be gone is never treated as valid.
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		assertThat(chain.getRequest()).isNull();
+		assertThat(response.getStatus()).isEqualTo(503);
+		assertThat(response.getContentAsString())
+				.isEqualTo("{\"error\":\"Authentication is temporarily unavailable. Please try again shortly.\"}");
+		assertThat(response.getContentAsString()).doesNotContain("database unreachable");
+	}
+
+	@Test
+	void aRevokedOrInvalidTokenNeverReachesTheAccountCheck() throws Exception {
+		String revoked = jwtService.generateToken("user-1");
+		tokenRevocationService.revoke(jwtService.validateAndGetClaims(revoked).orElseThrow());
+		accountCheckFailure = new AccountStatusUnavailableException("lookup failed",
+				new DataAccessResourceFailureException("database unreachable"));
+
+		for (String token : new String[] { revoked, "not-a-real-token" }) {
+			MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes");
+			request.addHeader("Authorization", "Bearer " + token);
+			MockHttpServletResponse response = new MockHttpServletResponse();
+
+			filter.doFilter(request, response, new MockFilterChain());
+
+			assertThat(response.getStatus()).isEqualTo(200);
+			assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		}
+		assertThat(accountChecks).isZero();
 	}
 
 }

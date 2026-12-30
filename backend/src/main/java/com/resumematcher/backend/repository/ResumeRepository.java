@@ -43,4 +43,13 @@ public interface ResumeRepository extends JpaRepository<Resume, String> {
 	@Query("delete from Resume r where r.id = :id and r.ownerId = :ownerId")
 	int deleteByIdAndOwnerId(@Param("id") String id, @Param("ownerId") String ownerId);
 
+	/**
+	 * Deletes every resume belonging to {@code ownerId}, in one statement, and
+	 * returns how many went. Their profiles and skills go with them through the
+	 * same ON DELETE CASCADE foreign keys as above. Used by account deletion.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("delete from Resume r where r.ownerId = :ownerId")
+	int deleteAllByOwnerId(@Param("ownerId") String ownerId);
+
 }
