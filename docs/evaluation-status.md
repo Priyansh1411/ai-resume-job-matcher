@@ -358,7 +358,9 @@ human-authored or human-labelled.
   - nginx resolves the backend only at startup;
   - compose publishes MySQL and nginx on all interfaces;
   - the metrics endpoint needs any authenticated user rather than a role.
-- **No account deletion or password reset** (see [privacy.md](privacy.md)).
+- **No password reset** (see [privacy.md](privacy.md)). Account deletion
+  exists; backups, if an operator adds them, keep deleted data until they
+  expire ([privacy.md](privacy.md#backups-and-deleted-data)).
 - **Best-effort personal-data minimisation**, not anonymisation:
   names written differently, addresses and employers can reach the provider
   when a user opts in.
