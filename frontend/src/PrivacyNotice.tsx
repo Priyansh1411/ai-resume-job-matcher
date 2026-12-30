@@ -14,7 +14,7 @@ function PrivacyNotice() {
         </li>
         <li>
           <strong>Kept:</strong> the extracted text, the detected details and skills, and the
-          file&apos;s name, type and size, until you delete the resume. The original file is not
+          file&apos;s name, type and size, until you delete the resume or your account. The original file is not
           stored, and match results, AI analyses and job descriptions are not saved.
         </li>
         <li>
@@ -26,8 +26,11 @@ function PrivacyNotice() {
         </li>
         <li>
           <strong>Deleting</strong> a resume under My Resumes permanently removes its text, details
-          and skills from this application. It does not recall anything already sent to an AI
-          provider, or remove your account.
+          and skills from this application&apos;s database. Deleting your account under Delete
+          Account does the same for every resume in it, removes your email address and password
+          hash, and logs out all your sessions. Neither recalls anything already sent to an AI
+          provider, or anything in a backup the server&apos;s operator has made. Deleting your
+          account needs your current password, and there is no password reset.
         </li>
       </ul>
     </section>

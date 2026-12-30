@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { localStorageTokenStorage } from './tokenStorage'
 import type { TokenStorage } from './tokenStorage'
 import { AuthError, loginUser, logoutUser, registerUser } from './authApi'
+import { ACCOUNT_DELETED_NOTICE } from './accountDeletion'
 
 export type AuthMode = 'login' | 'register'
 
@@ -9,11 +10,14 @@ export function useAuth(tokenStorage: TokenStorage = localStorageTokenStorage) {
   const [token, setToken] = useState<string | null>(() => tokenStorage.getToken())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  // A non-error message for the login screen, such as "your account was deleted".
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null)
 
   const submit = useCallback(
     async (mode: AuthMode, email: string, password: string): Promise<boolean> => {
       setIsSubmitting(true)
       setErrorMessage(null)
+      setNoticeMessage(null)
 
       try {
         const result = mode === 'login' ? await loginUser(email, password) : await registerUser(email, password)
@@ -40,20 +44,33 @@ export function useAuth(tokenStorage: TokenStorage = localStorageTokenStorage) {
     tokenStorage.clearToken()
     setToken(null)
     setErrorMessage(null)
+    setNoticeMessage(null)
   }, [tokenStorage])
 
   const handleUnauthorized = useCallback(() => {
     tokenStorage.clearToken()
     setToken(null)
     setErrorMessage('Your session has expired. Please log in again.')
+    setNoticeMessage(null)
+  }, [tokenStorage])
+
+  // The server has deleted the account and ended all its sessions, so there
+  // is nothing to log out from: just forget the token.
+  const handleAccountDeleted = useCallback(() => {
+    tokenStorage.clearToken()
+    setToken(null)
+    setErrorMessage(null)
+    setNoticeMessage(ACCOUNT_DELETED_NOTICE)
   }, [tokenStorage])
 
   return {
     isAuthenticated: token !== null,
     isSubmitting,
     errorMessage,
+    noticeMessage,
     submit,
     logout,
     handleUnauthorized,
+    handleAccountDeleted,
   }
 }
