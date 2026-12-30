@@ -1,8 +1,9 @@
-"""Listing and deleting one's own resumes through the real stack: only the
-owner sees or deletes a resume, deletion removes the text, profile and skills
-from MySQL, and the uploaded file itself is never written anywhere lasting.
-Synthetic accounts and documents only - this suite deletes nothing it did not
-create in this run."""
+"""Listing and deleting one's own resumes, and deleting one's own account,
+through the real stack: only the owner sees or deletes a resume, deletion
+removes the text, profile and skills from MySQL, account deletion removes the
+account with all of it and ends every session of the account, and the
+uploaded file itself is never written anywhere lasting. Synthetic accounts
+and documents only - this suite deletes nothing it did not create in this run."""
 import json
 import os
 import sys
@@ -10,8 +11,8 @@ import threading
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from harness import (BACKEND_JD, check, compose, mysql, record, recreate_backend, register, request,  # noqa: E402
-                     unique_email, upload)
+from harness import (BACKEND_JD, check, claims_of, compose, login, mysql, record, recreate_backend,  # noqa: E402
+                     register, request, unique_email, upload)
 
 AREA = "privacy"
 PW = "Synth-privacy-Passw0rd"
@@ -116,9 +117,131 @@ else:
     check("PV14", AREA, "No uploaded file (or multipart temp file) left on the backend's filesystem", not found,
           f"files found: {found} (search verified: it finds {sanity[0]})")
 
+# ---------------------------------------------------------------- account deletion
+
+def delete_account(token, password=PW, confirmation="DELETE"):
+    return request("DELETE", "/api/account", {"currentPassword": password, "confirmation": confirmation},
+                   token=token)
+
+
+def account_rows(user_id):
+    return int(mysql(f"SELECT COUNT(*) FROM users WHERE id = '{user_id}'")[0][0])
+
+
+def owned_rows(user_id):
+    return {t: int(mysql(f"SELECT COUNT(*) FROM {t} WHERE "
+                         + ("owner_id" if t == "resumes" else "resume_id IN (SELECT id FROM resumes WHERE owner_id")
+                         + f" = '{user_id}'" + ("" if t == "resumes" else ")"))[0][0])
+            for t in ("resumes", "resume_profiles", "resume_skills")}
+
+
+email_c = unique_email("privacy-c")
+tok_c = register(email_c, PW).json["token"]
+user_c = claims_of(tok_c)["sub"]
+resume_c = upload(tok_c, "resume_relevant.pdf").json["id"]
+upload(tok_c, "resume_partial.docx")
+tok_c2 = login(email_c, PW).json["token"]
+tok_c3 = login(email_c, PW).json["token"]
+before_c = owned_rows(user_c)
+# Another account with a resume of its own, to check it survives C's deletion.
+resume_b = upload(tok_b, "resume_relevant.pdf").json["id"]
+
+r1 = request("DELETE", "/api/account", {"currentPassword": PW, "confirmation": "DELETE"})
+r2 = request("DELETE", "/api/account", {"currentPassword": PW, "confirmation": "DELETE"}, token="not-a-real-token")
+check("PV16", AREA, "Account deletion requires a valid token -> 401, nothing deleted",
+      r1.status == 401 and r2.status == 401 and account_rows(user_c) == 1, f"none={r1.status} garbage={r2.status}")
+
+r = delete_account(tok_c, password="not-the-password")
+still = request("GET", "/api/resumes", token=tok_c)
+check("PV17", AREA, "Incorrect current password -> 403 JSON, nothing deleted, the session keeps working",
+      r.status == 403 and r.err() == "Current password is incorrect" and account_rows(user_c) == 1
+      and owned_rows(user_c) == before_c and still.status == 200, f"{r.short()}; list={still.status}")
+
+bad = [delete_account(tok_c, confirmation=c).status for c in ("", "delete", "DELETE ", "yes")]
+missing = request("DELETE", "/api/account", {"currentPassword": PW}, token=tok_c).status
+check("PV18", AREA, "Confirmation other than exactly DELETE, or missing -> 400, nothing deleted",
+      bad == [400] * 4 and missing == 400 and owned_rows(user_c) == before_c, f"bad={bad} missing={missing}")
+
+check("PV19-pre", AREA, "Account to delete has resumes, profiles and skills",
+      before_c["resumes"] == 2 and before_c["resume_profiles"] == 2 and before_c["resume_skills"] > 0, f"{before_c}")
+r = delete_account(tok_c2)
+jti = claims_of(tok_c2)["jti"]
+revoked = int(mysql(f"SELECT COUNT(*) FROM revoked_tokens WHERE token_id = '{jti}'")[0][0])
+email_rows = int(mysql(f"SELECT COUNT(*) FROM users WHERE email = '{email_c}'")[0][0])
+check("PV19", AREA, "Owner deletes the account -> 204; user, resumes, profiles and skills gone from MySQL; token revoked",
+      r.status == 204 and account_rows(user_c) == 0 and email_rows == 0
+      and owned_rows(user_c) == {"resumes": 0, "resume_profiles": 0, "resume_skills": 0} and revoked == 1,
+      f"{r.status}; rows after={owned_rows(user_c)} revoked={revoked}")
+
+ended = {}
+for name, tok in (("register", tok_c), ("used", tok_c2), ("other-login", tok_c3)):
+    ended[name] = [request("GET", "/api/resumes", token=tok).status,
+                   request("GET", f"/api/resumes/{resume_c}/profile", token=tok).status,
+                   upload(tok, "resume_relevant.pdf").status,
+                   request("POST", "/api/auth/logout", token=tok).status,
+                   delete_account(tok).status]
+check("PV20", AREA, "Every session of the deleted account is refused (list, profile, upload, logout, delete) -> 401",
+      all(codes == [401] * 5 for codes in ended.values()) and owned_rows(user_c)["resumes"] == 0, f"{ended}")
+
+rb = request("GET", "/api/resumes", token=tok_b)
+pb = request("GET", f"/api/resumes/{resume_b}/profile", token=tok_b)
+ra = request("GET", "/api/resumes", token=tok_a)
+check("PV21", AREA, "Other users' accounts, sessions and resumes are untouched",
+      rb.status == 200 and [x["id"] for x in rb.json["resumes"]] == [resume_b] and pb.status == 200
+      and rows("resume_profiles", resume_b) == 1 and rows("resume_skills", resume_b) > 0
+      and ra.status == 200 and second in [x["id"] for x in ra.json["resumes"]] and rows("resumes", second) == 1,
+      f"B list={rb.short()} B profile={pb.status} A list={ra.status}")
+
+again = register(email_c, PW)
+new_user = claims_of(again.json["token"])["sub"] if again.status == 201 else None
+lst = request("GET", "/api/resumes", token=again.json["token"]) if new_user else None
+old = request("GET", "/api/resumes", token=tok_c3)
+check("PV22", AREA, "Same email can register again as a new, empty account that old tokens can't reach",
+      again.status == 201 and new_user != user_c and lst is not None and lst.status == 200
+      and lst.json["totalCount"] == 0 and old.status == 401,
+      f"register={again.status} new id differs={new_user != user_c} old token={old.status}")
+
+email_d = unique_email("privacy-d")
+tok_d = register(email_d, PW).json["token"]
+user_d = claims_of(tok_d)["sub"]
+upload(tok_d, "resume_relevant.pdf")
+sessions_d = [tok_d] + [login(email_d, PW).json["token"] for _ in range(5)]
+codes_d, lock_d = [], threading.Lock()
+
+
+def delete_account_once(tok):
+    resp = delete_account(tok)
+    with lock_d:
+        codes_d.append(resp.status)
+
+
+threads = [threading.Thread(target=delete_account_once, args=(t,)) for t in sessions_d]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
+check("PV23", AREA, "6 concurrent deletions of one account from 6 sessions -> exactly one 204, the rest 401",
+      sorted(codes_d) == [204] + [401] * 5 and account_rows(user_d) == 0 and owned_rows(user_d)["resumes"] == 0,
+      f"codes={sorted(codes_d)}")
+
+logs = compose("logs", "--no-color", "backend").stdout
+check("PV24", AREA, "Backend log records account deletions without the account's id or email",
+      "Account deleted by its owner" in logs and all(v not in logs for v in (user_c, email_c, user_d, email_d)),
+      f"deletion lines={logs.count('Account deleted by its owner')}")
+
 # The resume list counts against the general per-user budget like every other
 # resume endpoint (default 60/min).
 recreate_backend({"RATE_LIMIT_GENERAL_RPM": "60"})
 statuses = [request("GET", "/api/resumes", token=tok_b).status for _ in range(61)]
 check("PV15", AREA, "GET /api/resumes is rate limited by the general tier (61st -> 429)",
       statuses[:60] == [200] * 60 and statuses[60] == 429, f"first 429 at request {statuses.index(429) + 1 if 429 in statuses else None}")
+
+# Deletion's password check spends the per-account login budget.
+recreate_backend({"RATE_LIMIT_AUTH_LOGIN_PER_ACCOUNT_RPM": "3"})
+email_e = unique_email("privacy-e")
+tok_e = register(email_e, PW).json["token"]
+guesses = [delete_account(tok_e, password=f"guess-{i}").status for i in range(4)]
+after = login(email_e, PW).status
+check("PV25", AREA, "Deletion password attempts share the per-account login budget (3/min: 403 x3, then 429)",
+      guesses == [403, 403, 403, 429] and after == 429 and account_rows(claims_of(tok_e)["sub"]) == 1,
+      f"guesses={guesses} login after={after}")
