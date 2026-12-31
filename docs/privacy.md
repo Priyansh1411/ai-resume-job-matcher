@@ -174,11 +174,13 @@ Deleting an account does **not** remove:
   account's random user id and the token's expiry, removed by the hourly
   cleanup once the token would have expired anyway. A logout already in
   progress when the account is deleted can add one more such row;
-- the email address as a key of the in-memory login rate limiter, and the
-  account id as a key of the per-user request limiter. These live only in the
-  backend's memory, are never written to disk or logged, and are forgotten
-  when the backend restarts, not before: nothing removes them sooner (see the
-  [pre-deployment checklist](deployment.md#pre-deployment-hardening-checklist));
+- for about a minute, the account's per-account login budget. The rate
+  limiter never stores the email address itself, only a keyed hash of it
+  ([Rate limiting](#rate-limiting)). The entry expires once it has been
+  unused for a minute, as every limiter entry does. It is not removed at
+  deletion, so deleting and re-registering an account can't reset the
+  password-attempt budget. The account's per-user request budgets, keyed on
+  a hash of its id, are removed as soon as the deletion commits;
 - application logs. Deletion logs only how many resumes were deleted, not the
   account id or email.
 
@@ -186,6 +188,34 @@ A user who has forgotten their password cannot delete their account: there
 is no password reset (see below). Only an operator can, directly in the
 database (`DELETE FROM users WHERE id = ...`; since V7 this also deletes the
 account's resumes, profiles and skills).
+
+## Rate limiting
+
+The backend's rate limiter (`RateLimiterService`) counts requests per client,
+in memory only. It is never written to disk or logged. A client is one of:
+
+- an IP address (registration and login, and resume requests without a
+  token);
+- an account id (authenticated `/api/resumes` and `/api/account` requests);
+- a normalised email address (the per-account password budget shared by
+  login and account deletion).
+
+None of these is stored as such. Each is replaced by a keyed hash
+(HMAC-SHA256, truncated to 128 bits) under a random key generated when the
+backend starts and never stored, so the limiter's memory holds no email
+address, IP address or account id, and its entries can't be matched to one
+by guessing. An entry is removed once it has been unused for a minute (a
+full refill period, plus 5 seconds), by a sweep every minute. A backend
+restart forgets them all.
+
+At most 10,000 clients per limit are tracked
+(`rate-limit.max-tracked-clients-per-tier`). If that many are active at
+once, further new clients share one budget, so requests are throttled more
+strictly rather than tracked without limit.
+
+The raw IP address and email still pass through the backend's memory while
+each request is handled, and IP addresses appear in nginx's access log
+(see below).
 
 ## Resumes without an owner
 

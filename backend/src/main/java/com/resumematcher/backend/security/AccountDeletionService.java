@@ -85,6 +85,7 @@ public class AccountDeletionService {
 		tokenRevocationService.revoke(claims);
 		userRepository.delete(user);
 		userRepository.flush();
+		rateLimiterService.forgetUser(user.getId()); // after commit
 
 		// No account id or email: once deleted, the account is not recorded here.
 		log.info("Account deleted by its owner, with {} resume(s)", deletedResumes);

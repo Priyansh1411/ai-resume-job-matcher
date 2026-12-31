@@ -62,7 +62,7 @@ public class AuthRateLimitingFilter extends OncePerRequestFilter {
 			return;
 		}
 
-		String clientKey = "ip:" + request.getRemoteAddr();
+		String clientKey = RateLimitingFilter.ipKey(request.getRemoteAddr());
 		RateLimitDecision decision = rateLimiterService.tryConsume(clientKey, tier);
 		if (!decision.allowed()) {
 			writeRejection(response, decision.retryAfterSeconds());

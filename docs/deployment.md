@@ -154,6 +154,40 @@ Behind TLS, also make sure the TLS terminator passes `X-Forwarded-Proto: https`
 to nginx, and that nginx forwards it, so the backend sees requests as secure.
 nginx currently sets that header from its own `$scheme`.
 
+## Rate limiting
+
+Limits per minute, with their defaults: `RATE_LIMIT_GENERAL_RPM` (60,
+authenticated `/api/resumes` and `/api/account` requests per account, or per
+IP without a token), `RATE_LIMIT_OPENAI_RPM` (10, match and analysis),
+`RATE_LIMIT_AUTH_LOGIN_RPM` (5 per IP), `RATE_LIMIT_AUTH_REGISTER_RPM` (3 per
+IP), and `RATE_LIMIT_AUTH_LOGIN_PER_ACCOUNT_RPM` (5 per account, shared by
+login and account deletion's password check).
+
+Memory is bounded (`RateLimiterService`, `BoundedBucketStore`):
+
+- each limit tracks at most `rate-limit.max-tracked-clients-per-tier` clients
+  (10,000). Measured at about 465 bytes each, that is about 23 MB if all five
+  limits are full;
+- an entry is removed once it has been unused for 65 seconds. By then its
+  bucket has refilled completely, so a returning client gets exactly the
+  budget it would have had anyway: expiry grants nobody extra requests. A
+  sweep runs every minute (`rate-limit.sweep-interval`), and a request that
+  finds its limit full also triggers one, at most once a second;
+- when a limit is full of clients active within the last 65 seconds, every
+  new client shares one budget of that limit's size until entries expire.
+  This is deliberately strict: a flood of distinct addresses throttles new
+  clients (a possible denial of service for them) rather than growing memory
+  or giving each a fresh budget. Clients already tracked are unaffected. The
+  `rate_limit.overflow` counter and `rate_limit.tracked_clients` gauge show
+  it, and one warning per minute is logged (no client identifier);
+- clients are stored under a keyed hash, never as an email address, IP
+  address or account id ([privacy.md](privacy.md#rate-limiting)).
+
+Limitations: the limiter lives in the backend's memory. A restart resets
+every budget, and several backend instances would each enforce their own.
+That is acceptable for the single-VM deployment this project targets; more
+instances would need a shared store, which is not implemented.
+
 ## Logout and token revocation
 
 Logging out revokes the token's id (`jti`) in the `revoked_tokens` table
@@ -268,16 +302,18 @@ Mandatory before any public deployment. Each open item is its own change,
 approved separately. This records the items accepted so far, not yet a
 complete list. None of them is done.
 
-- [ ] **Unbounded rate-limiter memory.** `RateLimiterService` keeps one
-  bucket per key, in in-memory maps that never remove one. Memory grows with
-  every distinct client IP address, account id and login email the backend
-  sees, until it restarts. Bound or expire the buckets.
-- [ ] **Personal identifiers kept after an account is deleted.** The same
-  maps keep a deleted account's normalised email address (the per-account
-  login budget) and account id (the per-user request limit) until the
-  backend restarts. `revoked_tokens` keeps the account's random id for up to
-  24 hours. Remove or expire them, and keep
-  [privacy.md](privacy.md#deleting-an-account) in step with what is kept.
+- [x] **Unbounded rate-limiter memory.** Done (Batch 1): at most 10,000
+  tracked clients per limit, idle entries expire after a full refill period,
+  and a full limit throttles new clients through one shared budget
+  ([Rate limiting](#rate-limiting)). Measured: about 465 bytes per entry,
+  so about 23 MB with all five limits full.
+- [x] **Personal identifiers kept after an account is deleted.** Done for
+  the rate limiter (Batch 1): it stores only keyed hashes. A deleted
+  account's per-user budgets are removed when the deletion commits; its
+  per-account login budget expires after about a minute unused. Still kept
+  by design: the `revoked_tokens` row (random token id, random account id)
+  until the token would have expired, at most `JWT_EXPIRATION_HOURS`
+  ([privacy.md](privacy.md#deleting-an-account)).
 - [ ] **An upload in progress when its account is deleted answers 500**, the
   generic error, rather than 401. It stores nothing: the foreign keys refuse
   each of its writes (`AccountDeletionDuringUploadIntegrationTest`). To be

@@ -146,6 +146,37 @@ class RateLimitingFilterTest {
 	}
 
 	@Test
+	void coversTheAccountEndpointsWithTheSameGeneralBudget() throws Exception {
+		// Added with the bounded limiter: /api/account (GET and DELETE) used to
+		// have no per-client request limit, only DELETE's per-account password
+		// budget. It now shares the caller's general budget with /api/resumes.
+		RateLimitingFilter filter = newFilter(2, 10);
+		authenticateAs("user-account");
+
+		MockHttpServletResponse get = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("GET", "/api/account", "192.168.1.1"), get, new MockFilterChain());
+		MockHttpServletResponse list = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("GET", "/api/resumes", "192.168.1.1"), list, new MockFilterChain());
+		MockHttpServletResponse delete = new MockHttpServletResponse();
+		filter.doFilter(resumeRequest("DELETE", "/api/account", "192.168.1.1"), delete, new MockFilterChain());
+
+		assertThat(get.getStatus()).isEqualTo(200);
+		assertThat(list.getStatus()).isEqualTo(200);
+		assertThat(delete.getStatus()).isEqualTo(429);
+	}
+
+	@Test
+	void doesNotTreatOtherPathsWithTheAccountPrefixAsTheAccountApi() throws Exception {
+		RateLimitingFilter filter = newFilter(1, 1);
+
+		for (int i = 0; i < 3; i++) {
+			MockHttpServletResponse response = new MockHttpServletResponse();
+			filter.doFilter(resumeRequest("GET", "/api/accounts", "192.168.1.1"), response, new MockFilterChain());
+			assertThat(response.getStatus()).isEqualTo(200);
+		}
+	}
+
+	@Test
 	void skipsHealthEndpointsEntirely() throws Exception {
 		RateLimitingFilter filter = newFilter(1, 1);
 
