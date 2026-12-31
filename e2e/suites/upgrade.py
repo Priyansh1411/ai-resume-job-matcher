@@ -72,6 +72,13 @@ if "7" in versions:
 else:
     record("UP7a", AREA, "V7: the one resumes -> users foreign key now cascades (was SET NULL)", "N/A",
            f"this version has no V7 (latest {versions[-1]}); foreign keys: {fks}")
+if "8" in versions:
+    expiring = mysql("SELECT COUNT(*) FROM users WHERE expires_at IS NOT NULL")[0][0]
+    check("UP7b", AREA, "V8: no pre-upgrade account gets an expiry, so the demo cleanup can never delete one",
+          expiring == "0", f"pre-upgrade accounts with an expiry: {expiring} of {counts_after[0]}")
+else:
+    record("UP7b", AREA, "V8: no pre-upgrade account gets an expiry, so the demo cleanup can never delete one",
+           "N/A", f"this version has no V8 (latest {versions[-1]})")
 
 r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
 check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",
