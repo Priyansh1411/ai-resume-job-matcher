@@ -97,10 +97,13 @@ export function describeExpiry(expiresAt: string | null | undefined, now: Date):
   if (remaining <= 0) {
     return `This account expired on ${when} and is being deleted.`
   }
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
   let left: string
   if (remaining >= DAY_MS) {
+    // Days and hours, so a new account reads "6 days and 23 hours", not "6 days".
     const days = Math.floor(remaining / DAY_MS)
-    left = `${days} day${days === 1 ? '' : 's'}`
+    const hours = Math.floor((remaining % DAY_MS) / HOUR_MS)
+    left = hours > 0 ? `${plural(days, 'day')} and ${plural(hours, 'hour')}` : plural(days, 'day')
   } else if (remaining >= HOUR_MS) {
     const hours = Math.floor(remaining / HOUR_MS)
     left = `${hours} hour${hours === 1 ? '' : 's'}`

@@ -18,11 +18,13 @@ type MyResumesPanelProps = {
   actionsDisabled: boolean
   onUnauthorized: () => void
   onDeleted: (resumeId: string) => void
+  /** Public demo: resumes are samples, and go when the account expires. */
+  isDemo?: boolean
 }
 
 type Notice = { kind: 'success' | 'error'; text: string } | null
 
-function MyResumesPanel({ refreshKey, actionsDisabled, onUnauthorized, onDeleted }: MyResumesPanelProps) {
+function MyResumesPanel({ refreshKey, actionsDisabled, onUnauthorized, onDeleted, isDemo = false }: MyResumesPanelProps) {
   const [list, setList] = useState<ResumeList | null>(null)
   const [reloadCount, setReloadCount] = useState(0)
   // Which request the shown list / error belongs to. Loading is derived from
@@ -153,8 +155,10 @@ function MyResumesPanel({ refreshKey, actionsDisabled, onUnauthorized, onDeleted
 
       {list && list.resumes.length === 0 && !loadError && (
         <p className="library__empty">
-          You have no saved resumes. A resume you upload with Analyze Match is kept here until you
-          delete it.
+          {isDemo
+            ? 'You have no saved resumes. A sample resume you add with Analyze Match is kept here until you ' +
+              'delete it or the account is deleted.'
+            : 'You have no saved resumes. A resume you upload with Analyze Match is kept here until you delete it.'}
         </p>
       )}
 

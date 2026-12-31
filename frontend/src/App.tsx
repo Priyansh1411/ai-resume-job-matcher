@@ -462,6 +462,7 @@ function App() {
               status={uploadStatus}
               result={uploadResult}
               errorMessage={uploadErrorMessage}
+              isSample={demo.enabled}
             />
           </div>
         )}
@@ -535,6 +536,7 @@ function App() {
               actionsDisabled={busyStep !== null || analysisStatus === 'loading'}
               onUnauthorized={handleUnauthorized}
               onDeleted={handleResumeDeleted}
+              isDemo={demo.enabled}
             />
           </div>
         )}

@@ -5,13 +5,15 @@ type UploadStatusPanelProps = {
   status: 'success' | 'error'
   result: ResumeUploadResult | null
   errorMessage: string | null
+  /** Public demo: the resume is a sample added to the account, not an upload. */
+  isSample?: boolean
 }
 
-function UploadStatusPanel({ status, result, errorMessage }: UploadStatusPanelProps) {
+function UploadStatusPanel({ status, result, errorMessage, isSample = false }: UploadStatusPanelProps) {
   if (status === 'success' && result) {
     return (
       <div className="status-panel status-panel--success" role="status">
-        <p className="status-panel__title">Resume uploaded successfully</p>
+        <p className="status-panel__title">{isSample ? 'Sample resume added' : 'Resume uploaded successfully'}</p>
         <dl className="status-panel__details">
           <div className="status-panel__row">
             <dt>Generated ID</dt>
@@ -36,7 +38,7 @@ function UploadStatusPanel({ status, result, errorMessage }: UploadStatusPanelPr
 
   return (
     <div className="status-panel status-panel--error" role="alert">
-      <p className="status-panel__title">Upload failed</p>
+      <p className="status-panel__title">{isSample ? 'Could not add the sample resume' : 'Upload failed'}</p>
       <p>{errorMessage ?? 'Something went wrong. Please try again.'}</p>
     </div>
   )

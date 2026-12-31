@@ -71,6 +71,9 @@ test('describes the time left before deletion', () => {
     'This account and everything in it will be deleted on 2027-01-08 at 00:00 UTC (7 days from now).',
   )
   assert.match(describeExpiry('2027-01-02T00:00:00Z', now) ?? '', /\(1 day from now\)/)
+  // Just after registering: not rounded down to a misleading "6 days".
+  assert.match(describeExpiry('2027-01-07T23:59:59Z', now) ?? '', /\(6 days and 23 hours from now\)/)
+  assert.match(describeExpiry('2027-01-02T01:30:00Z', now) ?? '', /\(1 day and 1 hour from now\)/)
   assert.match(describeExpiry('2027-01-01T23:59:59Z', now) ?? '', /\(23 hours from now\)/)
   assert.match(describeExpiry('2027-01-01T01:00:00Z', now) ?? '', /\(1 hour from now\)/)
   assert.match(describeExpiry('2027-01-01T00:00:01Z', now) ?? '', /\(less than an hour from now\)/)

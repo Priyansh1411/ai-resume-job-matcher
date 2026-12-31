@@ -322,9 +322,12 @@ is sent to it, but nothing stops someone from registering with a real one.
 registered in the demo is personal data, kept and deleted as below.
 
 **Retention: seven days from registration, never extended.** Registration
-sets `users.expires_at` to the registration time plus exactly seven days
-(UTC, to the microsecond). Signing in, adding resumes or any other activity
-never changes it. From that instant (`now >= expires_at`):
+sets `users.expires_at` to the backend's clock at registration plus exactly
+seven days (UTC, to the microsecond); `users.created_at` is set by the
+database when the row is written, a few milliseconds later, so the expiry
+falls those milliseconds before `created_at` plus seven days, never after.
+Signing in, adding resumes or any other activity never changes it. From that
+instant (`now >= expires_at`, on the backend's clock):
 
 - the account's tokens are refused (401) on every request, as for a deleted
   account, and its password no longer signs in (the same "Invalid email or
