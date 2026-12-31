@@ -7,12 +7,29 @@ import com.resumematcher.backend.repository.ResumeProfileRepository;
 import com.resumematcher.backend.repository.ResumeSkillRepository;
 import org.springframework.stereotype.Service;
 
+/**
+ * Extracts a resume's profile (name, email, phone, skills) and stores it.
+ *
+ * <p>Two steps, so an upload can do all the work before it writes anything:
+ * {@link #extract} only computes, in memory; {@link #store} only writes, once,
+ * with the final status - inside the upload's one transaction, so no reader
+ * ever sees a half-written profile (there is no PROCESSING row any more).
+ */
 @Service
 public class ResumeProfileExtractionService {
 
 	private final ResumeProfileExtractor resumeProfileExtractor;
 	private final ResumeProfileRepository resumeProfileRepository;
 	private final ResumeSkillRepository resumeSkillRepository;
+
+	/** The outcome of {@link #extract}: the profile, or null if extraction failed. */
+	public record ProfileOutcome(ExtractedProfile profile) {
+
+		public boolean completed() {
+			return profile != null;
+		}
+
+	}
 
 	public ResumeProfileExtractionService(ResumeProfileExtractor resumeProfileExtractor,
 			ResumeProfileRepository resumeProfileRepository, ResumeSkillRepository resumeSkillRepository) {
@@ -21,30 +38,36 @@ public class ResumeProfileExtractionService {
 		this.resumeSkillRepository = resumeSkillRepository;
 	}
 
-	public void extractAndStoreProfile(String resumeId, String resumeText) {
+	/** Computes the profile; writes nothing. A failure becomes a FAILED outcome. */
+	public ProfileOutcome extract(String resumeText) {
+		try {
+			return new ProfileOutcome(resumeProfileExtractor.extract(resumeText));
+		} catch (Exception e) {
+			return new ProfileOutcome(null);
+		}
+	}
+
+	/** Writes the profile row once, with its final status, and its skills. */
+	public void store(String resumeId, ProfileOutcome outcome) {
 		ResumeProfile profile = new ResumeProfile();
 		profile.setResumeId(resumeId);
-		profile.setProfileStatus(ProfileStatus.PROCESSING);
-		resumeProfileRepository.save(profile);
-
-		try {
-			ExtractedProfile extractedProfile = resumeProfileExtractor.extract(resumeText);
-
-			profile.setFullName(extractedProfile.fullName());
-			profile.setEmail(extractedProfile.email());
-			profile.setPhone(extractedProfile.phone());
+		if (outcome.completed()) {
+			ExtractedProfile extracted = outcome.profile();
+			profile.setFullName(extracted.fullName());
+			profile.setEmail(extracted.email());
+			profile.setPhone(extracted.phone());
 			profile.setProfileStatus(ProfileStatus.COMPLETED);
-
-			extractedProfile.skills().forEach(skill ->
-					resumeSkillRepository.save(new ResumeSkill(resumeId, skill)));
-		} catch (Exception e) {
-			profile.setFullName(null);
-			profile.setEmail(null);
-			profile.setPhone(null);
+		} else {
 			profile.setProfileStatus(ProfileStatus.FAILED);
 		}
-
 		resumeProfileRepository.save(profile);
+		if (outcome.completed()) {
+			outcome.profile().skills().forEach(skill -> resumeSkillRepository.save(new ResumeSkill(resumeId, skill)));
+		}
+	}
+
+	public void extractAndStoreProfile(String resumeId, String resumeText) {
+		store(resumeId, extract(resumeText));
 	}
 
 }

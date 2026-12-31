@@ -10,7 +10,7 @@ Keep the two in step with the code.
 
 | Data | Where it comes from | Used for |
 |---|---|---|
-| The uploaded file (PDF or DOCX, at most 10 MB) | The user | Text extraction only |
+| The uploaded file (PDF or DOCX, at most 10 MB, within the [upload limits](deployment.md#uploads)) | The user | Text extraction only (see below for where the file itself is held) |
 | Extracted resume text | Text extraction | Skill and contact detection, matching, AI analysis |
 | Full name, email, phone (as detected) | Rule-based extraction from the text | Shown on the profile panel |
 | Skills (dictionary terms found in the text) | Rule-based extraction | Matching |
@@ -42,6 +42,15 @@ Not kept at all:
 
 There is no automatic expiry. A resume is kept until its owner deletes it or
 deletes their account.
+
+A refused upload (a file over a [limit](deployment.md#uploads), or whose
+content isn't the type it claims) stores nothing at all, not even a FAILED
+resume. A readable-looking file that can't be parsed is still stored as a
+FAILED resume (filename, type, size; no text), as before. The refusal metric
+`resume.upload.rejected` is tagged only with a fixed reason; the application
+logs no filename or document content for it. PDFBox and POI may log their own
+warnings about a malformed document's structure; those name parts of the
+file's format, not its text, but they are not reviewed line by line.
 
 ## When an external AI provider is involved
 
@@ -145,13 +154,15 @@ If any step fails, the transaction is rolled back and nothing is deleted
 the same account at once delete it once; the other is answered 401.
 
 **Requests already in progress can't store anything for a deleted account.**
-An upload writes its rows one at a time, not in one transaction, so it may
-still be writing when the account is deleted. Each of those writes needs its
-parent row to exist (a resume its owner, a profile or skill its resume), and
-the foreign keys refuse one whose parent is gone, including a later save that
-would otherwise insert the deleted row again. Such an upload fails, and
-leaves nothing behind. It currently fails with the generic 500 error rather
-than 401, a known limitation.
+An upload parses its document first and then writes all its rows (resume,
+profile, skills) in one transaction, which starts by share-locking the
+owner's `users` row. An upload whose account is deleted while its document is
+being parsed finds no account, writes nothing and is answered 401. A deletion
+that starts while an upload is writing waits for it, then deletes what it
+wrote with the rest. Independently, the foreign keys refuse any row whose
+parent is gone. Only a missing account is answered 401; any other failure
+while writing is the generic 500, and the transaction leaves nothing behind
+(`AccountDeletionDuringUploadIntegrationTest`).
 
 **Every session ends, not only the one used.** Tokens are not stored, so
 there is no list of an account's tokens to revoke. Instead, every request

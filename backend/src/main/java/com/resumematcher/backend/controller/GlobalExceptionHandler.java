@@ -2,8 +2,11 @@ package com.resumematcher.backend.controller;
 
 import java.util.Map;
 
+import com.resumematcher.backend.security.AccountUnavailableException;
+import com.resumematcher.backend.service.ParsingCapacityExceededException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -88,6 +91,23 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<Map<String, String>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
 		return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
 				.body(Map.of("error", "Uploaded file exceeds the maximum allowed size"));
+	}
+
+	// Every parsing permit stayed busy (DocumentParsingGate): a temporary
+	// condition, so 503 with a hint of when to retry.
+	@ExceptionHandler(ParsingCapacityExceededException.class)
+	public ResponseEntity<Map<String, String>> handleParsingCapacityExceeded(ParsingCapacityExceededException ex) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()))
+				.body(Map.of("error", ex.getMessage()));
+	}
+
+	// The account was deleted (or expired) while the request was in progress:
+	// answered exactly like a request whose token no longer authenticates.
+	@ExceptionHandler(AccountUnavailableException.class)
+	public ResponseEntity<Map<String, String>> handleAccountUnavailable(AccountUnavailableException ex) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+				.body(Map.of("error", "Authentication is required to access this resource"));
 	}
 
 	@ExceptionHandler(Exception.class)

@@ -4,9 +4,11 @@ Every person, address and phone number here is invented; nothing is read
 from anywhere else. Output is deterministic.
 """
 import hashlib
+import io
 import os
 import sys
 import zipfile
+import zlib
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -41,6 +43,47 @@ def pdf(lines, pad_bytes=0, with_text=True):
         out += b"%010d 00000 n \n" % off
     out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
     return bytes(out)
+
+
+def pdf_objects(objs, trailer_extra=b""):
+    """A PDF from numbered object bodies (object i is objs[i-1])."""
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = []
+    for i, o in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    for off in offsets:
+        out += b"%010d 00000 n \n" % off
+    out += b"trailer\n<< /Size %d /Root 1 0 R %s>>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, trailer_extra, xref)
+    return bytes(out)
+
+
+def pdf_pages(page_count):
+    """page_count pages, one short line of text each."""
+    font = 3 + 2 * page_count
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [%s] /Count %d >>" % (b" ".join(b"%d 0 R" % (3 + 2 * i) for i in range(page_count)), page_count)]
+    for i in range(page_count):
+        content = b"BT /F1 11 Tf 50 760 Td (Synthetic page %d) Tj ET" % (i + 1)
+        objs.append(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 %d 0 R >> >> /Contents %d 0 R >>" % (font, 4 + 2 * i))
+        objs.append(b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream")
+    objs.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+    return pdf_objects(objs)
+
+
+def pdf_with_content(content, filtered=False, trailer_extra=b"", extra_objs=()):
+    """One page whose content stream is content (Flate-compressed if filtered)."""
+    data = zlib.compress(content, 9) if filtered else content
+    flt = b" /Filter /FlateDecode" if filtered else b""
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+            b"<< /Length %d%s >>\nstream\n" % (len(data), flt) + data + b"\nendstream"]
+    objs.extend(extra_objs)
+    return pdf_objects(objs, trailer_extra)
 
 
 def docx(lines):
@@ -135,6 +178,38 @@ files = {
     "big_9_5mb.pdf": pdf(RELEVANT, pad_bytes=int(9.5 * 1024 * 1024)),
     "big_10_5mb.pdf": pdf(RELEVANT, pad_bytes=int(10.5 * 1024 * 1024)),
 }
+# Documents crafted to cross one upload limit each (Batch 1, P0-4).
+_line = "x" * 1000
+files["pages_20.pdf"] = pdf_pages(20)
+files["pages_21.pdf"] = pdf_pages(21)
+files["text_110k.pdf"] = pdf_with_content(
+    ("BT /F1 4 Tf 10 780 Td 5 TL " + " ".join(f"({_line}) Tj T*" for _ in range(110)) + " ET").encode("latin-1"))
+# An /Encrypt dictionary whose keys match no password: it cannot be opened.
+files["encrypted.pdf"] = pdf_with_content(
+    b"BT /F1 11 Tf 50 760 Td (Synthetic) Tj ET",
+    trailer_extra=b"/Encrypt 6 0 R /ID [<00112233445566778899aabbccddeeff> <00112233445566778899aabbccddeeff>] ",
+    extra_objs=[b"<< /Filter /Standard /V 1 /R 2 /Length 40 /P -4 /O <" + b"11" * 32 + b"> /U <" + b"22" * 32 + b"> >>"])
+# 64 MiB of content in about 64 KiB.
+files["flate_bomb.pdf"] = pdf_with_content(b" " * (64 * 1024 * 1024), filtered=True)
+
+
+def _rezip(source, replace):
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(source)) as zin, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            zout.writestr(item.filename, replace.get(item.filename, lambda d: d)(data))
+    return out.getvalue()
+
+
+# The main part padded to 4 MiB of whitespace: past the XML limit, from a few KiB.
+files["xml_bomb.docx"] = _rezip(docx(RELEVANT), {
+    "word/document.xml": lambda d: d.replace(b"<w:body>", b"<w:body>" + b" " * (4 * 1024 * 1024))})
+_nw = io.BytesIO()
+with zipfile.ZipFile(_nw, "w", zipfile.ZIP_DEFLATED) as _z:
+    _z.writestr("notes.txt", "synthetic notes, not a Word document")
+files["not_word.docx"] = _nw.getvalue()
+
 for name, data in files.items():
     with open(os.path.join(OUT, name), "wb") as f:
         f.write(data)

@@ -39,7 +39,8 @@ recreate_backend(relaxed | {"MATCHING_SEMANTIC_ENABLED": "false", "ANALYSIS_ENAB
 tok = register(unique_email("ai-a"), PW).json["token"]
 tok_b = register(unique_email("ai-b"), PW).json["token"]
 rid = upload(tok, "resume_relevant.pdf").json["id"]
-failed_rid = upload(tok, "corrupted.pdf").json["id"]
+# A real PDF that can't be read: stored FAILED (text bytes are refused outright since P0-4).
+failed_rid = upload(tok, "truncated.pdf").json["id"]
 keyword = request("POST", f"/api/resumes/{rid}/match", {"jobDescription": BACKEND_JD}, token=tok).json
 r = request("POST", f"/api/resumes/{rid}/analysis", {"jobDescription": BACKEND_JD}, token=tok)
 check("AI1", A, "AI analysis disabled -> 503 with its own generic message", r.status == 503 and r.err() == DISABLED, r.short())

@@ -188,6 +188,81 @@ every budget, and several backend instances would each enforce their own.
 That is acceptable for the single-VM deployment this project targets; more
 instances would need a shared store, which is not implemented.
 
+## Uploads
+
+An upload is checked, parsed and only then written (`ResumeUploadService`).
+A document outside the limits below is refused with `400` and a fixed message
+naming the reason, and nothing is stored. A PDF or DOCX that is within the
+limits but can't be read is stored as a `FAILED` resume, as before.
+
+**Type.** The declared content type must be PDF or DOCX, and the content must
+match it (`DocumentContent`): a PDF must start with `%PDF-` within its first
+1,024 bytes (as readers tolerate), a DOCX must be a ZIP archive holding
+`word/document.xml` and `[Content_Types].xml`. Text, images or one format
+declared as the other are refused. An OLE2 file declared as DOCX (a legacy
+`.doc`, or a password-protected `.docx`, which Word stores as OLE2) gets its
+own message.
+
+**Limits** (`ExtractionLimits`), each with its reason:
+
+| Limit | Value | Why |
+|---|---|---|
+| File size | 10 MB (`spring.servlet.multipart.*`) | Unchanged. |
+| PDF pages | 20 | A resume needs one to three; checked before any text is extracted. |
+| Text, PDF or DOCX | 100,000 characters | About 30 pages of dense prose; a PDF stops the moment the limit is passed. |
+| PDF objects | 20,000 | Resumes have tens to a few thousand. Bounds the stream check below. |
+| PDF, one decoded non-image stream | 16 MiB | Every non-image stream is decoded once through a 64 KiB buffer, keeping nothing, before extraction; so a compression bomb (64 MiB in 64 KiB is tested) costs at most the limit's worth of work. |
+| PDF, all decoded non-image streams | 48 MiB | The same, in total. |
+| PDF, decoded-stream cache | 32 MiB of memory | PDFBox's own memory cap for the streams it keeps. |
+| PDF, encrypted | refused | Including owner-password-only encryption, which opens without a password. |
+| PDF, non-image stream with an image filter | refused | Reading it would decode it as an image of whatever size it declares, which the byte count can't bound. Real image XObjects are not decoded by text extraction at all. |
+| DOCX parts | 300 | A resume has a few dozen. |
+| DOCX, one part decompressed | 20 MiB | Images. Counted from the bytes actually inflated, not the sizes the archive claims. |
+| DOCX, all parts decompressed | 30 MiB | The same, in total. |
+| DOCX, one XML part / all XML | 3 MiB / 5 MiB | POI builds an in-memory tree of every XML part: measured at about 58 bytes of heap per byte of XML for markup made of tiny elements (about 290 MiB for 5 MiB). A resume's main part is typically well under 1 MiB. |
+
+The DOCX scan uses the same ZIP reader, configured the same way, that POI
+uses afterwards (commons-compress's streaming reader), so they can't see
+different entries; POI's own limits (`ZipSecureFile`) are set to match as a
+second line, and its compression-ratio check still applies.
+
+**Concurrency and time** (`DocumentParsingGate`). At most
+`upload.parsing.max-concurrent` documents are parsed at once
+(`UPLOAD_PARSING_MAX_CONCURRENT`, default 2), on dedicated threads. An upload
+waits at most `upload.parsing.queue-timeout` (5 s) for a slot, then gets
+`503` with `Retry-After`. A parse has `upload.parsing.timeout` (15 s), then
+the upload gets `400` ("took too long") and nothing is stored.
+
+What the timeout does **not** do: it can't stop a parse. The parsers check the
+deadline between pages, every 256 PDF operators, between PDF streams, and
+between ZIP entries and while inflating them, and stop there; but work inside
+PDFBox or POI that doesn't reach a check (one large XML part being parsed,
+for example) runs to its end. That is why a slot is held until the parse has
+actually ended, not until its request gave up: however many parses overrun,
+no more than `max-concurrent` run at once, and meanwhile new uploads get
+`503`. A parse that never ended (a parser bug looping forever) would hold its
+slot until the backend restarts, and once every slot was held, every upload
+would be refused. Uploads would be unavailable; nothing else would be.
+
+**Memory.** Measured worst cases at these limits: about 300 MiB of heap for
+one DOCX whose XML is all tiny elements, about 55 MiB for a PDF with three
+15 MiB streams. With two parses at once that is up to about 600 MiB on top of
+the application's own needs. The backend image sets no heap size, so the JVM
+takes 25% of the container's memory, which the compose file doesn't limit,
+so in practice 25% of the VM's. On a VM with less than 4 GiB, set the heap
+explicitly (`JAVA_TOOL_OPTIONS=-Xmx1g`, for example) or set
+`UPLOAD_PARSING_MAX_CONCURRENT=1`. That is a deployment-time setting, not set
+here.
+
+**Isolation.** Parsing runs inside the backend's JVM, as the same unprivileged
+user (`spring`, uid 1000) as everything else, with the same network and
+database access. There is no separate process, container or seccomp profile
+for it, so a parser vulnerability that went beyond exhausting the limits
+above would run with the backend's privileges. PDFBox 3.0.8 and POI 5.5.1
+are current releases. Separating parsing into its own process (killable at
+its deadline, with its own memory limit) would close both this and the
+timeout gap above; it is not implemented.
+
 ## Logout and token revocation
 
 Logging out revokes the token's id (`jti`) in the `revoked_tokens` table
@@ -314,10 +389,26 @@ complete list. None of them is done.
   by design: the `revoked_tokens` row (random token id, random account id)
   until the token would have expired, at most `JWT_EXPIRATION_HOURS`
   ([privacy.md](privacy.md#deleting-an-account)).
-- [ ] **An upload in progress when its account is deleted answers 500**, the
-  generic error, rather than 401. It stores nothing: the foreign keys refuse
-  each of its writes (`AccountDeletionDuringUploadIntegrationTest`). To be
-  handled with upload hardening.
+- [x] **An upload in progress when its account is deleted answers 500.** Done
+  (Batch 1): the upload writes in one transaction that share-locks the owner
+  first, so it answers 401 if the account is gone, and a deletion that
+  starts while it writes waits for it and then deletes its rows. An unrelated
+  database failure is still the generic 500, and nothing is left either way
+  (`AccountDeletionDuringUploadIntegrationTest`, 4 tests).
+- [x] **Upload limits.** Done (Batch 1): content checked against the declared
+  type; page, text, object, decompressed-size and XML limits; encrypted and
+  legacy documents refused; parsing bounded in concurrency and time
+  ([Uploads](#uploads); `PdfExtractionLimitsTest`, `DocxExtractionLimitsTest`,
+  `DocumentContentTest`, `DocumentParsingGateTest`,
+  `UploadParsingLimitsIntegrationTest`, E2E `U14a`-`U14k`).
+- [ ] **Backend heap for document parsing** (deployment-time). Set the JVM
+  heap or one parse at a time on a VM with less than 4 GiB
+  ([Uploads](#uploads), "Memory"). Can only be checked on the deployment VM.
+- [ ] **Parser isolation** (residual risk, for the repository owner to accept
+  or not). Parsing shares the backend's process and privileges, and a parse
+  that never ends can't be stopped, only contained ([Uploads](#uploads),
+  "Isolation"). Either accept this for a demo with synthetic documents, or
+  move parsing to its own process, a separate change.
 - [ ] **Resumes without an owner.** Count them in the deployment's database
   ([privacy.md](privacy.md#resumes-without-an-owner)), and handle them with
   the retention policy. No existing record is deleted without the repository

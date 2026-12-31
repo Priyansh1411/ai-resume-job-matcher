@@ -46,8 +46,13 @@ class ResumeProfileExtractionServiceTest {
 
 		service.extractAndStoreProfile("resume-1", "resume text");
 
-		verify(resumeProfileRepository, times(2)).save(profileCaptor.capture());
-		ResumeProfile finalSave = profileCaptor.getAllValues().get(1);
+		// Written once, with its final status (it used to be saved as PROCESSING
+		// first and updated afterwards; now it is written inside the upload's
+		// single transaction, so no intermediate row is ever stored).
+		verify(resumeProfileRepository, times(1)).save(profileCaptor.capture());
+		ResumeProfile finalSave = profileCaptor.getValue();
+		assertThat(profileCaptor.getAllValues()).extracting(ResumeProfile::getProfileStatus)
+				.doesNotContain(ProfileStatus.PROCESSING);
 		assertThat(finalSave.getProfileStatus()).isEqualTo(ProfileStatus.COMPLETED);
 		assertThat(finalSave.getFullName()).isEqualTo("Jane Doe");
 		assertThat(finalSave.getEmail()).isEqualTo("jane@example.com");
@@ -66,13 +71,27 @@ class ResumeProfileExtractionServiceTest {
 
 		service.extractAndStoreProfile("resume-2", "resume text");
 
-		verify(resumeProfileRepository, times(2)).save(profileCaptor.capture());
-		ResumeProfile finalSave = profileCaptor.getAllValues().get(1);
+		verify(resumeProfileRepository, times(1)).save(profileCaptor.capture());
+		ResumeProfile finalSave = profileCaptor.getValue();
 		assertThat(finalSave.getProfileStatus()).isEqualTo(ProfileStatus.FAILED);
 		assertThat(finalSave.getFullName()).isNull();
 		assertThat(finalSave.getEmail()).isNull();
 
 		verify(resumeSkillRepository, times(0)).save(any());
+	}
+
+
+	@Test
+	void extractingWritesNothing() {
+		when(resumeProfileExtractor.extract("resume text")).thenReturn(
+				new ExtractedProfile("Jane Doe", "jane@example.com", "555-1234", Set.of("java")));
+		ResumeProfileExtractionService service = new ResumeProfileExtractionService(
+				resumeProfileExtractor, resumeProfileRepository, resumeSkillRepository);
+
+		ResumeProfileExtractionService.ProfileOutcome outcome = service.extract("resume text");
+
+		assertThat(outcome.completed()).isTrue();
+		org.mockito.Mockito.verifyNoInteractions(resumeProfileRepository, resumeSkillRepository);
 	}
 
 }

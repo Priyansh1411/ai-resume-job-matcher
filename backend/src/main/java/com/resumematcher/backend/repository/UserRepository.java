@@ -23,4 +23,16 @@ public interface UserRepository extends JpaRepository<User, String> {
 	@Query("select u from User u where u.id = :id")
 	Optional<User> findByIdForUpdate(@Param("id") String id);
 
+	/**
+	 * The user, with its row share-locked until the surrounding transaction
+	 * ends ({@code SELECT ... FOR SHARE}). A write on the account's behalf -
+	 * an upload - holds it while it inserts, so it and the account's deletion
+	 * (which takes the row {@code FOR UPDATE}) are serialised: whichever locks
+	 * first finishes first, and the other then sees its result. Several
+	 * uploads of one account don't block each other.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_READ)
+	@Query("select u from User u where u.id = :id")
+	Optional<User> findByIdForShare(@Param("id") String id);
+
 }
