@@ -2,6 +2,7 @@ package com.resumematcher.backend.controller;
 
 import java.util.Map;
 
+import com.resumematcher.backend.demo.DemoRestrictionException;
 import com.resumematcher.backend.security.AccountUnavailableException;
 import com.resumematcher.backend.service.ParsingCapacityExceededException;
 import org.slf4j.Logger;
@@ -104,6 +105,13 @@ public class GlobalExceptionHandler {
 
 	// The account was deleted (or expired) while the request was in progress:
 	// answered exactly like a request whose token no longer authenticates.
+	// Public demo restrictions (no uploads, sample job descriptions only): an
+	// ordinary error with its message, not an ended session (sessionRejection.ts).
+	@ExceptionHandler(DemoRestrictionException.class)
+	public ResponseEntity<Map<String, String>> handleDemoRestriction(DemoRestrictionException ex) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", ex.getMessage()));
+	}
+
 	@ExceptionHandler(AccountUnavailableException.class)
 	public ResponseEntity<Map<String, String>> handleAccountUnavailable(AccountUnavailableException ex) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

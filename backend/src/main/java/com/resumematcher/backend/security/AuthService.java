@@ -2,6 +2,8 @@ package com.resumematcher.backend.security;
 
 import java.util.Locale;
 
+import com.resumematcher.backend.demo.AccountExpiryPolicy;
+import com.resumematcher.backend.demo.ExpiredAccountService;
 import com.resumematcher.backend.dto.AuthResponse;
 import com.resumematcher.backend.entity.User;
 import com.resumematcher.backend.ratelimit.RateLimitDecision;
@@ -33,24 +35,37 @@ public class AuthService {
 	private final JwtService jwtService;
 	private final TokenRevocationService tokenRevocationService;
 	private final RateLimiterService rateLimiterService;
+	private final AccountExpiryPolicy accountExpiryPolicy;
+	private final ExpiredAccountService expiredAccountService;
 
 	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-			TokenRevocationService tokenRevocationService, RateLimiterService rateLimiterService) {
+			TokenRevocationService tokenRevocationService, RateLimiterService rateLimiterService,
+			AccountExpiryPolicy accountExpiryPolicy, ExpiredAccountService expiredAccountService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
 		this.tokenRevocationService = tokenRevocationService;
 		this.rateLimiterService = rateLimiterService;
+		this.accountExpiryPolicy = accountExpiryPolicy;
+		this.expiredAccountService = expiredAccountService;
 	}
 
 	public AuthResponse register(String email, String password) {
-		if (userRepository.findByEmail(email).isPresent()) {
+		User existing = userRepository.findByEmail(email).orElse(null);
+		// An expired account (public demo) is gone as far as anyone can tell -
+		// it can't sign in - so its email is free again: the old account and its
+		// data are deleted before the new one is created. If the cleanup deleted
+		// it first, the email is just as free.
+		if (existing != null && !(accountExpiryPolicy.isExpired(existing)
+				&& expiredAccountService.releaseEmailOfExpiredHolder(email))) {
 			throw new DuplicateEmailException("An account with this email already exists");
 		}
 
 		User user = new User();
 		user.setEmail(email);
 		user.setPasswordHash(passwordEncoder.encode(password));
+		// Seven days from now in the public demo, never otherwise; never extended.
+		user.setExpiresAt(accountExpiryPolicy.expiryForNewAccount());
 		User saved;
 		try {
 			saved = userRepository.save(user);
@@ -103,6 +118,13 @@ public class AuthService {
 		}
 
 		if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+			throw new InvalidCredentialsException("Invalid email or password");
+		}
+
+		// Checked after the password, so an expired account costs the same one
+		// BCrypt comparison and gets the same answer as an unknown email or a
+		// wrong password: nothing tells a caller the account ever existed.
+		if (accountExpiryPolicy.isExpired(user)) {
 			throw new InvalidCredentialsException("Invalid email or password");
 		}
 

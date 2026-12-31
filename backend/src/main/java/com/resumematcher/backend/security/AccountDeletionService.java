@@ -5,7 +5,6 @@ import com.resumematcher.backend.entity.User;
 import com.resumematcher.backend.ratelimit.RateLimitDecision;
 import com.resumematcher.backend.ratelimit.RateLimitTier;
 import com.resumematcher.backend.ratelimit.RateLimiterService;
-import com.resumematcher.backend.repository.ResumeRepository;
 import com.resumematcher.backend.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,19 +35,19 @@ public class AccountDeletionService {
 	private static final Logger log = LoggerFactory.getLogger(AccountDeletionService.class);
 
 	private final UserRepository userRepository;
-	private final ResumeRepository resumeRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final TokenRevocationService tokenRevocationService;
 	private final RateLimiterService rateLimiterService;
+	private final AccountEraser accountEraser;
 
-	public AccountDeletionService(UserRepository userRepository, ResumeRepository resumeRepository,
-			PasswordEncoder passwordEncoder, TokenRevocationService tokenRevocationService,
-			RateLimiterService rateLimiterService) {
+	public AccountDeletionService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+			TokenRevocationService tokenRevocationService, RateLimiterService rateLimiterService,
+			AccountEraser accountEraser) {
 		this.userRepository = userRepository;
-		this.resumeRepository = resumeRepository;
 		this.passwordEncoder = passwordEncoder;
 		this.tokenRevocationService = tokenRevocationService;
 		this.rateLimiterService = rateLimiterService;
+		this.accountEraser = accountEraser;
 	}
 
 	/**
@@ -81,11 +80,11 @@ public class AccountDeletionService {
 			throw new IncorrectPasswordException(INCORRECT_PASSWORD);
 		}
 
-		int deletedResumes = resumeRepository.deleteAllByOwnerId(user.getId());
+		// The same deletion as the public demo's expiry (AccountEraser), then the
+		// token used is recorded as revoked. All in this transaction: a failure
+		// in either rolls back both (revoked_tokens has no foreign key to users).
+		int deletedResumes = accountEraser.erase(user);
 		tokenRevocationService.revoke(claims);
-		userRepository.delete(user);
-		userRepository.flush();
-		rateLimiterService.forgetUser(user.getId()); // after commit
 
 		// No account id or email: once deleted, the account is not recorded here.
 		log.info("Account deleted by its owner, with {} resume(s)", deletedResumes);

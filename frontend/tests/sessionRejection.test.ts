@@ -23,6 +23,17 @@ test('a controller-level 403 for another user\'s resume is an ordinary error', (
   assert.equal(isSessionRejection(403, { error: 'Not authorized to access this resume' }), false)
 })
 
+test('the public demo\'s refusals are ordinary errors, shown with their message', () => {
+  assert.equal(
+    isSessionRejection(403, { error: 'Uploads are turned off in this public demo. Choose one of the sample resumes instead.' }),
+    false,
+  )
+  assert.equal(
+    isSessionRejection(403, { error: 'This public demo only accepts its sample job descriptions. Choose one of them instead.' }),
+    false,
+  )
+})
+
 test('a framework 403 with no JSON body ends the session', () => {
   assert.equal(isSessionRejection(403, null), true)
 })

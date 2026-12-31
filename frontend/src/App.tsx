@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import ResumeUploadCard from './ResumeUploadCard'
+import SampleResumeCard from './SampleResumeCard'
+import DemoNotice from './DemoNotice'
+import { NOT_A_DEMO, describeExpiry, fetchDemoConfig } from './demoConfig'
+import { addSampleResume, fetchAccountExpiry } from './demoApi'
 import JobDescriptionCard from './JobDescriptionCard'
 import { isJobDescriptionValid as isValidJobDescription } from './jobDescriptionRules'
 import { createInFlightGuard } from './inFlightGuard'
@@ -30,10 +34,16 @@ type UploadStatus = 'idle' | 'uploading' | 'success' | 'error'
 type ProfileStatus = 'idle' | 'loading' | 'success' | 'error'
 type MatchStatus = 'idle' | 'loading' | 'success' | 'error'
 type AnalysisStatus = 'idle' | 'loading' | 'success' | 'error'
+// What Analyze Match stores: an uploaded file, or in the public demo a sample.
+type ResumeSource = { kind: 'file'; file: File } | { kind: 'sample'; sampleId: string }
 
 function App() {
   const auth = useAuth()
   const [resumeFile, setResumeFile] = useState<File | null>(null)
+  const [sampleResumeId, setSampleResumeId] = useState<string | null>(null)
+  // Public demo or not (GET /api/demo); the server enforces it either way.
+  const [demo, setDemo] = useState(NOT_A_DEMO)
+  const [accountExpiry, setAccountExpiry] = useState<string | null>(null)
   const [jobDescription, setJobDescription] = useState('')
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle')
   const [uploadResult, setUploadResult] = useState<ResumeUploadResult | null>(null)
@@ -67,12 +77,33 @@ function App() {
         setAiCapabilities(capabilities)
       }
     })
+    void fetchDemoConfig().then((config) => {
+      if (active) {
+        setDemo(config)
+      }
+    })
     return () => {
       active = false
     }
   }, [])
 
-  const isResumeValid = resumeFile !== null
+  // In the demo, when the signed-in account will be deleted.
+  useEffect(() => {
+    if (!auth.isAuthenticated || !demo.enabled) {
+      return
+    }
+    let active = true
+    void fetchAccountExpiry().then((expiresAt) => {
+      if (active) {
+        setAccountExpiry(expiresAt)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [auth.isAuthenticated, demo.enabled])
+
+  const isResumeValid = demo.enabled ? sampleResumeId !== null : resumeFile !== null
   const isJobDescriptionValid = isValidJobDescription(jobDescription)
   const isAnalyzeEnabled = isResumeValid && isJobDescriptionValid
   const resultsAreStale = isStale({ matchStatus, matchedJobDescription, jobDescription })
@@ -123,6 +154,11 @@ function App() {
     resetResults()
   }
 
+  function handleSampleResumeSelected(sampleId: string | null) {
+    setSampleResumeId(sampleId)
+    resetResults()
+  }
+
   function clearSession() {
     // Clear this session's inputs and results so they can't reappear, or be
     // submitted, for whoever logs in next: the selected file is not shown
@@ -130,6 +166,8 @@ function App() {
     // user's resume into the next account.
     resetResults()
     setResumeFile(CLEARED_INPUTS.resumeFile)
+    setSampleResumeId(CLEARED_INPUTS.sampleResumeId)
+    setAccountExpiry(null)
     setJobDescription(CLEARED_INPUTS.jobDescription)
     setUseExternalAi(CLEARED_INPUTS.useExternalAi)
   }
@@ -159,7 +197,14 @@ function App() {
   }
 
   async function handleAnalyzeClick() {
-    if (!isAnalyzeEnabled || !resumeFile) {
+    const source: ResumeSource | null = demo.enabled
+      ? sampleResumeId !== null
+        ? { kind: 'sample', sampleId: sampleResumeId }
+        : null
+      : resumeFile !== null
+        ? { kind: 'file', file: resumeFile }
+        : null
+    if (!isAnalyzeEnabled || source === null) {
       return
     }
     const token = analyzeGuard.tryStart()
@@ -169,7 +214,7 @@ function App() {
     // A new Analyze Match supersedes any AI analysis still running for the old result.
     analysisGuard.cancel()
     try {
-      await runAnalyzeMatch(token, resumeFile, jobDescription,
+      await runAnalyzeMatch(token, source, jobDescription,
         useExternalAi && aiCapabilities.semanticMatchingAvailable)
     } finally {
       analyzeGuard.finish(token)
@@ -178,7 +223,7 @@ function App() {
 
   async function runAnalyzeMatch(
     token: number,
-    file: File,
+    source: ResumeSource,
     jobDescriptionText: string,
     semanticRequested: boolean,
   ) {
@@ -198,7 +243,8 @@ function App() {
     setAnalyzedResumeGone(false)
 
     try {
-      const result = await uploadResume(file)
+      const result =
+        source.kind === 'file' ? await uploadResume(source.file) : await addSampleResume(source.sampleId)
       if (!isCurrent()) {
         return
       }
@@ -342,15 +388,26 @@ function App() {
         <section className="hero" id="top">
           <h1>Match Your Resume to the Right Job</h1>
           <p className="hero__description">
-            Upload your resume and paste a job description to instantly see
-            how well they align, so you can tailor your application before
-            you apply.
+            {demo.enabled
+              ? 'Choose a sample resume and a sample job description to see how well they align, ' +
+                'and which skills match or are missing.'
+              : 'Upload your resume and paste a job description to instantly see ' +
+                'how well they align, so you can tailor your application before you apply.'}
           </p>
           <div className="feature-pills">
             <span className="pill">Skill Match Analysis</span>
             <span className="pill">Missing Keyword Detection</span>
           </div>
         </section>
+
+        {demo.enabled && (
+          <div className="status-panel-wrapper">
+            <DemoNotice
+              retentionDays={demo.retentionDays}
+              expiryDescription={auth.isAuthenticated ? describeExpiry(accountExpiry, new Date()) : null}
+            />
+          </div>
+        )}
 
         <section
           className="workspace"
@@ -359,7 +416,16 @@ function App() {
         >
           {auth.isAuthenticated ? (
             <>
-              <ResumeUploadCard onFileSelected={handleResumeFileSelected} />
+              {demo.enabled ? (
+                <SampleResumeCard
+                  samples={demo.sampleResumes}
+                  selectedId={sampleResumeId}
+                  disabled={busyStep !== null}
+                  onSelected={handleSampleResumeSelected}
+                />
+              ) : (
+                <ResumeUploadCard onFileSelected={handleResumeFileSelected} />
+              )}
 
               <JobDescriptionCard
                 value={jobDescription}
@@ -367,6 +433,7 @@ function App() {
                 isAnalyzeEnabled={isAnalyzeEnabled}
                 busyStep={busyStep}
                 onAnalyzeClick={handleAnalyzeClick}
+                samples={demo.enabled ? demo.sampleJobDescriptions : undefined}
               />
 
               {anyExternalAi(aiCapabilities) && (
@@ -384,6 +451,7 @@ function App() {
               errorMessage={auth.errorMessage}
               noticeMessage={auth.noticeMessage}
               onSubmit={auth.submit}
+              demoRetentionDays={demo.enabled ? demo.retentionDays : undefined}
             />
           )}
         </section>
@@ -482,7 +550,7 @@ function App() {
         )}
 
         <div className="status-panel-wrapper">
-          <PrivacyNotice />
+          <PrivacyNotice demoRetentionDays={demo.enabled ? demo.retentionDays : undefined} />
         </div>
 
         <section
@@ -494,13 +562,13 @@ function App() {
           <ol className="steps">
             <li className="step">
               <span className="step__number" aria-hidden="true">1</span>
-              <h3>Upload Resume</h3>
-              <p>Add your resume in PDF or DOCX format.</p>
+              <h3>{demo.enabled ? 'Choose a Resume' : 'Upload Resume'}</h3>
+              <p>{demo.enabled ? 'Pick one of the sample resumes.' : 'Add your resume in PDF or DOCX format.'}</p>
             </li>
             <li className="step">
               <span className="step__number" aria-hidden="true">2</span>
-              <h3>Add Job Description</h3>
-              <p>Paste the job posting you are applying for.</p>
+              <h3>{demo.enabled ? 'Choose a Job' : 'Add Job Description'}</h3>
+              <p>{demo.enabled ? 'Pick one of the sample job descriptions.' : 'Paste the job posting you are applying for.'}</p>
             </li>
             <li className="step">
               <span className="step__number" aria-hidden="true">3</span>

@@ -6,6 +6,7 @@ import com.resumematcher.backend.analysis.AnalysisDisabledException;
 import com.resumematcher.backend.analysis.AnalysisUnavailableException;
 import com.resumematcher.backend.analysis.ExternalAiConsentRequiredException;
 import com.resumematcher.backend.analysis.ResumeAnalysisService;
+import com.resumematcher.backend.demo.DemoInputPolicy;
 import com.resumematcher.backend.dto.AnalysisRequest;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse;
 import com.resumematcher.backend.matching.ResumeNotFoundException;
@@ -34,14 +35,18 @@ public class ResumeAnalysisController {
 	private static final Logger log = LoggerFactory.getLogger(ResumeAnalysisController.class);
 
 	private final ResumeAnalysisService resumeAnalysisService;
+	private final DemoInputPolicy demoInputPolicy;
 
-	public ResumeAnalysisController(ResumeAnalysisService resumeAnalysisService) {
+	public ResumeAnalysisController(ResumeAnalysisService resumeAnalysisService, DemoInputPolicy demoInputPolicy) {
 		this.resumeAnalysisService = resumeAnalysisService;
+		this.demoInputPolicy = demoInputPolicy;
 	}
 
 	@PostMapping("/api/resumes/{resumeId}/analysis")
 	public ResponseEntity<ResumeAnalysisResponse> analyzeResume(@PathVariable String resumeId,
 			@Valid @RequestBody AnalysisRequest request) {
+		// The public demo refuses to start with analysis enabled; checked anyway.
+		demoInputPolicy.requireAllowedJobDescription(request.jobDescription());
 		ResumeAnalysisResponse response = resumeAnalysisService.analyze(resumeId, request.jobDescription(),
 				request.consentGiven());
 		return ResponseEntity.ok(response);

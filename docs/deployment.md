@@ -75,6 +75,9 @@ intend to supply real provider credentials.
 the default) or `v1` (the original). Neither calls an external provider. See
 [matching-benchmark.md](matching-benchmark.md) for how they differ.
 
+`PUBLIC_DEMO_ENABLED` (default `false`) turns on the
+[public demo mode](#public-demo-mode).
+
 ## Ports
 
 - `frontend` (nginx): published on host port `8081` (mapped to its internal
@@ -250,9 +253,12 @@ one DOCX whose XML is all tiny elements, about 55 MiB for a PDF with three
 the application's own needs. The backend image sets no heap size, so the JVM
 takes 25% of the container's memory, which the compose file doesn't limit,
 so in practice 25% of the VM's. On a VM with less than 4 GiB, set the heap
-explicitly (`JAVA_TOOL_OPTIONS=-Xmx1g`, for example) or set
-`UPLOAD_PARSING_MAX_CONCURRENT=1`. That is a deployment-time setting, not set
-here.
+explicitly or set `UPLOAD_PARSING_MAX_CONCURRENT=1` (passed through by
+`compose.yaml`). The heap needs a compose override, since `compose.yaml`
+passes no JVM options: a `compose.override.yaml` next to it with
+`services.backend.environment.JAVA_TOOL_OPTIONS: "-Xmx1g"`, for example.
+That is a deployment-time setting, not set here. (In the public demo,
+uploads are refused before any parsing, so this matters only outside it.)
 
 **Isolation.** Parsing runs inside the backend's JVM, as the same unprivileged
 user (`spring`, uid 1000) as everything else, with the same network and
@@ -262,6 +268,42 @@ above would run with the backend's privileges. PDFBox 3.0.8 and POI 5.5.1
 are current releases. Separating parsing into its own process (killable at
 its deadline, with its own memory limit) would close both this and the
 timeout gap above; it is not implemented.
+
+## Public demo mode
+
+What it does, and what it keeps and deletes, is in
+[privacy.md](privacy.md#public-demo-mode). Activating it is a deployment-time
+step:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `PUBLIC_DEMO_ENABLED` | `false` | Sample inputs only; accounts expire seven days after registration |
+| `PUBLIC_DEMO_CLEANUP_ENABLED` | same as `PUBLIC_DEMO_ENABLED` | Runs the retention cleanup. Not passed by `compose.yaml` (an empty value would turn it off); set it in an override to change it |
+| `PUBLIC_DEMO_CLEANUP_MODE` | `delete` | `dry-run` counts and logs what would be deleted, deleting nothing |
+| `PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES` | `off` | `dry-run` counts resumes without an owner; `delete` deletes them. Deleting is the repository owner's decision |
+| `PUBLIC_DEMO_CLEANUP_INITIAL_DELAY`, `PUBLIC_DEMO_CLEANUP_INTERVAL` | `PT1M`, `PT15M` | When the cleanup first runs, and the pause between runs |
+
+The backend refuses to start with `PUBLIC_DEMO_ENABLED=true` and any of
+`ANALYSIS_ENABLED`, `MATCHING_SEMANTIC_ENABLED` or live evaluation on, so the
+demo can't send text to an AI provider by misconfiguration.
+
+To check a demo deployment after starting it:
+
+1. `GET /api/demo` answers `"enabled": true` with the samples, and
+   `POST /api/resumes/upload` answers 403.
+2. With `PUBLIC_DEMO_CLEANUP_MODE=dry-run` first, the backend log shows
+   `Retention cleanup (dry run): ...` lines with the counts expected (zero
+   for a new database), then switch to `delete`.
+3. Log rotation is configured for the containers (nginx's access log and the
+   backend's log are on standard output, kept by Docker) and its period is
+   stated in [privacy.md](privacy.md#logs-outside-the-database).
+4. Backups of the demo's database are kept no longer than seven days, or not
+   taken ([privacy.md](privacy.md#backups-and-deleted-data)).
+
+Never enable the demo mode on a database whose existing accounts should be
+deleted by it: it deletes only accounts registered while it is on (V8 leaves
+every existing account without an expiry). The repository owner's
+development database and volumes are not to be used for a demo deployment.
 
 ## Logout and token revocation
 
@@ -375,7 +417,9 @@ production deployment, check again whether a fixed JJWT release exists.
 
 Mandatory before any public deployment. Each open item is its own change,
 approved separately. This records the items accepted so far, not yet a
-complete list. None of them is done.
+complete list. An item marked done is implemented and tested as described;
+"deployment-time" items can only be done, and checked, on the deployment
+itself.
 
 - [x] **Unbounded rate-limiter memory.** Done (Batch 1): at most 10,000
   tracked clients per limit, idle entries expire after a full refill period,
@@ -409,10 +453,27 @@ complete list. None of them is done.
   that never ends can't be stopped, only contained ([Uploads](#uploads),
   "Isolation"). Either accept this for a demo with synthetic documents, or
   move parsing to its own process, a separate change.
+- [x] **Retention and public-demo privacy (P0-3).** Done (Batch 1): an
+  explicit public demo mode, off by default; seven-day accounts from
+  registration (UTC, never extended), refused from the instant they expire
+  and deleted by a bounded, scheduled, per-account transactional cleanup
+  with a dry-run mode; sample inputs only, enforced by the server; startup
+  refused with AI on ([Public demo mode](#public-demo-mode);
+  `PublicDemoIntegrationTest`, `RetentionCleanupIntegrationTest`,
+  `RetentionCleanupScheduleIntegrationTest`, `AccountExpiryMigrationIntegrationTest`,
+  `DemoUploadRefusedBeforeParsingIntegrationTest`, E2E `D1`-`D22`).
+- [ ] **Public demo activation** (deployment-time). Set
+  `PUBLIC_DEMO_ENABLED=true` on the deployment only, and go through the
+  checks under [Public demo mode](#public-demo-mode).
+- [ ] **Log and backup retention** (deployment-time). Configure Docker log
+  rotation for nginx's access log and the backend's log, keep demo backups at
+  most seven days or take none, and state both periods in
+  [privacy.md](privacy.md#logs-outside-the-database). Not configured by this
+  repository.
 - [ ] **Resumes without an owner.** Count them in the deployment's database
-  ([privacy.md](privacy.md#resumes-without-an-owner)), and handle them with
-  the retention policy. No existing record is deleted without the repository
-  owner's separate approval.
+  ([privacy.md](privacy.md#resumes-without-an-owner)), for example with
+  `PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES=dry-run`. No existing record is
+  deleted without the repository owner's separate approval.
 - [ ] **Dependabot alert #9.** Reassessed on 2026-12-31 and mitigated in
   code (previous section). Still open: no fixed JJWT release exists. Check
   again before deploying; upgrading is a separate, approved change.

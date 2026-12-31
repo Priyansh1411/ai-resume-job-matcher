@@ -70,6 +70,8 @@ export function resultsSurviveDeletion(shownResumeId: string | null | undefined,
  */
 export const CLEARED_INPUTS = Object.freeze({
   resumeFile: null,
+  // Public demo: the chosen sample resume, cleared like a selected file.
+  sampleResumeId: null,
   jobDescription: '',
   useExternalAi: false,
 })

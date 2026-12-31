@@ -3,8 +3,9 @@
 This describes what the application does with a resume, as implemented. It
 describes behaviour only. It makes no claim of compliance with any law,
 regulation or standard, and operators who need one must assess it
-themselves. The short version shown to users is `frontend/src/PrivacyNotice.tsx`.
-Keep the two in step with the code.
+themselves. The short version shown to users is `frontend/src/PrivacyNotice.tsx`,
+which has a second version for the [public demo mode](#public-demo-mode).
+Keep them in step with the code.
 
 ## What is processed
 
@@ -26,6 +27,7 @@ Keep the two in step with the code.
 | Detected name, email, phone | `resume_profiles` | The resume, or its owner's account, is deleted |
 | Detected skills | `resume_skills` | The resume, or its owner's account, is deleted |
 | Account email, password hash | `users` | The account is deleted |
+| Account expiry (public demo only; NULL otherwise) | `users.expires_at` | The account is deleted |
 | Logged-out token ids (issuer, token id, user id, expiry; never the token), including the token used to delete an account | `revoked_tokens` | The token's own expiry (at most 24 hours by default), then the hourly cleanup removes the row |
 
 Not kept at all:
@@ -40,8 +42,10 @@ Not kept at all:
 - **Embeddings.** When semantic matching is enabled, they are requested from
   the provider per match and discarded after computing the score.
 
-There is no automatic expiry. A resume is kept until its owner deletes it or
-deletes their account.
+Outside the [public demo mode](#public-demo-mode), which is off by default,
+there is no automatic expiry: a resume is kept until its owner deletes it or
+deletes their account. In the demo, an account and everything in it are
+deleted seven days after registration at the latest.
 
 A refused upload (a file over a [limit](deployment.md#uploads), or whose
 content isn't the type it claims) stores nothing at all, not even a FAILED
@@ -226,7 +230,33 @@ strictly rather than tracked without limit.
 
 The raw IP address and email still pass through the backend's memory while
 each request is handled, and IP addresses appear in nginx's access log
-(see below).
+(see [Logs outside the database](#logs-outside-the-database)).
+
+## Logs outside the database
+
+Deleting a resume or an account, by hand or by the demo's expiry, removes
+rows from the database. It doesn't touch these:
+
+- **nginx's access log.** `frontend/nginx.conf` sets no `access_log`, so the
+  official nginx image's default applies: one line per request with the
+  client's IP address, time, request line (method and path, which can include
+  a resume id but never an email address, password or document text, since
+  those travel only in request bodies), status, size, referrer and user
+  agent. It is written to the container's standard output, so Docker's
+  logging driver keeps it: with Docker's default (`json-file`, no rotation)
+  until the container is removed. This repository configures no rotation or
+  retention for it; an operator must, and should state the period here and
+  in the notice.
+- **The backend's own log**, also on standard output and kept the same way.
+  It records errors, startup and counts. The application's own log lines are
+  written not to include an email address, IP address, token or document
+  text; deletion and expiry log only counts. Third-party libraries' messages
+  (PDFBox and POI warnings about a malformed file's structure, for example)
+  are not reviewed line by line.
+- **Logs and records outside this application**: the hosting provider's
+  network and firewall logs, a TLS-terminating proxy or CDN in front of
+  nginx, and anything the operator adds. They depend on the deployment, not
+  on this repository.
 
 ## Resumes without an owner
 
@@ -261,6 +291,95 @@ DELETE FROM resumes WHERE owner_id IS NULL;
 Account deletion was developed and tested without access to any
 deployment's database, so no count from a real deployment is recorded here.
 
+## Public demo mode
+
+An explicit mode for a temporary public portfolio demo: off unless
+`PUBLIC_DEMO_ENABLED=true` (`public-demo.enabled`). When it is off, nothing
+here applies and the application behaves as described in the rest of this
+document. The backend refuses to start in demo mode if AI analysis, semantic
+matching or live evaluation is enabled, so the demo never sends text to an
+AI provider.
+
+**Inputs: sample data only, enforced by the server.** The demo offers three
+synthetic sample resumes and three sample job descriptions
+(`backend/.../demo/DemoSamples.java`; every person, employer, email address
+and phone number in them is invented). The server enforces this, not only
+the UI:
+
+- `POST /api/resumes/upload` is refused with 403 before the request body is
+  read, so an uploaded file never reaches the backend's temporary directory
+  (an unauthenticated upload is still 401). The upload service refuses it
+  again as a second line.
+- A sample resume is added with `POST /api/resumes/samples/{id}`, which stores
+  it exactly as an upload would be (text, detected details and skills).
+- Matching and AI analysis accept only the sample job descriptions (ignoring
+  only line endings and surrounding whitespace); anything else is 403.
+
+What the server cannot restrict is what a user types to register. The demo
+asks for a made-up email address and says it is never verified and no email
+is sent to it, but nothing stops someone from registering with a real one.
+**The notices are a request, not enforcement:** a real email address
+registered in the demo is personal data, kept and deleted as below.
+
+**Retention: seven days from registration, never extended.** Registration
+sets `users.expires_at` to the registration time plus exactly seven days
+(UTC, to the microsecond). Signing in, adding resumes or any other activity
+never changes it. From that instant (`now >= expires_at`):
+
+- the account's tokens are refused (401) on every request, as for a deleted
+  account, and its password no longer signs in (the same "Invalid email or
+  password" as a wrong password, after the same password check);
+- an upload or sample already past the sign-in check stores nothing: the
+  write re-checks the account under its row lock (401);
+- registering the same email address again deletes the expired account and
+  everything in it first, then creates a new, empty account.
+
+The **retention cleanup** then deletes the account with its resumes, profiles
+and skills, as an account deletion does
+([Deleting an account](#deleting-an-account)). It runs one minute after the
+backend starts and every 15 minutes after that run ends
+(`public-demo.cleanup.initial-delay`, `.interval`), so an expired account is
+normally gone within about 15 minutes of expiring; it can't be used in the
+meantime. Each run handles at most 10 batches of 100 accounts, oldest expiry
+first, and the next run continues. Each account is deleted in its own
+transaction, holding the account's row lock, so it serialises with an upload
+in progress (which is waited for and then deleted too), with the owner's own
+deletion (whichever is second finds nothing to do), and with another run. A
+run that fails part-way leaves only whole accounts deleted and retries the
+rest next time. It logs counts only, never an account id or email.
+
+`PUBLIC_DEMO_CLEANUP_MODE=dry-run` makes it count and log what it would
+delete without deleting anything. `PUBLIC_DEMO_CLEANUP_ENABLED` turns the
+cleanup on or off independently; by default it is on exactly when the demo
+is.
+
+**Existing accounts are never affected.** Migration V8 adds `expires_at` as
+NULL for every account that already exists, and NULL never expires. Turning
+the demo on for an existing database therefore deletes nothing that was
+there before; only accounts registered while the demo is on expire. (V8 is
+tested on a populated database: `AccountExpiryMigrationIntegrationTest`.)
+
+**Turning the demo off again.** Accounts registered during the demo keep
+their expiry and still stop working at it, but they are deleted only while
+the cleanup runs, which is off by default once the demo is. Leave
+`PUBLIC_DEMO_CLEANUP_ENABLED=true` until they are gone, or delete them.
+
+**Resumes without an owner** ([below](#resumes-without-an-owner)) are not
+touched by the cleanup unless `PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES` is
+`dry-run` (count only) or `delete`. The default is `off`: deleting them in a
+real deployment is the repository owner's decision, never a default. Tested
+only on synthetic test databases.
+
+**What the seven days don't cover**: the logs listed under
+[Logs outside the database](#logs-outside-the-database), kept for as long as
+the operator's log settings say; `revoked_tokens` rows of logged-out tokens
+(random ids only), kept until those tokens would have expired, at most 24
+hours by default; the rate limiter's keyed hashes, at most about a minute
+after last use; and backups, below.
+
+There is no password reset in the demo either: a forgotten password means
+waiting for the account to expire, as the demo's notices say.
+
 ## Backups and deleted data
 
 Deletion, of a resume or an account, removes the rows from the **active
@@ -281,6 +400,14 @@ for the following:
   deletion log, or restores limited to backups newer than the last deletion.
 - Backups hold the same personal data as the database and need the same
   protection (encryption at rest, restricted access).
+- In the [public demo](#public-demo-mode), a backup holds accounts for as
+  long as the backup is kept, not seven days. Keep demo backups no longer
+  than seven days, or take none (the demo's data is meant to be disposable).
+  A restored backup brings back each account with its own `expires_at`:
+  those already past it can't be used and are deleted by the next cleanup
+  run; the others, including any deleted early by their owners since the
+  backup, are back and usable, by whoever knows the password, until their
+  original expiry. Nothing replays early deletions yet.
 
 ## Not implemented yet: needs and risks
 
@@ -293,13 +420,14 @@ These are known gaps, documented rather than built in this change.
   verified email channel and short-lived single-use tokens, and its own rate
   limits.
 - **Ownerless resumes from before V5** are not deleted automatically (see
-  [Resumes without an owner](#resumes-without-an-owner)). They are to be
-  handled with the retention policy below. No existing rows are to be
-  deleted without the repository owner's separate approval.
-- **Retention policy.** Resumes are kept until deleted, with no maximum age.
-  An operator who needs a retention period would add a scheduled purge by
-  `resumes.created_at`, which removes profiles and skills through the same
-  cascades, and say so in the notice.
+  [Resumes without an owner](#resumes-without-an-owner)). The demo's cleanup
+  can count or delete them, but only when explicitly configured
+  (`PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES`, default `off`). No existing rows
+  are to be deleted without the repository owner's separate approval.
+- **Retention outside the demo.** Outside the [public demo
+  mode](#public-demo-mode), resumes and accounts are kept until deleted, with
+  no maximum age. The demo's seven-day retention applies only to accounts
+  registered while it is on.
 - **Match history.** None is stored, which is the more private default. If it
   is ever added, it needs its own deletion path and must be deleted together
   with the resume it refers to.

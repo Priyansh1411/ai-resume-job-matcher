@@ -8,9 +8,11 @@ type AuthCardProps = {
   /** A non-error message, such as confirmation that the account was deleted. */
   noticeMessage?: string | null
   onSubmit: (mode: AuthMode, email: string, password: string) => void
+  /** Public demo: accounts are deleted after this many days. */
+  demoRetentionDays?: number
 }
 
-function AuthCard({ isSubmitting, errorMessage, noticeMessage = null, onSubmit }: AuthCardProps) {
+function AuthCard({ isSubmitting, errorMessage, noticeMessage = null, onSubmit, demoRetentionDays }: AuthCardProps) {
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,8 +32,21 @@ function AuthCard({ isSubmitting, errorMessage, noticeMessage = null, onSubmit }
     <div className="card">
       <h2>{isLogin ? 'Log In' : 'Create Account'}</h2>
       <p className="card__subtitle">
-        {isLogin ? 'Log in to upload and match your resume.' : 'Create an account to get started.'}
+        {demoRetentionDays !== undefined
+          ? isLogin
+            ? 'Log in to try matching with the sample resumes.'
+            : 'Create a demo account to get started.'
+          : isLogin
+            ? 'Log in to upload and match your resume.'
+            : 'Create an account to get started.'}
       </p>
+
+      {demoRetentionDays !== undefined && !isLogin && (
+        <p className="auth-demo-notice" id="auth-demo-notice">
+          Use a made-up email address: it is never verified and nothing is sent to it. The account and everything in
+          it are deleted {demoRetentionDays} days after you create it, and there is no password reset.
+        </p>
+      )}
 
       {noticeMessage && (
         <p className="auth-notice" role="status">

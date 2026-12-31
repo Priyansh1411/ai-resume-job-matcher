@@ -29,6 +29,13 @@ public class User {
 	@Column(name = "updated_at", insertable = false, updatable = false)
 	private LocalDateTime updatedAt;
 
+	/**
+	 * When the account expires, in UTC; null if it never does. Set once, at
+	 * registration in the public demo mode, and never changed after.
+	 */
+	@Column(name = "expires_at")
+	private LocalDateTime expiresAt;
+
 	public User() {
 	}
 
@@ -77,6 +84,14 @@ public class User {
 
 	public void setUpdatedAt(LocalDateTime updatedAt) {
 		this.updatedAt = updatedAt;
+	}
+
+	public LocalDateTime getExpiresAt() {
+		return expiresAt;
+	}
+
+	public void setExpiresAt(LocalDateTime expiresAt) {
+		this.expiresAt = expiresAt;
 	}
 
 }

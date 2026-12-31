@@ -2,6 +2,7 @@ package com.resumematcher.backend.controller;
 
 import java.util.Map;
 
+import com.resumematcher.backend.demo.DemoInputPolicy;
 import com.resumematcher.backend.dto.ResumeMatchRequest;
 import com.resumematcher.backend.dto.ResumeMatchResponse;
 import com.resumematcher.backend.matching.MatchResult;
@@ -23,14 +24,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class ResumeMatchController {
 
 	private final ResumeJobMatchService resumeJobMatchService;
+	private final DemoInputPolicy demoInputPolicy;
 
-	public ResumeMatchController(ResumeJobMatchService resumeJobMatchService) {
+	public ResumeMatchController(ResumeJobMatchService resumeJobMatchService, DemoInputPolicy demoInputPolicy) {
 		this.resumeJobMatchService = resumeJobMatchService;
+		this.demoInputPolicy = demoInputPolicy;
 	}
 
 	@PostMapping("/api/resumes/{resumeId}/match")
 	public ResponseEntity<ResumeMatchResponse> matchResume(@PathVariable String resumeId,
 			@Valid @RequestBody ResumeMatchRequest request) {
+		// Public demo only: the job description must be one of the samples.
+		demoInputPolicy.requireAllowedJobDescription(request.jobDescription());
 		MatchResult result = resumeJobMatchService.matchResumeToJobDescription(resumeId, request.jobDescription(),
 				request.externalAiRequested());
 

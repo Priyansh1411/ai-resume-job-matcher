@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 
+import com.resumematcher.backend.demo.DemoInputPolicy;
 import com.resumematcher.backend.entity.Resume;
 import com.resumematcher.backend.extraction.DocumentContent;
 import com.resumematcher.backend.extraction.DocumentRejectedException;
@@ -56,6 +57,7 @@ public class ResumeUploadService {
 	private final ResumeUploadWriter resumeUploadWriter;
 	private final CurrentUserProvider currentUserProvider;
 	private final ResumeProcessingMetrics resumeProcessingMetrics;
+	private final DemoInputPolicy demoInputPolicy;
 
 	/** What parsing produced: the text (null if unreadable) and its profile. */
 	private record ParsedDocument(String text, ProfileOutcome profile) {
@@ -66,7 +68,9 @@ public class ResumeUploadService {
 			DocumentParsingGate documentParsingGate,
 			ResumeUploadWriter resumeUploadWriter,
 			CurrentUserProvider currentUserProvider,
-			ResumeProcessingMetrics resumeProcessingMetrics) {
+			ResumeProcessingMetrics resumeProcessingMetrics,
+			DemoInputPolicy demoInputPolicy) {
+		this.demoInputPolicy = demoInputPolicy;
 		this.resumeTextExtractionService = resumeTextExtractionService;
 		this.resumeProfileExtractionService = resumeProfileExtractionService;
 		this.documentParsingGate = documentParsingGate;
@@ -76,6 +80,9 @@ public class ResumeUploadService {
 	}
 
 	public Resume upload(MultipartFile file) {
+		// The public demo takes no uploads (DemoUploadFilter refuses them before
+		// the body is parsed; this is the second line).
+		demoInputPolicy.requireUploadsAllowed();
 		Instant start = Instant.now();
 		try {
 			if (file == null || file.isEmpty()) {

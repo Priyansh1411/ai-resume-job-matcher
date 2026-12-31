@@ -1,5 +1,6 @@
 package com.resumematcher.backend.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,5 +52,22 @@ public interface ResumeRepository extends JpaRepository<Resume, String> {
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from Resume r where r.ownerId = :ownerId")
 	int deleteAllByOwnerId(@Param("ownerId") String ownerId);
+
+	/** How many resumes belong to accounts expired at {@code now}. */
+	@Query("select count(r) from Resume r where r.ownerId in "
+			+ "(select u.id from User u where u.expiresAt <= :now)")
+	long countOwnedByExpiredAccounts(@Param("now") LocalDateTime now);
+
+	/** Resumes without an owner (see docs/privacy.md, "Resumes without an owner"). */
+	long countByOwnerIdIsNull();
+
+	/**
+	 * Deletes at most {@code limit} resumes without an owner, with their
+	 * profiles and skills (ON DELETE CASCADE), and returns how many went.
+	 * Only the retention job calls it, and only when explicitly configured to.
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query(value = "DELETE FROM resumes WHERE owner_id IS NULL LIMIT :limit", nativeQuery = true)
+	int deleteOwnerless(@Param("limit") int limit);
 
 }

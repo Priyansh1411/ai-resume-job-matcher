@@ -87,7 +87,8 @@ test('nothing to analyse: no upload, no successful match or no matched text keep
 })
 
 test('logout and account switch: inputs return to empty, consent is off, and late replies are discarded', () => {
-  assert.deepEqual({ ...CLEARED_INPUTS }, { resumeFile: null, jobDescription: '', useExternalAi: false })
+  // sampleResumeId added with the public demo: a chosen sample resume is cleared like a file.
+  assert.deepEqual({ ...CLEARED_INPUTS }, { resumeFile: null, sampleResumeId: null, jobDescription: '', useExternalAi: false })
   assert.equal(Object.isFrozen(CLEARED_INPUTS), true)
   // The next account starts without consent, so nothing can be sent for it by default.
   const nextAccount = { ...ready, useExternalAi: CLEARED_INPUTS.useExternalAi, hasUpload: false }

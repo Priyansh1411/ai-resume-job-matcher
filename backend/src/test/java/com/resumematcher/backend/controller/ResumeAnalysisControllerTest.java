@@ -8,6 +8,9 @@ import java.util.List;
 import com.resumematcher.backend.analysis.AnalysisDisabledException;
 import com.resumematcher.backend.analysis.AnalysisUnavailableException;
 import com.resumematcher.backend.analysis.ResumeAnalysisService;
+import com.resumematcher.backend.demo.DemoInputPolicy;
+import com.resumematcher.backend.demo.DemoSamples;
+import com.resumematcher.backend.demo.PublicDemoSettings;
 import com.resumematcher.backend.dto.ResumeAnalysisResponse;
 import com.resumematcher.backend.matching.ResumeNotFoundException;
 import com.resumematcher.backend.matching.ResumeNotReadyException;
@@ -15,6 +18,7 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,6 +26,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 @WebMvcTest(ResumeAnalysisController.class)
+// The real demo input policy, with the public demo off (the default): no restriction.
+@Import({DemoInputPolicy.class, PublicDemoSettings.class, DemoSamples.class})
 class ResumeAnalysisControllerTest {
 
 	@Autowired

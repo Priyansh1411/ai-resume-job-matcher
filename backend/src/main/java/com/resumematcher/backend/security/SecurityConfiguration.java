@@ -46,7 +46,8 @@ public class SecurityConfiguration {
 						.requestMatchers("/api/auth/logout").authenticated()
 						.requestMatchers("/api/health", "/api/database/health").permitAll()
 						.requestMatchers("/api/resumes/**").authenticated()
-						// Account deletion: the caller's own account only, never one named in the request.
+						// The caller's own account (its details, its deletion), never one named in the request.
+						// /api/demo, read before signing in, falls through to permitAll below.
 						.requestMatchers("/api/account", "/api/account/**").authenticated()
 						// /actuator/health is deliberately left to fall through to permitAll
 						// below (see application.properties) - only prometheus, which carries
