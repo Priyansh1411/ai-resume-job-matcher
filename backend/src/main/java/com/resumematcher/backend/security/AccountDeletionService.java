@@ -1,6 +1,5 @@
 package com.resumematcher.backend.security;
 
-import java.nio.charset.StandardCharsets;
 
 import com.resumematcher.backend.entity.User;
 import com.resumematcher.backend.ratelimit.RateLimitDecision;
@@ -31,8 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountDeletionService {
 
-	/** BCrypt reads only the first 72 bytes; registration refuses anything longer. */
-	private static final int MAX_PASSWORD_BYTES = 72;
 
 	private static final String INCORRECT_PASSWORD = "Current password is incorrect";
 
@@ -77,10 +74,9 @@ public class AccountDeletionService {
 			throw new RateLimitExceededException(decision.retryAfterSeconds());
 		}
 
-		// BCrypt ignores everything after 72 bytes, so a longer value whose first
-		// 72 bytes are the password would otherwise be accepted. No account can
-		// have a longer password, so it is simply incorrect.
-		if (currentPassword.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES
+		// No account can have a password over 72 bytes, and matches() would
+		// compare only the first 72 (see PasswordLimits): simply incorrect.
+		if (PasswordLimits.exceedsMaximumLength(currentPassword)
 				|| !passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
 			throw new IncorrectPasswordException(INCORRECT_PASSWORD);
 		}

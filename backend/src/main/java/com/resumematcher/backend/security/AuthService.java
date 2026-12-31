@@ -83,6 +83,15 @@ public class AuthService {
 			throw new RateLimitExceededException(decision.retryAfterSeconds());
 		}
 
+		// No account has a password over BCrypt's 72 bytes (see PasswordLimits),
+		// and matches() would compare only the first 72. Refused before the
+		// account is looked up, so the outcome and the cost (one BCrypt
+		// comparison) are the same whether the email has an account or not.
+		if (PasswordLimits.exceedsMaximumLength(password)) {
+			passwordEncoder.matches("", DUMMY_PASSWORD_HASH);
+			throw new InvalidCredentialsException("Invalid email or password");
+		}
+
 		User user = userRepository.findByEmail(email).orElse(null);
 		if (user == null) {
 			// Discarded - see DUMMY_PASSWORD_HASH's comment. Same error message and

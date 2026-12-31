@@ -84,6 +84,16 @@ r = login(EMAIL_A.upper(), PW_A)
 record("A4", "auth", "Login with differently-cased email", "PASS" if r.status == 200 else "FAIL", r.short())
 r = request("POST", "/api/auth/login", {"email": "", "password": ""})
 check("A5", "auth", "Blank login fields -> 400", r.status == 400, r.short())
+# BCrypt compares only the first 72 bytes; login must not accept a longer value
+# that merely starts with the password (P0-5).
+pw72 = ("Pw72-" + RUN + "-" + "x" * 72)[:72]
+email72 = f"pw72.{RUN}@example.test"
+reg72 = register(email72, pw72)
+exact = login(email72, pw72)
+longer = login(email72, pw72 + "-suffix")
+check("A18", "auth", "72-byte password: exact login 200; same password plus a suffix -> 401 generic message",
+      reg72.status == 201 and exact.status == 200 and longer.status == 401 and longer.err() == r1.err(),
+      f"register={reg72.status} exact={exact.status} longer={longer.status} ({longer.err()})")
 r = request("GET", "/api/resumes/does-not-matter/profile")
 check("A6", "auth", "Protected endpoint without token -> 401 JSON", r.status == 401 and r.err() is not None, r.short())
 r = request("GET", "/api/resumes/x/profile", token="not.a.jwt")

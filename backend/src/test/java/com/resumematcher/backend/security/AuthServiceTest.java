@@ -185,6 +185,56 @@ class AuthServiceTest {
 	}
 
 	@Test
+	void theRealEncoderWouldAcceptALongerPasswordThatStartsWithTheRealOne() {
+		// The behaviour login now guards against (next test): matches() compares
+		// only the first 72 bytes, while encode() refuses anything longer.
+		String password = "p".repeat(72);
+		String hash = passwordEncoder.encode(password);
+
+		assertThat(passwordEncoder.matches(password + "-anything-after-72-bytes", hash)).isTrue();
+		assertThatThrownBy(() -> passwordEncoder.encode(password + "x"))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void rejectsALoginPasswordOverTheBcryptLimitEvenIfItsFirst72BytesAreCorrect() {
+		String password = "p".repeat(72);
+		User user = new User();
+		user.setId("user-1");
+		user.setEmail("jane@example.com");
+		user.setPasswordHash(passwordEncoder.encode(password));
+		org.mockito.Mockito.lenient().when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> authService.login("jane@example.com", password + "x"))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+		// The exact-limit password still works.
+		assertThat(authService.login("jane@example.com", password).token()).isNotBlank();
+	}
+
+	@Test
+	void anOverLongLoginPasswordCostsOneComparisonAndThePerAccountBudgetWhetherOrNotTheAccountExists() {
+		PasswordEncoder mockPasswordEncoder = mock(PasswordEncoder.class);
+		AuthService serviceWithMockEncoder = new AuthService(userRepository, mockPasswordEncoder, jwtService,
+				tokenRevocationService, rateLimiterService);
+		String tooLong = "é".repeat(37); // 74 bytes, 37 characters
+
+		assertThatThrownBy(() -> serviceWithMockEncoder.login("nobody@example.com", tooLong))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+
+		verify(mockPasswordEncoder).matches(eq(""), any());
+		org.mockito.Mockito.verifyNoInteractions(userRepository);
+
+		AuthService throttled = authServiceWithLoginBudget(1);
+		assertThatThrownBy(() -> throttled.login("jane@example.com", tooLong))
+				.isInstanceOf(InvalidCredentialsException.class);
+		assertThatThrownBy(() -> throttled.login("jane@example.com", "correct-horse"))
+				.isInstanceOf(RateLimitExceededException.class);
+	}
+
+	@Test
 	void logoutRevokesTheTokenSoItIsNoLongerValid() {
 		String token = jwtService.generateToken("user-1");
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();

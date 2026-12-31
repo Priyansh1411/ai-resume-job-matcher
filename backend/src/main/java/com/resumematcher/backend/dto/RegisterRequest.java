@@ -1,5 +1,6 @@
 package com.resumematcher.backend.dto;
 
+import com.resumematcher.backend.security.PasswordLimits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,7 +17,7 @@ public record RegisterRequest(
 		@Size(min = 8, message = "Password must be at least 8 characters")
 		// BCrypt only accepts up to 72 bytes of input, and Spring Security's
 		// encoder throws (rather than silently truncating) beyond that.
-		@MaxUtf8Bytes(value = 72, message = "Password must be at most 72 bytes long")
+		@MaxUtf8Bytes(value = PasswordLimits.MAX_PASSWORD_BYTES, message = "Password must be at most 72 bytes long")
 		String password
 ) {
 }

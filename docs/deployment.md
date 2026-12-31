@@ -210,29 +210,57 @@ gitignored and was never committed (see `.gitignore` and `.env.example`).
 
 GitHub Dependabot alert #9 is open for `io.jsonwebtoken:jjwt-impl` 0.13.0
 (GHSA-j78m-9g88-c867, CVE-2026-142242). The flaw is unbounded
-decompression of compressed encrypted tokens (JWE), which can exhaust
-memory. No fixed version had been released on 2026-12-25.
+decompression: JJWT inflates a compressed token's payload without a size
+limit, which can exhaust memory (CWE-409).
 
-**The assessment of 2026-12-25.** It was read-only, prepared by the
-assistant and accepted by the owner for the isolated Batch 5C evaluation
-only, which never uses JWTs. In the code of that date, the vulnerable path
-was not reachable:
+**Reassessment of 2026-12-31** (prepared by the assistant from the sources
+below; not an independent security review):
 
-- the backend accepts only HMAC-signed tokens (`verifyWith`);
-- it configures no decryption key, so an encrypted token is rejected
-  before anything is decompressed;
-- a signed token is decompressed only after its signature has been
-  verified.
+- **Advisory.** Published 2026-12-02, last updated 2026-12-23, not
+  withdrawn. GitHub rates it high; its CVSS score is 5.9. Affected: every
+  `jjwt-impl` version up to and including 0.13.0. First patched version:
+  none.
+- **Upgrade.** None is possible. Maven Central's metadata for `jjwt-impl`
+  lists 0.13.0 as the latest release (published 2025-08-20), and the
+  project's GitHub releases agree. No dependency version was changed. When a
+  fixed release appears, upgrading is a separate, approved change.
+- **The vulnerable code.** In 0.13.0, `DefaultJwtParser` decompresses a
+  payload when its header names a compression algorithm (`zip`). For an
+  encrypted token (JWE), that is after decryption. For a signed token (JWS),
+  it is after the signature has been verified.
+- **Reachability in this backend.** Before this change it was already
+  limited: there is no decryption key, so a JWE fails before decryption, and
+  a compressed JWS is only decompressed if it carries a valid signature,
+  which only a holder of `JWT_SECRET` can make. Two independent controls now
+  close the path even to such a holder:
+  1. `JwtFormatGuard` runs before the library sees a token. It accepts only
+     the form this service issues: at most 1,024 characters (the largest
+     token it can issue is under 768); exactly three non-empty base64url
+     segments, so no JWE (five segments) and no unsigned token; and a
+     header of at most 128 characters. That header must be a JSON object
+     holding only `alg` (`HS256`, `HS384` or `HS512`) and optionally `typ`
+     (`JWT`). Duplicate names, trailing content and nesting are refused. So
+     `zip`, `enc`, `crit`, `kid`, `jku`, `jwk`, `x5u`, `x5c`, `cty` and
+     `b64` never reach the parser.
+  2. The parser itself is built with no compression algorithms, no
+     encryption or key-management algorithms, and only the three HMAC
+     signature algorithms.
 
-**This is not a validation of production security.** Before any
-production deployment:
+  Tests show both: a validly signed compressed token, which JJWT's default
+  parser would decompress and accept, is refused by the guard and, with the
+  guard bypassed, by the configured parser alone (`JwtServiceTest`). At the
+  HTTP level, compressed, `kid`-carrying, oversized, encrypted and unsigned
+  tokens all get the usual `401` JSON response, with no stack trace
+  (`SecurityConfigurationIntegrationTest`, E2E `TK7`, `TK8`).
+- **Unchanged.** Signature, issuer, expiry, the `jti` and `sub` limits,
+  revocation and the account check all still apply after the guard. A
+  token the guard refuses is treated like any invalid token: the request
+  continues unauthenticated, and protected endpoints answer `401`.
 
-- reassess the alert against the code and the JJWT version deployed at
-  that time;
-- upgrade JJWT once a fixed release exists, as a separate, approved
-  change.
-
-The alert stays open until then. It is not dismissed.
+**The alert stays open. It is not dismissed, and the flaw is not resolved:**
+the affected library version is still a runtime dependency. The mitigation
+depends on the guard and the parser configuration staying in place. Before a
+production deployment, check again whether a fixed JJWT release exists.
 
 ## Pre-deployment hardening checklist
 
@@ -258,8 +286,9 @@ complete list. None of them is done.
   ([privacy.md](privacy.md#resumes-without-an-owner)), and handle them with
   the retention policy. No existing record is deleted without the repository
   owner's separate approval.
-- [ ] **Dependabot alert #9.** Reassess it as described in the previous
-  section, as a separate task.
+- [ ] **Dependabot alert #9.** Reassessed on 2026-12-31 and mitigated in
+  code (previous section). Still open: no fixed JJWT release exists. Check
+  again before deploying; upgrading is a separate, approved change.
 
 Password reset is not on this list for a temporary portfolio demo, provided
 its absence is disclosed, as the in-app privacy notice and
