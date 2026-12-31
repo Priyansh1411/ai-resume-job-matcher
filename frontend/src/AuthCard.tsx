@@ -5,10 +5,12 @@ import type { AuthMode } from './useAuth'
 type AuthCardProps = {
   isSubmitting: boolean
   errorMessage: string | null
+  /** A non-error message, such as confirmation that the account was deleted. */
+  noticeMessage?: string | null
   onSubmit: (mode: AuthMode, email: string, password: string) => void
 }
 
-function AuthCard({ isSubmitting, errorMessage, onSubmit }: AuthCardProps) {
+function AuthCard({ isSubmitting, errorMessage, noticeMessage = null, onSubmit }: AuthCardProps) {
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,6 +32,12 @@ function AuthCard({ isSubmitting, errorMessage, onSubmit }: AuthCardProps) {
       <p className="card__subtitle">
         {isLogin ? 'Log in to upload and match your resume.' : 'Create an account to get started.'}
       </p>
+
+      {noticeMessage && (
+        <p className="auth-notice" role="status">
+          {noticeMessage}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit}>
         <label className="visually-hidden" htmlFor="auth-email">

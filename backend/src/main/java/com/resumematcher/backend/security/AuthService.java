@@ -77,8 +77,8 @@ public class AuthService {
 		// normalized email rather than the (not-yet-looked-up) user id so a request
 		// against an unknown email is throttled identically to one against a real
 		// account - never leaking which is which.
-		String accountKey = ACCOUNT_KEY_PREFIX + email.trim().toLowerCase(Locale.ROOT);
-		RateLimitDecision decision = rateLimiterService.tryConsume(accountKey, RateLimitTier.AUTH_LOGIN_PER_ACCOUNT);
+		RateLimitDecision decision = rateLimiterService.tryConsume(accountRateLimitKey(email),
+				RateLimitTier.AUTH_LOGIN_PER_ACCOUNT);
 		if (!decision.allowed()) {
 			throw new RateLimitExceededException(decision.retryAfterSeconds());
 		}
@@ -102,6 +102,15 @@ public class AuthService {
 
 	public void logout(JwtClaims claims) {
 		tokenRevocationService.revoke(claims);
+	}
+
+	/**
+	 * The per-account password-attempt budget's key. Shared by login and
+	 * account deletion's password confirmation, so a stolen token can't be
+	 * used to guess the password faster than login allows.
+	 */
+	static String accountRateLimitKey(String email) {
+		return ACCOUNT_KEY_PREFIX + email.trim().toLowerCase(Locale.ROOT);
 	}
 
 }

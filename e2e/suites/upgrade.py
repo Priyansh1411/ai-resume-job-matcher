@@ -64,6 +64,14 @@ counts_after = mysql("SELECT (SELECT COUNT(*) FROM users),(SELECT COUNT(*) FROM 
                      "(SELECT COUNT(*) FROM resume_profiles),(SELECT COUNT(*) FROM resume_skills)")[0]
 check("UP7", AREA, "Existing rows unchanged by the migration", counts_before == counts_after,
       f"users/resumes/profiles/skills before={counts_before} after={counts_after}")
+fks = mysql("SELECT CONSTRAINT_NAME, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS "
+            "WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'resumes' AND REFERENCED_TABLE_NAME = 'users'")
+if "7" in versions:
+    check("UP7a", AREA, "V7: the one resumes -> users foreign key now cascades (was SET NULL)",
+          fks == [["fk_resumes_owner_cascade", "CASCADE"]], f"foreign keys: {fks}")
+else:
+    record("UP7a", AREA, "V7: the one resumes -> users foreign key now cascades (was SET NULL)", "N/A",
+           f"this version has no V7 (latest {versions[-1]}); foreign keys: {fks}")
 
 r = request("GET", f"/api/resumes/{rid}/profile", token=tok_keep)
 check("UP8", AREA, "Pre-upgrade token still accepted - no forced logout",

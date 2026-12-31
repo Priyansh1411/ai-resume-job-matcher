@@ -177,6 +177,28 @@ Upgrade notes:
   invalidate every outstanding session at once, rotate `JWT_SECRET`; this logs
   everyone out.
 
+## Account deletion and sessions
+
+`DELETE /api/account` deletes the caller's account and its resumes (see
+[privacy.md](privacy.md#deleting-an-account)). To end every session of the
+deleted account, not only the one used, each request with a valid token also
+checks that the token's account still exists: one primary-key lookup on
+`users` per authenticated request, next to the `revoked_tokens` lookup. As
+with that lookup, a database failure answers `503`, never lets the request
+through.
+
+Upgrade notes:
+
+- `V7` replaces the `resumes` to `users` foreign key (`fk_resumes_owner`,
+  `ON DELETE SET NULL`) with `fk_resumes_owner_cascade`
+  (`ON DELETE CASCADE`), in one `ALTER TABLE`. It changes no rows; resumes
+  that already have no owner are left as they are
+  ([privacy.md](privacy.md#resumes-without-an-owner)). With foreign key
+  checks on, MySQL adds a foreign key by copying the table, which blocks
+  writes to `resumes` until it finishes. That is quick on a small table; on a
+  large one, apply it in a quiet period.
+- Tokens issued before the upgrade keep working while their account exists.
+
 ## Secrets
 
 Nothing here bakes credentials into an image. `JWT_SECRET`, the database
@@ -211,3 +233,34 @@ production deployment:
   change.
 
 The alert stays open until then. It is not dismissed.
+
+## Pre-deployment hardening checklist
+
+Mandatory before any public deployment. Each open item is its own change,
+approved separately. This records the items accepted so far, not yet a
+complete list. None of them is done.
+
+- [ ] **Unbounded rate-limiter memory.** `RateLimiterService` keeps one
+  bucket per key, in in-memory maps that never remove one. Memory grows with
+  every distinct client IP address, account id and login email the backend
+  sees, until it restarts. Bound or expire the buckets.
+- [ ] **Personal identifiers kept after an account is deleted.** The same
+  maps keep a deleted account's normalised email address (the per-account
+  login budget) and account id (the per-user request limit) until the
+  backend restarts. `revoked_tokens` keeps the account's random id for up to
+  24 hours. Remove or expire them, and keep
+  [privacy.md](privacy.md#deleting-an-account) in step with what is kept.
+- [ ] **An upload in progress when its account is deleted answers 500**, the
+  generic error, rather than 401. It stores nothing: the foreign keys refuse
+  each of its writes (`AccountDeletionDuringUploadIntegrationTest`). To be
+  handled with upload hardening.
+- [ ] **Resumes without an owner.** Count them in the deployment's database
+  ([privacy.md](privacy.md#resumes-without-an-owner)), and handle them with
+  the retention policy. No existing record is deleted without the repository
+  owner's separate approval.
+- [ ] **Dependabot alert #9.** Reassess it as described in the previous
+  section, as a separate task.
+
+Password reset is not on this list for a temporary portfolio demo, provided
+its absence is disclosed, as the in-app privacy notice and
+[privacy.md](privacy.md#not-implemented-yet-needs-and-risks) do.

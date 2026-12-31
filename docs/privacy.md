@@ -21,12 +21,12 @@ Keep the two in step with the code.
 
 | Data | Stored in | Kept until |
 |---|---|---|
-| Original filename, content type, size, processing status, upload time | `resumes` | The resume is deleted |
-| Extracted text | `resumes.extracted_text` | The resume is deleted |
-| Detected name, email, phone | `resume_profiles` | The resume is deleted |
-| Detected skills | `resume_skills` | The resume is deleted |
-| Account email, password hash | `users` | Indefinitely: there is no account deletion yet (see below) |
-| Logged-out token ids (issuer, token id, user id, expiry; never the token) | `revoked_tokens` | The token's own expiry, then the hourly cleanup removes the row |
+| Original filename, content type, size, processing status, upload time | `resumes` | The resume, or its owner's account, is deleted |
+| Extracted text | `resumes.extracted_text` | The resume, or its owner's account, is deleted |
+| Detected name, email, phone | `resume_profiles` | The resume, or its owner's account, is deleted |
+| Detected skills | `resume_skills` | The resume, or its owner's account, is deleted |
+| Account email, password hash | `users` | The account is deleted |
+| Logged-out token ids (issuer, token id, user id, expiry; never the token), including the token used to delete an account | `revoked_tokens` | The token's own expiry (at most 24 hours by default), then the hourly cleanup removes the row |
 
 Not kept at all:
 
@@ -40,7 +40,8 @@ Not kept at all:
 - **Embeddings.** When semantic matching is enabled, they are requested from
   the provider per match and discarded after computing the score.
 
-There is no automatic expiry. A resume is kept until its owner deletes it.
+There is no automatic expiry. A resume is kept until its owner deletes it or
+deletes their account.
 
 ## When an external AI provider is involved
 
@@ -105,8 +106,9 @@ same 404 as an id that never existed, and nothing is removed.
 Deleting does **not** remove:
 
 - anything already sent to an AI provider;
-- copies in database backups, if the operator takes any;
-- the user's account;
+- copies in database backups, if the operator takes any (see
+  [Backups](#backups-and-deleted-data));
+- the user's account (see [Deleting an account](#deleting-an-account));
 - application logs. These hold request ids, resume ids and status, not
   resume contents.
 
@@ -114,22 +116,145 @@ Deleting does **not** remove:
 100, with the total count. Each entry carries only id, filename, type, size,
 status and upload time. The text and the profile are never part of the list.
 
+## Deleting an account
+
+`DELETE /api/account` (Delete Account, below My Resumes) permanently deletes
+the caller's own account. There is no account id in the request: a token can
+only ever delete the account it was issued to.
+
+It requires all three of:
+
+- a valid, unrevoked token for an account that still exists (otherwise 401);
+- `"confirmation": "DELETE"`, exactly (otherwise 400, nothing deleted);
+- `"currentPassword"`, the account's password (otherwise 403, nothing
+  deleted). Each attempt spends the same per-account budget as logging in
+  (`rate-limit.auth-login-per-account.*`, 5 a minute by default), so a stolen
+  token can't be used to guess the password faster than the login form
+  allows. Over the budget, the answer is 429 and nothing is deleted.
+
+Then, in one database transaction, with the `users` row locked:
+
+1. every `resumes` row the account owns is deleted, including the extracted
+   text, and with it, through the V2 and V3 cascades, every `resume_profiles`
+   row (name, email, phone) and `resume_skills` row;
+2. the token used is recorded in `revoked_tokens`, as a logout would;
+3. the `users` row (email address, password hash) is deleted.
+
+If any step fails, the transaction is rolled back and nothing is deleted
+(503 for a database failure, 500 for anything unexpected). Two deletions of
+the same account at once delete it once; the other is answered 401.
+
+**Requests already in progress can't store anything for a deleted account.**
+An upload writes its rows one at a time, not in one transaction, so it may
+still be writing when the account is deleted. Each of those writes needs its
+parent row to exist (a resume its owner, a profile or skill its resume), and
+the foreign keys refuse one whose parent is gone, including a later save that
+would otherwise insert the deleted row again. Such an upload fails, and
+leaves nothing behind. It currently fails with the generic 500 error rather
+than 401, a known limitation.
+
+**Every session ends, not only the one used.** Tokens are not stored, so
+there is no list of an account's tokens to revoke. Instead, every request
+with a valid token checks that the token's account still exists, and is
+treated as unauthenticated (401) if it doesn't. If that check can't reach the
+database, the request is refused with 503, never let through. Account ids are
+random UUIDs, never reused, so registering again with the same email creates
+a new account that no earlier token can reach.
+
+Since migration V7, the database enforces the same rule for a `users` row
+deleted any other way, such as by hand: its resumes, profiles and skills are
+deleted with it (`ON DELETE CASCADE`), instead of being left without an owner
+as under V5.
+
+Deleting an account does **not** remove:
+
+- anything already sent to an AI provider;
+- copies in database backups (see below);
+- the `revoked_tokens` row for the token used: a random token id, the deleted
+  account's random user id and the token's expiry, removed by the hourly
+  cleanup once the token would have expired anyway. A logout already in
+  progress when the account is deleted can add one more such row;
+- the email address as a key of the in-memory login rate limiter, and the
+  account id as a key of the per-user request limiter. These live only in the
+  backend's memory, are never written to disk or logged, and are forgotten
+  when the backend restarts, not before: nothing removes them sooner (see the
+  [pre-deployment checklist](deployment.md#pre-deployment-hardening-checklist));
+- application logs. Deletion logs only how many resumes were deleted, not the
+  account id or email.
+
+A user who has forgotten their password cannot delete their account: there
+is no password reset (see below). Only an operator can, directly in the
+database (`DELETE FROM users WHERE id = ...`; since V7 this also deletes the
+account's resumes, profiles and skills).
+
+## Resumes without an owner
+
+`resumes.owner_id` was added in V5 as nullable, without a backfill, with
+`ON DELETE SET NULL`. A resume has no owner (`owner_id IS NULL`) if it was:
+
+- uploaded before V5, when uploads had no owner; or
+- owned by a `users` row deleted by hand while V5's `SET NULL` was in force.
+
+No code path creates one since V5: an upload always sets its owner, and since
+V7 deleting a user deletes its resumes. Every API that reads or deletes a
+resume is scoped to its owner, so ownerless resumes are reachable by nobody
+through the API, and their owner can't delete them. They still hold extracted
+text and detected contact details.
+
+V7 deliberately leaves them as they are: deleting rows in a migration can't
+be undone, and which rows a deployment holds is for its operator to check.
+To count them (read only):
+
+```sql
+SELECT COUNT(*) FROM resumes WHERE owner_id IS NULL;
+```
+
+To delete them, with their profiles and skills through the cascades (this
+can't be undone, and should be preceded by a backup the operator then
+retires):
+
+```sql
+DELETE FROM resumes WHERE owner_id IS NULL;
+```
+
+Account deletion was developed and tested without access to any
+deployment's database, so no count from a real deployment is recorded here.
+
+## Backups and deleted data
+
+Deletion, of a resume or an account, removes the rows from the **active
+database** at once, in the transaction described above.
+
+**Backups** are separate. This repository's configuration makes none: the
+database lives on one Docker volume (`mysql-data`), with no backup job. An
+operator who adds backups, as a production deployment should, must account
+for the following:
+
+- A backup taken before a deletion still contains the deleted rows until the
+  backup itself is deleted. Deleted data then persists for as long as the
+  backup retention period, and the operator should state that period here and
+  in the notice.
+- Restoring such a backup brings deleted accounts and resumes back. After a
+  restore, deletions made since the backup was taken must be applied again
+  before the service is reopened. Nothing records them yet, so this needs a
+  deletion log, or restores limited to backups newer than the last deletion.
+- Backups hold the same personal data as the database and need the same
+  protection (encryption at rest, restricted access).
+
 ## Not implemented yet: needs and risks
 
 These are known gaps, documented rather than built in this change.
 
-- **Account deletion.** There is no way for a user to delete their account.
-  A row deleted from `users` by hand would *not* delete that user's resumes:
-  `resumes.owner_id` references `users(id)` `ON DELETE SET NULL` (V5), so the
-  resumes would stay in the database, orphaned and reachable by nobody
-  through the API, including their extracted text and detected contact
-  details. Account deletion must delete the user's resumes first, in the same
-  transaction, and revoke or outlive the user's tokens. The foreign key
-  should then become `ON DELETE CASCADE` or `RESTRICT`.
 - **Password reset.** There is none. A user who forgets their password loses
-  access to their resumes, and nobody can delete them on that user's
-  behalf except an operator directly in the database. Reset needs a verified
-  email channel and short-lived single-use tokens, and its own rate limits.
+  access to their resumes and can't delete them or the account, since both
+  need a logged-in session and account deletion needs the current password.
+  Only an operator can delete them, directly in the database. Reset needs a
+  verified email channel and short-lived single-use tokens, and its own rate
+  limits.
+- **Ownerless resumes from before V5** are not deleted automatically (see
+  [Resumes without an owner](#resumes-without-an-owner)). They are to be
+  handled with the retention policy below. No existing rows are to be
+  deleted without the repository owner's separate approval.
 - **Retention policy.** Resumes are kept until deleted, with no maximum age.
   An operator who needs a retention period would add a scheduled purge by
   `resumes.created_at`, which removes profiles and skills through the same

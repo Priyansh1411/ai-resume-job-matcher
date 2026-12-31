@@ -15,6 +15,7 @@ import { ResumeMatchError, fetchResumeMatch } from './resumeMatchApi'
 import type { ResumeMatchResult } from './resumeMatchApi'
 import AiAnalysisPanel from './AiAnalysisPanel'
 import MyResumesPanel from './MyResumesPanel'
+import DeleteAccountPanel from './DeleteAccountPanel'
 import PrivacyNotice from './PrivacyNotice'
 import ExternalAiConsent from './ExternalAiConsent'
 import { NO_AI_CAPABILITIES, anyExternalAi, fetchAiCapabilities } from './aiCapabilities'
@@ -141,6 +142,13 @@ function App() {
   function handleUnauthorized() {
     clearSession()
     auth.handleUnauthorized()
+  }
+
+  function handleAccountDeleted() {
+    clearSession()
+    auth.handleAccountDeleted()
+    // The confirmation is shown on the login card, at the top of the page.
+    document.getElementById('upload')?.scrollIntoView({ block: 'start' })
   }
 
   function handleResumeDeleted(resumeId: string) {
@@ -374,6 +382,7 @@ function App() {
             <AuthCard
               isSubmitting={auth.isSubmitting}
               errorMessage={auth.errorMessage}
+              noticeMessage={auth.noticeMessage}
               onSubmit={auth.submit}
             />
           )}
@@ -458,6 +467,16 @@ function App() {
               actionsDisabled={busyStep !== null || analysisStatus === 'loading'}
               onUnauthorized={handleUnauthorized}
               onDeleted={handleResumeDeleted}
+            />
+          </div>
+        )}
+
+        {auth.isAuthenticated && (
+          <div className="status-panel-wrapper">
+            <DeleteAccountPanel
+              actionsDisabled={busyStep !== null || analysisStatus === 'loading'}
+              onUnauthorized={handleUnauthorized}
+              onDeleted={handleAccountDeleted}
             />
           </div>
         )}

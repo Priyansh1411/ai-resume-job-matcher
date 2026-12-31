@@ -22,10 +22,13 @@ public class SecurityConfiguration {
 
 	private final JwtService jwtService;
 	private final TokenRevocationService tokenRevocationService;
+	private final AccountExistenceCheck accountExistenceCheck;
 
-	public SecurityConfiguration(JwtService jwtService, TokenRevocationService tokenRevocationService) {
+	public SecurityConfiguration(JwtService jwtService, TokenRevocationService tokenRevocationService,
+			AccountExistenceCheck accountExistenceCheck) {
 		this.jwtService = jwtService;
 		this.tokenRevocationService = tokenRevocationService;
+		this.accountExistenceCheck = accountExistenceCheck;
 	}
 
 	@Bean
@@ -43,6 +46,8 @@ public class SecurityConfiguration {
 						.requestMatchers("/api/auth/logout").authenticated()
 						.requestMatchers("/api/health", "/api/database/health").permitAll()
 						.requestMatchers("/api/resumes/**").authenticated()
+						// Account deletion: the caller's own account only, never one named in the request.
+						.requestMatchers("/api/account", "/api/account/**").authenticated()
 						// /actuator/health is deliberately left to fall through to permitAll
 						// below (see application.properties) - only prometheus, which carries
 						// DB pool internals, per-route timing, and this app's own OpenAiMetrics/
@@ -65,7 +70,7 @@ public class SecurityConfiguration {
 				// too, rather than changing what's actually sent.
 				.headers(headers -> headers.referrerPolicy(
 						referrerPolicy -> referrerPolicy.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
-				.addFilterBefore(new JwtAuthenticationFilter(jwtService, tokenRevocationService),
+				.addFilterBefore(new JwtAuthenticationFilter(jwtService, tokenRevocationService, accountExistenceCheck),
 						UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();

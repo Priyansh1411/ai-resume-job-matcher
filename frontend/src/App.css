@@ -645,6 +645,53 @@
   color: var(--color-text);
 }
 
+/* Anchor targets clear the sticky navbar: Get Started, and the return to the
+   login card after an account is deleted. */
+.workspace {
+  scroll-margin-top: 80px;
+}
+
+/* Delete Account: shares the My Resumes panel's look, with a red edge. */
+.account-deletion {
+  border-color: var(--color-error);
+}
+
+.account-deletion__text {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.account-deletion__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  max-width: 420px;
+}
+
+.account-deletion__warning {
+  max-width: none;
+  margin: 0;
+  font-weight: 600;
+}
+
+.account-deletion__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-heading);
+}
+
+.auth-notice {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* External AI opt-in and result provenance (Batch 4) */
 .ai-consent {
   grid-column: 1 / -1;
