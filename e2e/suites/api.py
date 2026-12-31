@@ -290,9 +290,10 @@ r = request("GET", f"/api/resumes/{rid_b}/profile", token=tok_a)
 check("I4", "isolation", "User A cannot read user B's profile -> 404 (as if missing)", r.status == 404, r.short())
 r = request("GET", f"/api/resumes/{rid_b}/profile", token=tok_b)
 check("I5", "isolation", "Owner B can read own profile", r.status == 200, r.short())
-for meth in ("PUT", "DELETE", "PATCH"):
+# One id per method: PUT and PATCH once shared "I6P", so the summary counted them as one.
+for meth, rid in (("PUT", "I6PUT"), ("DELETE", "I6DELETE"), ("PATCH", "I6PATCH")):
     r = request(meth, f"/api/resumes/{rid_rel}/profile", token=tok_b)
-    check(f"I6{meth[0]}", "isolation", f"{meth} on another user's resume not possible (no write API)", r.status in (404, 405), r.short())
+    check(rid, "isolation", f"{meth} on another user's resume not possible (no write API)", r.status in (404, 405), r.short())
 ra = request("GET", "/api/resumes", token=tok_a)
 rb_list = request("GET", "/api/resumes", token=tok_b)
 listed_a = {x["id"] for x in ra.json.get("resumes", [])} if ra.status == 200 else set()

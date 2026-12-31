@@ -96,8 +96,10 @@ wait_ready() {
 }
 
 run_suites() {
+  # A new run id per invocation: scenario ids must be unique within it (summary.py).
   export E2E_BASE="http://127.0.0.1:${E2E_HTTP_PORT:-18081}" E2E_OUT="$WORK/out" E2E_DOCS="$WORK/out/docs" \
-         E2E_COMPOSE_SH="$WORK/compose.sh" E2E_ENV_FILE="$WORK/e2e.env"
+         E2E_COMPOSE_SH="$WORK/compose.sh" E2E_ENV_FILE="$WORK/e2e.env" \
+         E2E_RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$-$RANDOM"
   local suites=("$@")
   [ ${#suites[@]} -gt 0 ] || suites=("${ALL_SUITES[@]}")
   for s in "${suites[@]}"; do

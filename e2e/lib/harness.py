@@ -24,6 +24,11 @@ OUT = os.environ.get("E2E_OUT", ".")
 DOCS = os.environ.get("E2E_DOCS", os.path.join(OUT, "docs"))
 RESULTS = os.path.join(OUT, "results.jsonl")
 STATE = os.path.join(OUT, "state.json")
+# One id per invocation of run.sh's suites step. A suite re-run against a
+# running stack appends to the same results file under a new run id, and the
+# summary then uses the latest run of each scenario; within one run, every
+# scenario id must be unique (see summary.py).
+RUN_ID = os.environ.get("E2E_RUN_ID", "local")
 COMPOSE_SH = os.environ.get("E2E_COMPOSE_SH", "")
 
 MIME = {
@@ -149,10 +154,26 @@ def unique_email(prefix):
     return f"{prefix}.{uuid.uuid4().hex[:10]}@example.test"
 
 
+def _recorded_in_this_run(rid):
+    if not os.path.exists(RESULTS):
+        return False
+    with open(RESULTS) as f:
+        for line in f:
+            row = json.loads(line)
+            if row.get("id") == rid and row.get("run", "legacy") == RUN_ID:
+                return True
+    return False
+
+
 def record(rid, area, scenario, status, evidence):
+    # Recorded either way, so neither result is lost; the summary then reports
+    # the duplicate as a harness failure instead of keeping only one of them.
+    if _recorded_in_this_run(rid):
+        print(f"[DUPLICATE] scenario id {rid} was already recorded in this run", flush=True)
     with open(RESULTS, "a") as f:
         f.write(json.dumps({"id": rid, "area": area, "scenario": scenario, "status": status,
-                            "evidence": evidence, "at": time.strftime("%H:%M:%S")}, ensure_ascii=False) + "\n")
+                            "evidence": evidence, "run": RUN_ID, "at": time.strftime("%H:%M:%S")},
+                           ensure_ascii=False) + "\n")
     print(f"[{status:7}] {rid:7} {scenario[:62]:62} | {evidence[:170]}", flush=True)
 
 

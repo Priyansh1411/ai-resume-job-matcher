@@ -46,6 +46,15 @@ Needs Docker with Compose 2.24 or later, `python3` and `git`. Results go to
 Each scenario records PASS/FAIL (or INFO/N/A/BLOCKED with a reason) and the
 evidence it saw, never a token or password.
 
+Every result row carries the id of the run that wrote it. The summary counts
+every row of a scenario's latest run. A scenario id recorded twice in one run
+is reported as a `harness` FAIL, so two checks can't be merged into one result
+and a failure can't be hidden behind a later pass with the same id. Re-running
+some suites against a running stack (`e2e/run.sh suites ...`) starts a new run,
+whose results replace that suite's earlier ones. Results files from before run
+ids existed count as one run: their `I6P` id, which PUT and PATCH shared, now
+shows as a duplicate.
+
 ## Browser checks
 
 Not automated: run `e2e/run.sh up` (the `ai` suite leaves the backend with
