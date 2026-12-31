@@ -10,9 +10,8 @@ import org.springframework.util.StringUtils;
 @Service
 public class ResumeTextExtractionService {
 
-	private static final String PDF_CONTENT_TYPE = "application/pdf";
-	private static final String DOCX_CONTENT_TYPE =
-			"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+	private static final String PDF_CONTENT_TYPE = DocumentContent.PDF;
+	private static final String DOCX_CONTENT_TYPE = DocumentContent.DOCX;
 
 	private final PdfTextExtractor pdfTextExtractor;
 	private final DocxTextExtractor docxTextExtractor;
@@ -26,14 +25,23 @@ public class ResumeTextExtractionService {
 	}
 
 	public String extractText(byte[] fileBytes, String contentType) {
+		return extractText(fileBytes, contentType, ParseDeadline.none());
+	}
+
+	/**
+	 * @throws DocumentRejectedException if the document must not be processed
+	 *         at all; nothing should be stored for it
+	 * @throws TextExtractionException if it can't be read or holds no text
+	 */
+	public String extractText(byte[] fileBytes, String contentType, ParseDeadline deadline) {
 		Instant start = Instant.now();
 		try {
 			TextExtractor extractor = resolveExtractor(contentType);
 
 			String rawText;
 			try {
-				rawText = extractor.extract(fileBytes);
-			} catch (TextExtractionException e) {
+				rawText = extractor.extract(fileBytes, deadline);
+			} catch (TextExtractionException | DocumentRejectedException e) {
 				throw e;
 			} catch (Exception e) {
 				throw new TextExtractionException("Unable to extract text from the uploaded document", e);

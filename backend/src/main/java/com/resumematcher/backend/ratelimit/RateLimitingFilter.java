@@ -15,9 +15,10 @@ import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Enforces per-client rate limits on the resume API. Applies to /api/resumes
- * itself (the caller's resume list) and every /api/resumes/** request (health
- * endpoints are never touched), with a stricter,
+ * Enforces per-client rate limits on the resume and account APIs. Applies to
+ * /api/resumes itself (the caller's resume list), every /api/resumes/**
+ * request, and /api/account and /api/account/** (health endpoints are never
+ * touched), with a stricter,
  * additional budget on the two endpoints that call OpenAI (/match, /analysis).
  *
  * <p>Not a {@code @Component}: it's registered explicitly via
@@ -29,6 +30,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
 	private static final String RESUME_API_ROOT = "/api/resumes";
 	private static final String RESUME_API_PREFIX = RESUME_API_ROOT + "/";
+	private static final String ACCOUNT_API_ROOT = "/api/account";
+	private static final String ACCOUNT_API_PREFIX = ACCOUNT_API_ROOT + "/";
 	private static final Pattern OPENAI_TIER_PATH = Pattern.compile("^/api/resumes/[^/]+/(match|analysis)$");
 
 	private final RateLimiterService rateLimiterService;
@@ -44,7 +47,8 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
 			FilterChain filterChain) throws ServletException, IOException {
 		String path = request.getRequestURI();
-		if (!path.equals(RESUME_API_ROOT) && !path.startsWith(RESUME_API_PREFIX)) {
+		if (!path.equals(RESUME_API_ROOT) && !path.startsWith(RESUME_API_PREFIX)
+				&& !path.equals(ACCOUNT_API_ROOT) && !path.startsWith(ACCOUNT_API_PREFIX)) {
 			filterChain.doFilter(request, response);
 			return;
 		}
@@ -76,8 +80,16 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 	// AuthRateLimitingFilter for how a trusted proxy's X-Forwarded-For reaches it).
 	private String resolveClientKey(HttpServletRequest request) {
 		return currentUserProvider.getCurrentUserId()
-				.map(userId -> "user:" + userId)
-				.orElseGet(() -> "ip:" + request.getRemoteAddr());
+				.map(RateLimitingFilter::userKey)
+				.orElseGet(() -> ipKey(request.getRemoteAddr()));
+	}
+
+	static String userKey(String userId) {
+		return "user:" + userId;
+	}
+
+	static String ipKey(String remoteAddress) {
+		return "ip:" + remoteAddress;
 	}
 
 	private void writeRejection(HttpServletResponse response, long retryAfterSeconds) throws IOException {

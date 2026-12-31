@@ -64,6 +64,40 @@ class SecurityConfigurationIntegrationTest extends AbstractMySqlIntegrationTest 
 						.value("Authentication is required to access this resource"));
 	}
 
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(strings = {"compressed", "kid", "oversized", "jwe", "unsecured"})
+	void tokensOfAnyUnsupportedFormatGetTheSameControlledUnauthorizedResponse(String kind) throws Exception {
+		// Signed with this context's real test secret where a signature applies,
+		// so only the token's format - never its signature - is what's wrong.
+		javax.crypto.SecretKey key = io.jsonwebtoken.security.Keys.hmacShaKeyFor(
+				"test-only-jwt-signing-secret-for-automated-tests-32-bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		java.util.Date now = new java.util.Date();
+		io.jsonwebtoken.JwtBuilder claims = io.jsonwebtoken.Jwts.builder()
+				.issuer(JwtService.DEFAULT_ISSUER)
+				.subject(java.util.UUID.randomUUID().toString())
+				.id(java.util.UUID.randomUUID().toString())
+				.issuedAt(now)
+				.expiration(new java.util.Date(now.getTime() + 600_000));
+		String token = switch (kind) {
+			case "compressed" -> claims.compressWith(io.jsonwebtoken.Jwts.ZIP.DEF).signWith(key).compact();
+			case "kid" -> claims.header().keyId("other").and().signWith(key).compact();
+			case "oversized" -> claims.claim("pad", "x".repeat(4_000)).signWith(key).compact();
+			case "jwe" -> claims.encryptWith(io.jsonwebtoken.Jwts.ENC.A256GCM.key().build(),
+					io.jsonwebtoken.Jwts.ENC.A256GCM).compact();
+			case "unsecured" -> claims.compact();
+			default -> throw new IllegalArgumentException(kind);
+		};
+
+		mockMvc.perform(MockMvcRequestBuilders.get("/api/resumes")
+						.header("Authorization", "Bearer " + token))
+				.andExpect(MockMvcResultMatchers.status().isUnauthorized())
+				.andExpect(MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.error")
+						.value("Authentication is required to access this resource"))
+				.andExpect(MockMvcResultMatchers.jsonPath("$.trace").doesNotExist())
+				.andExpect(MockMvcResultMatchers.jsonPath("$.exception").doesNotExist());
+	}
+
 	@Test
 	void returnsNotFoundRatherThanUnauthorizedForAnotherUsersResume() throws Exception {
 		String ownerAuthHeader = TestAuthSupport.registerAndGetAuthorizationHeader(mockMvc);

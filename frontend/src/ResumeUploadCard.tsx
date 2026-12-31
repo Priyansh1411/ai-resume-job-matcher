@@ -97,7 +97,7 @@ function ResumeUploadCard({ onFileSelected }: ResumeUploadCardProps) {
   return (
     <div className="card">
       <h2>Upload Your Resume</h2>
-      <p className="card__subtitle">PDF or DOCX, maximum 10 MB</p>
+      <p className="card__subtitle">PDF or DOCX, maximum 10 MB and 20 pages, not password-protected</p>
 
       <div
         className={`dropzone${isDragActive ? ' dropzone--active' : ''}`}

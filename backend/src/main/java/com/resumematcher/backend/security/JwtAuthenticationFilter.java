@@ -21,7 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Parses a Bearer JWT if present and populates the SecurityContext with the
  * authenticated user id - unless the token has been logged out, or its
- * account has been deleted, in which case it's treated exactly like an
+ * account has been deleted or has expired (public demo), in which case it's
+ * treated exactly like an
  * expired or malformed one (SecurityContext left empty). Otherwise never
  * rejects a request itself - which endpoints require authentication is
  * SecurityConfiguration's job, not this filter's.
@@ -82,9 +83,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 					return;
 				}
 				if (!revoked) {
-					boolean accountExists;
+					boolean accountActive;
 					try {
-						accountExists = accountExistenceCheck.exists(claims.get().userId());
+						accountActive = accountExistenceCheck.isActive(claims.get().userId());
 					} catch (AccountStatusUnavailableException e) {
 						// Cause class only, as above.
 						log.warn("Rejecting request: whether the token's account exists could not be determined ({})",
@@ -92,7 +93,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 						writeUnavailable(response);
 						return;
 					}
-					if (accountExists) {
+					if (accountActive) {
 						SecurityContextHolder.getContext().setAuthentication(
 								new UsernamePasswordAuthenticationToken(claims.get().userId(), null, List.of()));
 					}

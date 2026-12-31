@@ -85,10 +85,28 @@ check("TK4", A, "Token whose jti exceeds the revocation column -> 401", r.status
 victim = register(unique_email("sec-reencode"), PW).json["token"]
 vc = claims_of(victim)
 lo = request("POST", "/api/auth/logout", token=victim)
-re_encoded = forge(dict(vc), alg, header_extra={"typ": "JWT", "kid": "re-encoded"})
+# Re-encoded with "typ" only: the format guard (P0-5) refuses any other header
+# name, such as the "kid" this used to add, before revocation is consulted, so
+# "typ" is the variant that still tests jti-keyed revocation. The control shows
+# the same re-encoding of a token that was NOT logged out is accepted.
+re_encoded = forge(dict(vc), alg, header_extra={"typ": "JWT"})
 r = request("GET", f"/api/resumes/{rid}/profile", token=re_encoded)
+control = forge(dict(claims_of(owner)), alg, header_extra={"typ": "JWT"})
+rc = request("GET", f"/api/resumes/{rid}/profile", token=control)
 check("TK5", A, "Revoked token re-signed with a different header (new serialization) still rejected",
-      lo.status == 204 and re_encoded != victim and r.status == 401, f"logout={lo.status}; re-encoded token -> {r.status}")
+      lo.status == 204 and re_encoded != victim and r.status == 401 and rc.status == 200,
+      f"logout={lo.status}; re-encoded revoked token -> {r.status}; re-encoded live token (control) -> {rc.status}")
+oc = claims_of(owner)
+for cid, extra, why in [("TK8a", {"kid": "other"}, "kid"), ("TK8b", {"zip": "DEF"}, "zip (compression)"),
+                        ("TK8c", {"crit": ["exp"]}, "crit"), ("TK8d", {"jku": "https://attacker.test/k"}, "jku"),
+                        ("TK8e", {"typ": "JWT", "cty": "JWT"}, "cty")]:
+    bad = forge(dict(oc), alg, header_extra=extra)
+    r = request("GET", f"/api/resumes/{rid}/profile", token=bad)
+    check(cid, A, f"Validly signed token with a '{why}' header -> 401 JSON", r.status == 401 and r.err() is not None,
+          r.short())
+five = ".".join([b64url(json.dumps({"alg": "dir", "enc": "A256GCM"}).encode()), "", "aXY", "Y2lwaGVy", "dGFn"])
+r = request("GET", f"/api/resumes/{rid}/profile", token=five)
+check("TK8f", A, "Five-segment (JWE-shaped) token -> 401 JSON", r.status == 401 and r.err() is not None, r.short())
 p = claims_of(owner)
 p["sub"] = str(uuid.uuid4())
 h, _, s = owner.split(".")

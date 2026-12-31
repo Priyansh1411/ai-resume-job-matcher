@@ -84,6 +84,16 @@ r = login(EMAIL_A.upper(), PW_A)
 record("A4", "auth", "Login with differently-cased email", "PASS" if r.status == 200 else "FAIL", r.short())
 r = request("POST", "/api/auth/login", {"email": "", "password": ""})
 check("A5", "auth", "Blank login fields -> 400", r.status == 400, r.short())
+# BCrypt compares only the first 72 bytes; login must not accept a longer value
+# that merely starts with the password (P0-5).
+pw72 = ("Pw72-" + RUN + "-" + "x" * 72)[:72]
+email72 = f"pw72.{RUN}@example.test"
+reg72 = register(email72, pw72)
+exact = login(email72, pw72)
+longer = login(email72, pw72 + "-suffix")
+check("A18", "auth", "72-byte password: exact login 200; same password plus a suffix -> 401 generic message",
+      reg72.status == 201 and exact.status == 200 and longer.status == 401 and longer.err() == r1.err(),
+      f"register={reg72.status} exact={exact.status} longer={longer.status} ({longer.err()})")
 r = request("GET", "/api/resumes/does-not-matter/profile")
 check("A6", "auth", "Protected endpoint without token -> 401 JSON", r.status == 401 and r.err() is not None, r.short())
 r = request("GET", "/api/resumes/x/profile", token="not.a.jwt")
@@ -140,18 +150,25 @@ check("U5", "upload", "Unicode/HTML/SQL-like content stored and returned intact"
       r.status == 200 and r.json.get("fullName", "").startswith("Zoë Exämple-Ñúñez 李明") and {"c++", "c#", ".net"} <= set(r.json.get("skills", [])), r.short())
 r = upload(tok_a, "empty.pdf")
 check("U6", "upload", "Empty (0-byte) file -> 400", r.status == 400, r.short())
-for rid, doc in [("U7a", "corrupted.pdf"), ("U7b", "truncated.pdf"), ("U7c", "no_text.pdf"), ("U7d", "not_really.docx")]:
+# Since Batch 1 (P0-4) the content must match the declared type: bytes that are
+# not a PDF or DOCX at all are refused (400, nothing stored) instead of being
+# stored as FAILED. A real PDF that can't be read is still stored as FAILED.
+CONTENT_MISMATCH = "The file's content does not match its type. Upload a PDF or DOCX document."
+for rid, doc in [("U7a", "corrupted.pdf"), ("U7d", "not_really.docx")]:
+    r = upload(tok_a, doc)
+    check(rid, "upload", f"{doc}: content is not its type -> 400, nothing stored", r.status == 400 and r.err() == CONTENT_MISMATCH, r.short())
+for rid, doc in [("U7b", "truncated.pdf"), ("U7c", "no_text.pdf")]:
     r = upload(tok_a, doc)
     ids[doc] = (r.json or {}).get("id")
     check(rid, "upload", f"{doc}: accepted, marked FAILED (not 500)", r.status == 201 and r.json.get("processingStatus") == "FAILED", r.short())
-r = request("GET", f"/api/resumes/{ids['corrupted.pdf']}/profile", token=tok_a)
+r = request("GET", f"/api/resumes/{ids['truncated.pdf']}/profile", token=tok_a)
 check("U7e", "upload", "Profile of FAILED resume -> 404 JSON (no profile)", r.status == 404 and r.err() is not None, r.short())
 for rid, doc, ctype in [("U8a", "resume.txt", None), ("U8b", "image.png", None), ("U8c", "legacy.doc", None),
                         ("U8d", "resume_relevant.pdf", "text/plain"), ("U8e", "resume_relevant.pdf", "application/octet-stream")]:
     r = upload(tok_a, doc, ctype=ctype)
     check(rid, "upload", f"Unsupported type {doc} ({ctype or 'native'}) -> 400", r.status == 400 and r.err() == "Unsupported file type", r.short())
 r = upload(tok_a, "resume.txt", filename="resume.pdf", ctype="application/pdf")
-check("U8f", "upload", "Text bytes disguised as PDF -> accepted but FAILED", r.status == 201 and r.json.get("processingStatus") == "FAILED", r.short())
+check("U8f", "upload", "Text bytes disguised as PDF -> 400 content mismatch, nothing stored", r.status == 400 and r.err() == CONTENT_MISMATCH, r.short())
 r = upload(tok_a, "resume_relevant.pdf", field="document")
 check("U9", "upload", "Wrong multipart field name -> 400 JSON", r.status == 400 and r.err() is not None, r.short())
 r = request("POST", "/api/resumes/upload", raw_body=b"x", token=tok_a, headers={"Content-Type": "application/json"})
@@ -163,6 +180,41 @@ for rid, doc, expect in [("U10", "big_1_5mb.pdf", 201), ("U11", "big_9_5mb.pdf",
           r.status == expect and json_ok, r.short())
 r = upload(tok_a, "resume_relevant.pdf", filename="../../etc/passwd.pdf")
 check("U13a", "upload", "Path-traversal filename -> 400", r.status == 400, r.short())
+
+# Upload limits (Batch 1, P0-4): each document below is synthetic and crafted to
+# cross one limit; each is refused with its own message and stores nothing.
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+before = request("GET", "/api/resumes", token=tok_a)
+count_before = len((before.json or {}).get("resumes", [])) if before.status == 200 else -1
+for rid, doc, ctype, msg in [
+        ("U14a", "pages_21.pdf", None, "The document has more than 20 pages, which is more than a resume needs."),
+        ("U14b", "text_110k.pdf", None, "The document contains more than 100,000 characters of text, which is more than a resume needs."),
+        ("U14c", "encrypted.pdf", None, "Password-protected or encrypted documents are not supported. Remove the protection and upload it again."),
+        ("U14d", "flate_bomb.pdf", None, "The document is too large once unpacked."),
+        ("U14e", "xml_bomb.docx", None, "The document is too large once unpacked."),
+        ("U14f", "not_word.docx", None, CONTENT_MISMATCH),
+        ("U14g", "legacy.doc", DOCX_TYPE, "Password-protected Word documents and the old .doc format are not supported. Save it as an unprotected .docx file and upload it again."),
+        ("U14h", "resume_relevant.docx", "application/pdf", CONTENT_MISMATCH)]:
+    name = doc if ctype is None else os.path.splitext(doc)[0] + (".docx" if ctype == DOCX_TYPE else ".pdf")
+    r = upload(tok_a, doc, filename=name, ctype=ctype)
+    check(rid, "upload", f"{doc}{' as ' + ctype if ctype else ''} -> 400 with its reason",
+          r.status == 400 and r.err() == msg and len(r.json or {}) == 1, r.short())
+after = request("GET", "/api/resumes", token=tok_a)
+count_after = len((after.json or {}).get("resumes", [])) if after.status == 200 else -2
+check("U14i", "upload", "The refused documents stored nothing", count_before >= 0 and count_after == count_before,
+      f"{count_before} resumes before, {count_after} after")
+r = upload(tok_a, "pages_20.pdf")
+check("U14j", "upload", "20 pages (the limit) -> 201 COMPLETED", r.status == 201 and (r.json or {}).get("processingStatus") == "COMPLETED", r.short())
+ids["pages_20.pdf"] = (r.json or {}).get("id")
+with cf.ThreadPoolExecutor(6) as ex:
+    burst = list(ex.map(lambda _: upload(tok_a, "resume_relevant.pdf"), range(6)))
+statuses = sorted(r.status for r in burst)
+busy_ok = all(r.headers.get("retry-after") for r in burst if r.status == 503)
+for r in burst:
+    if r.status == 201:
+        ids[f"burst-{r.json['id']}"] = r.json["id"]
+check("U14k", "upload", "6 concurrent uploads -> each 201, or 503 with Retry-After; never 500",
+      all(st in (201, 503) for st in statuses) and busy_ok and 201 in statuses, f"statuses {statuses}")
 r = upload(tok_a, "resume_relevant.pdf", filename="a" * 300 + ".pdf")
 check("U13b", "upload", "300-char filename rejected or stored without 500", r.status in (201, 400), r.short())
 r = upload(tok_a, "resume_relevant.pdf", filename="Résumé – Zoë 🚀.pdf")
@@ -262,7 +314,7 @@ r = m(full)
 check("M5b", "match", "All JD skills present -> score 100", r.json["matchScorePercentage"] == 100, r.short())
 outs = {json.dumps(m(BACKEND_JD).json, sort_keys=True) for _ in range(5)}
 check("M6", "match", "Deterministic: 5 identical requests -> identical results", len(outs) == 1, f"distinct responses: {len(outs)}")
-r = m(BACKEND_JD, rid=ids["corrupted.pdf"])
+r = m(BACKEND_JD, rid=ids["truncated.pdf"])
 check("M7", "match", "Match on FAILED resume -> 400 not ready", r.status == 400 and "processing" in (r.err() or ""), r.short())
 r = m(BACKEND_JD, rid=str(uuid.uuid4()))
 check("M8a", "match", "Unknown resume id -> 404 JSON", r.status == 404 and r.err() is not None, r.short())
@@ -290,9 +342,10 @@ r = request("GET", f"/api/resumes/{rid_b}/profile", token=tok_a)
 check("I4", "isolation", "User A cannot read user B's profile -> 404 (as if missing)", r.status == 404, r.short())
 r = request("GET", f"/api/resumes/{rid_b}/profile", token=tok_b)
 check("I5", "isolation", "Owner B can read own profile", r.status == 200, r.short())
-for meth in ("PUT", "DELETE", "PATCH"):
+# One id per method: PUT and PATCH once shared "I6P", so the summary counted them as one.
+for meth, rid in (("PUT", "I6PUT"), ("DELETE", "I6DELETE"), ("PATCH", "I6PATCH")):
     r = request(meth, f"/api/resumes/{rid_rel}/profile", token=tok_b)
-    check(f"I6{meth[0]}", "isolation", f"{meth} on another user's resume not possible (no write API)", r.status in (404, 405), r.short())
+    check(rid, "isolation", f"{meth} on another user's resume not possible (no write API)", r.status in (404, 405), r.short())
 ra = request("GET", "/api/resumes", token=tok_a)
 rb_list = request("GET", "/api/resumes", token=tok_b)
 listed_a = {x["id"] for x in ra.json.get("resumes", [])} if ra.status == 200 else set()

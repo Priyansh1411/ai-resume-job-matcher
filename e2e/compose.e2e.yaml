@@ -14,7 +14,8 @@
 # - An "edge" network carries the published port and two client containers
 #   with fixed, distinct addresses, to prove per-client rate limits through
 #   nginx. client-direct sits on the app network to try the backend directly.
-# - Revocation cleanup runs every few seconds instead of hourly.
+# - Revocation cleanup runs every few seconds instead of hourly; so does the
+#   public demo's retention cleanup, while the demo suite has the demo on.
 services:
   mysql:
     container_name: !reset null
@@ -26,6 +27,9 @@ services:
     environment:
       JWT_REVOCATION_CLEANUP_INITIAL_DELAY: PT5S
       JWT_REVOCATION_CLEANUP_INTERVAL: PT5S
+      # Only runs while the demo suite turns the public demo on.
+      PUBLIC_DEMO_CLEANUP_INITIAL_DELAY: PT2S
+      PUBLIC_DEMO_CLEANUP_INTERVAL: PT2S
 
   frontend:
     container_name: !reset null

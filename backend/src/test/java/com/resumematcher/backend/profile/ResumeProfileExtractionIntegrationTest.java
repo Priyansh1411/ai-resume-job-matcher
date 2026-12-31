@@ -73,7 +73,10 @@ class ResumeProfileExtractionIntegrationTest extends AbstractMySqlIntegrationTes
 
 	@Test
 	void uploadWithCorruptFileNeverCreatesProfileRow() throws Exception {
-		byte[] corruptContent = "this is not a real pdf file".getBytes();
+		// A real PDF signature with unreadable content (text bytes declared as a
+		// PDF are now refused outright, with nothing stored - see
+		// ResumeUploadControllerTest).
+		byte[] corruptContent = SyntheticDocuments.createTruncatedPdf();
 		MockMultipartFile file = new MockMultipartFile("file", "resume.pdf", "application/pdf", corruptContent);
 
 		String responseBody = mockMvc.perform(MockMvcRequestBuilders.multipart("/api/resumes/upload").file(file)

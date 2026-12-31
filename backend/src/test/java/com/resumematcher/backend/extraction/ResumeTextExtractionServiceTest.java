@@ -26,7 +26,7 @@ class ResumeTextExtractionServiceTest {
 
 	@Test
 	void normalizesLineEndingsAndTrimsWhitespace() {
-		when(pdfTextExtractor.extract(any())).thenReturn("  Line one\r\nLine two\r\n  ");
+		when(pdfTextExtractor.extract(any(), any())).thenReturn("  Line one\r\nLine two\r\n  ");
 
 		ResumeTextExtractionService service =
 				new ResumeTextExtractionService(pdfTextExtractor, docxTextExtractor, resumeProcessingMetrics);
@@ -38,7 +38,7 @@ class ResumeTextExtractionServiceTest {
 
 	@Test
 	void rejectsBlankExtractedTextAsFailure() {
-		when(pdfTextExtractor.extract(any())).thenReturn("   ");
+		when(pdfTextExtractor.extract(any(), any())).thenReturn("   ");
 
 		ResumeTextExtractionService service =
 				new ResumeTextExtractionService(pdfTextExtractor, docxTextExtractor, resumeProcessingMetrics);
@@ -54,6 +54,30 @@ class ResumeTextExtractionServiceTest {
 
 		assertThatThrownBy(() -> service.extractText(new byte[] { 1, 2, 3 }, "text/plain"))
 				.isInstanceOf(TextExtractionException.class);
+	}
+
+
+	@Test
+	void passesARejectionThroughUnwrappedSoNothingIsRecordedForTheDocument() {
+		DocumentRejectedException rejection = new DocumentRejectedException("encrypted", ExtractionLimits.ENCRYPTED);
+		when(pdfTextExtractor.extract(any(), any())).thenThrow(rejection);
+
+		ResumeTextExtractionService service =
+				new ResumeTextExtractionService(pdfTextExtractor, docxTextExtractor, resumeProcessingMetrics);
+
+		assertThatThrownBy(() -> service.extractText(new byte[] { 1, 2, 3 }, "application/pdf"))
+				.isSameAs(rejection);
+	}
+
+	@Test
+	void forwardsTheDeadlineToTheExtractor() {
+		ParseDeadline deadline = ParseDeadline.at(System.nanoTime() + 1_000_000_000L);
+		when(docxTextExtractor.extract(any(), org.mockito.ArgumentMatchers.same(deadline))).thenReturn("text");
+
+		ResumeTextExtractionService service =
+				new ResumeTextExtractionService(pdfTextExtractor, docxTextExtractor, resumeProcessingMetrics);
+
+		assertThat(service.extractText(new byte[] { 1 }, DocumentContent.DOCX, deadline)).isEqualTo("text");
 	}
 
 }

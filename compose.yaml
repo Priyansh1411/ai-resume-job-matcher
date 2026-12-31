@@ -42,6 +42,15 @@ services:
       JWT_ISSUER: ${JWT_ISSUER:-resume-matcher-backend}
       # Feature flags default off, same as application.properties - not
       # enabled here, only passed through if already set in .env.
+      # Public demo mode (docs/privacy.md, "Public demo mode"): seven-day
+      # accounts, sample inputs only. Its cleanup follows it unless
+      # PUBLIC_DEMO_CLEANUP_ENABLED is set in the backend's own environment;
+      # not passed here, since an empty value would turn the cleanup off.
+      PUBLIC_DEMO_ENABLED: ${PUBLIC_DEMO_ENABLED:-false}
+      PUBLIC_DEMO_CLEANUP_MODE: ${PUBLIC_DEMO_CLEANUP_MODE:-delete}
+      PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES: ${PUBLIC_DEMO_CLEANUP_OWNERLESS_RESUMES:-off}
+      # Document parses at once (docs/deployment.md, "Uploads").
+      UPLOAD_PARSING_MAX_CONCURRENT: ${UPLOAD_PARSING_MAX_CONCURRENT:-2}
       MATCHING_SEMANTIC_ENABLED: ${MATCHING_SEMANTIC_ENABLED:-false}
       # Keyword rules: v2 (evidence-based, default) or v1 (original).
       MATCHING_KEYWORD_VERSION: ${MATCHING_KEYWORD_VERSION:-v2}

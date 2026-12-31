@@ -8,8 +8,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
+import com.resumematcher.backend.demo.AccountExpiryPolicy;
+import com.resumematcher.backend.demo.ExpiredAccountService;
+import com.resumematcher.backend.demo.PublicDemoSettings;
 import com.resumematcher.backend.dto.AuthResponse;
 import com.resumematcher.backend.entity.User;
 import com.resumematcher.backend.observability.RateLimitMetrics;
@@ -43,6 +50,14 @@ class AuthServiceTest {
 	private final RateLimiterService rateLimiterService =
 			new RateLimiterService(true, 100, 100, 100, 100, 100, new RateLimitMetrics(new SimpleMeterRegistry()));
 
+	@Mock
+	private ExpiredAccountService expiredAccountService;
+
+	// Fixed, so expiry boundaries are exact. Demo mode off unless a test says so.
+	private static final Instant NOW = Instant.parse("2026-12-31T10:15:30.123456Z");
+	private final AccountExpiryPolicy accountExpiryPolicy =
+			new AccountExpiryPolicy(new PublicDemoSettings(false, false, false, false), Clock.fixed(NOW, ZoneOffset.UTC));
+
 	private AuthService authService;
 
 	@BeforeEach
@@ -51,7 +66,7 @@ class AuthServiceTest {
 		// MockitoExtension after the test instance is created, so building authService
 		// as a field initializer would capture a still-null userRepository.
 		authService = new AuthService(userRepository, passwordEncoder, jwtService, tokenRevocationService,
-				rateLimiterService);
+				rateLimiterService, accountExpiryPolicy, expiredAccountService);
 	}
 
 	@Test
@@ -175,13 +190,65 @@ class AuthServiceTest {
 		// comment in AuthService.
 		PasswordEncoder mockPasswordEncoder = mock(PasswordEncoder.class);
 		AuthService serviceWithMockEncoder = new AuthService(userRepository, mockPasswordEncoder, jwtService,
-				tokenRevocationService, rateLimiterService);
+				tokenRevocationService, rateLimiterService, accountExpiryPolicy,
+				expiredAccountService);
 		when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> serviceWithMockEncoder.login("nobody@example.com", "anything"))
 				.isInstanceOf(InvalidCredentialsException.class);
 
 		verify(mockPasswordEncoder).matches(eq("anything"), any());
+	}
+
+	@Test
+	void theRealEncoderWouldAcceptALongerPasswordThatStartsWithTheRealOne() {
+		// The behaviour login now guards against (next test): matches() compares
+		// only the first 72 bytes, while encode() refuses anything longer.
+		String password = "p".repeat(72);
+		String hash = passwordEncoder.encode(password);
+
+		assertThat(passwordEncoder.matches(password + "-anything-after-72-bytes", hash)).isTrue();
+		assertThatThrownBy(() -> passwordEncoder.encode(password + "x"))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void rejectsALoginPasswordOverTheBcryptLimitEvenIfItsFirst72BytesAreCorrect() {
+		String password = "p".repeat(72);
+		User user = new User();
+		user.setId("user-1");
+		user.setEmail("jane@example.com");
+		user.setPasswordHash(passwordEncoder.encode(password));
+		org.mockito.Mockito.lenient().when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(user));
+
+		assertThatThrownBy(() -> authService.login("jane@example.com", password + "x"))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+		// The exact-limit password still works.
+		assertThat(authService.login("jane@example.com", password).token()).isNotBlank();
+	}
+
+	@Test
+	void anOverLongLoginPasswordCostsOneComparisonAndThePerAccountBudgetWhetherOrNotTheAccountExists() {
+		PasswordEncoder mockPasswordEncoder = mock(PasswordEncoder.class);
+		AuthService serviceWithMockEncoder = new AuthService(userRepository, mockPasswordEncoder, jwtService,
+				tokenRevocationService, rateLimiterService, accountExpiryPolicy,
+				expiredAccountService);
+		String tooLong = "é".repeat(37); // 74 bytes, 37 characters
+
+		assertThatThrownBy(() -> serviceWithMockEncoder.login("nobody@example.com", tooLong))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+
+		verify(mockPasswordEncoder).matches(eq(""), any());
+		org.mockito.Mockito.verifyNoInteractions(userRepository);
+
+		AuthService throttled = authServiceWithLoginBudget(1);
+		assertThatThrownBy(() -> throttled.login("jane@example.com", tooLong))
+				.isInstanceOf(InvalidCredentialsException.class);
+		assertThatThrownBy(() -> throttled.login("jane@example.com", "correct-horse"))
+				.isInstanceOf(RateLimitExceededException.class);
 	}
 
 	@Test
@@ -241,11 +308,111 @@ class AuthServiceTest {
 				.isInstanceOf(RateLimitExceededException.class);
 	}
 
+	private AuthService demoAuthService(PasswordEncoder encoder) {
+		AccountExpiryPolicy demoPolicy = new AccountExpiryPolicy(new PublicDemoSettings(true, false, false, false),
+				Clock.fixed(NOW, ZoneOffset.UTC));
+		return new AuthService(userRepository, encoder, jwtService, tokenRevocationService, rateLimiterService,
+				demoPolicy, expiredAccountService);
+	}
+
+	private User existingUser(String email, LocalDateTime expiresAt) {
+		User user = new User();
+		user.setId("user-1");
+		user.setEmail(email);
+		user.setPasswordHash(passwordEncoder.encode("correct-horse-battery-staple"));
+		user.setExpiresAt(expiresAt);
+		return user;
+	}
+
+	private static LocalDateTime stored(Instant instant) {
+		return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+	}
+
+	@Test
+	void aDemoRegistrationExpiresExactlySevenDaysLaterInUtc() {
+		when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.empty());
+		when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+			User user = invocation.getArgument(0);
+			user.setId("user-1");
+			return user;
+		});
+
+		demoAuthService(passwordEncoder).register("jane@example.com", "correct-horse-battery-staple");
+
+		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+		verify(userRepository).save(saved.capture());
+		assertThat(saved.getValue().getExpiresAt()).isEqualTo(stored(NOW.plus(PublicDemoSettings.RETENTION)));
+		assertThat(saved.getValue().getExpiresAt()).isEqualTo(LocalDateTime.parse("2027-01-07T10:15:30.123456"));
+	}
+
+	@Test
+	void aRegistrationOutsideTheDemoNeverExpires() {
+		when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.empty());
+		when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		authService.register("jane@example.com", "correct-horse-battery-staple");
+
+		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
+		verify(userRepository).save(saved.capture());
+		assertThat(saved.getValue().getExpiresAt()).isNull();
+	}
+
+	@Test
+	void anAccountCanSignInUntilTheMicrosecondBeforeItExpiresAndNotFromThenOn() {
+		when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(existingUser("jane@example.com", stored(NOW.plusNanos(1_000)))));
+		String token = authService.login("jane@example.com", "correct-horse-battery-staple").token();
+		assertThat(jwtService.validateAndGetClaims(token)).get().extracting(JwtClaims::userId).isEqualTo("user-1");
+
+		when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(existingUser("jane@example.com", stored(NOW))));
+		assertThatThrownBy(() -> authService.login("jane@example.com", "correct-horse-battery-staple"))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+	}
+
+	@Test
+	void anExpiredAccountCostsTheSameOneComparisonAsAWrongPassword() {
+		PasswordEncoder mockPasswordEncoder = mock(PasswordEncoder.class);
+		User expired = existingUser("jane@example.com", stored(NOW.minusSeconds(1)));
+		when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(expired));
+		when(mockPasswordEncoder.matches("correct-horse-battery-staple", expired.getPasswordHash())).thenReturn(true);
+
+		assertThatThrownBy(() -> demoAuthService(mockPasswordEncoder).login("jane@example.com",
+				"correct-horse-battery-staple"))
+				.isInstanceOf(InvalidCredentialsException.class)
+				.hasMessage("Invalid email or password");
+		verify(mockPasswordEncoder).matches("correct-horse-battery-staple", expired.getPasswordHash());
+	}
+
+	@Test
+	void registeringTheEmailOfAnExpiredAccountDeletesItFirst() {
+		when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(existingUser("jane@example.com", stored(NOW))));
+		when(expiredAccountService.releaseEmailOfExpiredHolder("jane@example.com")).thenReturn(true);
+		when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+		demoAuthService(passwordEncoder).register("jane@example.com", "another-password-entirely");
+
+		verify(expiredAccountService).releaseEmailOfExpiredHolder("jane@example.com");
+		verify(userRepository).save(any(User.class));
+	}
+
+	@Test
+	void registeringTheEmailOfAnActiveAccountIsStillADuplicateAndDeletesNothing() {
+		when(userRepository.findByEmail("jane@example.com"))
+				.thenReturn(Optional.of(existingUser("jane@example.com", stored(NOW.plusSeconds(60)))));
+
+		assertThatThrownBy(() -> demoAuthService(passwordEncoder).register("jane@example.com", "x".repeat(12)))
+				.isInstanceOf(DuplicateEmailException.class);
+		org.mockito.Mockito.verifyNoInteractions(expiredAccountService);
+	}
+
 	private AuthService authServiceWithLoginBudget(int perAccountRequestsPerMinute) {
 		RateLimiterService throttledRateLimiterService = new RateLimiterService(true, 100, 100, 100, 100,
 				perAccountRequestsPerMinute, new RateLimitMetrics(new SimpleMeterRegistry()));
 		return new AuthService(userRepository, passwordEncoder, jwtService, tokenRevocationService,
-				throttledRateLimiterService);
+				throttledRateLimiterService, accountExpiryPolicy, expiredAccountService);
 	}
 
 }

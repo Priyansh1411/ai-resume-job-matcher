@@ -49,7 +49,9 @@ class ResumeOwnerCascadeMigrationIntegrationTest extends AbstractMySqlIntegratio
 				insertResume(statement, RESUME_ORPHAN, "NULL");
 			}
 
-			var result = flyway(url, null).migrate();
+			// Up to V7 only: this test is about V7 (V8 has its own,
+			// AccountExpiryMigrationIntegrationTest).
+			var result = flyway(url, "7").migrate();
 
 			assertThat(result.success).isTrue();
 			assertThat(result.migrations).extracting(migration -> migration.version).containsExactly("7");
@@ -79,7 +81,7 @@ class ResumeOwnerCascadeMigrationIntegrationTest extends AbstractMySqlIntegratio
 						.containsExactly(RESUME_B, RESUME_ORPHAN);
 			}
 			// Re-running is a no-op: nothing left to apply.
-			assertThat(flyway(url, null).migrate().migrationsExecuted).isZero();
+			assertThat(flyway(url, "7").migrate().migrationsExecuted).isZero();
 		} finally {
 			try (Connection root = DriverManager.getConnection(rootJdbcUrl(), ROOT_USER, rootPassword());
 					Statement statement = root.createStatement()) {

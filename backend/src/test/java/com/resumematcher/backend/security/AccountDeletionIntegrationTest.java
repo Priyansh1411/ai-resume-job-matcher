@@ -314,10 +314,12 @@ class AccountDeletionIntegrationTest extends AbstractMySqlIntegrationTest {
 		assertThat(deletionStatus).isEqualTo(204);
 		// An upload either finished before the deletion took the account's row
 		// lock (201, and its resume was then deleted with the account), or was
-		// refused: 401 once the account was gone, or 500 when the account went
-		// while the upload was already past authentication. The 500 is a known
-		// limitation (upload hardening); what matters here is that it stores nothing.
-		assertThat(attempts).extracting(UploadAttempt::status).containsOnly(201, 401, 500);
+		// refused with 401: at authentication once the account was gone, or, if
+		// the account went while the upload was past authentication, when its
+		// write found no account. Tightened in Batch 1 (P0-4): until then the
+		// second case answered 500, which this assertion accepted; now any 500
+		// fails it.
+		assertThat(attempts).extracting(UploadAttempt::status).isSubsetOf(201, 401);
 		// Every uploader's final upload started after the deletion returned.
 		assertThat(attempts).extracting(UploadAttempt::status).contains(401);
 

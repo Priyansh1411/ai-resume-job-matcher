@@ -2,6 +2,7 @@ package com.resumematcher.backend.observability;
 
 import java.time.Duration;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.springframework.stereotype.Component;
@@ -24,6 +25,14 @@ public class ResumeProcessingMetrics {
 		Timer.builder("resume.upload.duration")
 				.register(meterRegistry)
 				.record(duration);
+	}
+
+	/** An upload refused before anything was stored; {@code reason} is a fixed tag. */
+	public void recordUploadRejected(String reason) {
+		Counter.builder("resume.upload.rejected")
+				.tag("reason", reason)
+				.register(meterRegistry)
+				.increment();
 	}
 
 	public void recordExtractionDuration(Duration duration) {

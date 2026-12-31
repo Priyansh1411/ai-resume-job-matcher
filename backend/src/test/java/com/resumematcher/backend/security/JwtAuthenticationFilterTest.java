@@ -144,12 +144,16 @@ class JwtAuthenticationFilterTest {
 		// Revocation is keyed on the verified jti, not on the serialized token:
 		// re-signing the very same claims with a different (equally valid) header
 		// produces a different token string, which must be rejected all the same.
+		// (This used to add a "kid" header as well; JwtFormatGuard now refuses
+		// any header but alg and typ before revocation is even consulted - see
+		// aKidHeaderIsRefusedBeforeTheRevocationCheck - so "typ" alone is the
+		// re-encoding that still reaches the revocation check.)
 		String token = jwtService.generateToken("user-1");
 		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
 		tokenRevocationService.revoke(claims);
 
 		String reEncoded = Jwts.builder()
-				.header().add(Map.of("typ", "JWT", "kid", "re-encoded")).and()
+				.header().add(Map.of("typ", "JWT")).and()
 				.issuer(claims.issuer())
 				.subject(claims.userId())
 				.id(claims.tokenId())
@@ -167,6 +171,41 @@ class JwtAuthenticationFilterTest {
 		filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
 		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+	}
+
+	@Test
+	void aKidHeaderIsRefusedBeforeTheRevocationCheck() throws Exception {
+		// The variant the test above used to send: validly signed, but with a
+		// header this service never issues. It is now turned away by the format
+		// guard, without a revocation lookup, whether or not it was revoked.
+		String token = jwtService.generateToken("user-1");
+		JwtClaims claims = jwtService.validateAndGetClaims(token).orElseThrow();
+		String withKid = Jwts.builder()
+				.header().add(Map.of("typ", "JWT", "kid", "re-encoded")).and()
+				.issuer(claims.issuer())
+				.subject(claims.userId())
+				.id(claims.tokenId())
+				.issuedAt(new Date())
+				.expiration(Date.from(claims.expiresAt()))
+				.signWith(Keys.hmacShaKeyFor(
+						"test-only-jwt-signing-secret-must-be-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)))
+				.compact();
+		assertThat(jwtService.validateAndGetClaims(withKid)).isEmpty();
+
+		// A store lookup would now fail the request with 503; a 200 with an
+		// empty security context shows none happened.
+		revokedTokenStore.failWith(new DataAccessResourceFailureException("database unreachable"));
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/resumes/r1/profile");
+		request.addHeader("Authorization", "Bearer " + withKid);
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		MockFilterChain chain = new MockFilterChain();
+
+		filter.doFilter(request, response, chain);
+
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(chain.getRequest()).isNotNull();
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		assertThat(accountChecks).isZero();
 	}
 
 	@Test

@@ -24,6 +24,20 @@ public class RateLimitMetrics {
 				.increment();
 	}
 
+	/** Requests from clients a full tier had no room to track (they share one budget). */
+	public void recordOverflow(String tier) {
+		Counter.builder("rate_limit.overflow")
+				.tag("tier", tier)
+				.register(meterRegistry)
+				.increment();
+	}
+
+	public void registerTrackedClients(String tier, java.util.function.Supplier<Number> trackedClients) {
+		io.micrometer.core.instrument.Gauge.builder("rate_limit.tracked_clients", trackedClients)
+				.tag("tier", tier)
+				.register(meterRegistry);
+	}
+
 	public void recordRejected(String tier) {
 		Counter.builder("rate_limit.rejected")
 				.tag("tier", tier)

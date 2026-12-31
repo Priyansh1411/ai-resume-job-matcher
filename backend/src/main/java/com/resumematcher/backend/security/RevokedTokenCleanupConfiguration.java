@@ -12,9 +12,11 @@ import org.springframework.scheduling.annotation.Scheduled;
 /**
  * Periodically removes revocation records for tokens that have expired anyway
  * (see {@link TokenRevocationService#purgeExpired()} for the per-run bounds).
- * The only scheduled task in the application, so scheduling is enabled here
- * and switched off together with it ({@code jwt.revocation.cleanup.enabled=false},
- * as the test profile does so no background purge races a test).
+ * Switched off with {@code jwt.revocation.cleanup.enabled=false}, as the
+ * test profile does so no background purge races a test. Each scheduled task
+ * enables scheduling in its own configuration (the rate limiter's sweep and
+ * the public demo's retention cleanup do too), so switching one off leaves
+ * the others running.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
